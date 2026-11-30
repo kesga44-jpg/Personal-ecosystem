@@ -1604,6 +1604,12 @@ test('centrale back-up: exporteren, herstellen en writes uit een andere tab blok
   await writerTab.evaluate(() => {
     const state = window as RestoreLockTestWindow;
     void navigator.locks.request('personal-ecosystem:database-mutation', { mode: 'exclusive' }, async () => {
+      // Chromium werkt de localStorage-kopie van een ander tabblad asynchroon bij; de herstel-tab heeft de
+      // markering al gewist voordat hij de lock vrijgaf. Wacht dus kort tot de verwijdering hier zichtbaar is
+      // (zie docs/STATUS.md, bekende beperkingen) en leg pas daarna vast wat dit tabblad ziet.
+      for (let attempt = 0; attempt < 20 && localStorage.getItem('personal-ecosystem.restore.barrier') !== null; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
       state.__restoreBarrierAtWrite = localStorage.getItem('personal-ecosystem.restore.barrier');
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('personal-ecosystem-sport');
