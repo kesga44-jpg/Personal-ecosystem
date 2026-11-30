@@ -42,8 +42,8 @@ Lokaal deel van P-6, alleen in de testbuild `npm run build:vault -w @ecosystem/e
 | Stap | Status |
 |---|---|
 | A1–A3 export, inventaris, akkoord | ✅ voorwaardelijk goedgekeurd; vier bronacties open (alleen in de privé-inventaris) |
-| A8 importpagina | Open: volgt |
-| A9 mappers Groei en Kennis, proefimport | Open: na A8 |
+| A8 importpagina | ✅ herkenning, mapping, droogloop en overzicht (#102); schrijven pas na P-6 |
+| A9 mappers Groei en Kennis, proefimport | 🔧 mappers met importprofiel klaar; proefimport op de echte export volgt |
 | A11 receptmappers | Voorbereid (#94, #95): formaat, mapping, matching, rapport, preview, terugdraaiplan; geen import |
 | A10 echte import | Na P-6 en akkoord; door de eigenaar in de app |
 | A15 overige bronnen | Open: na A8 |

@@ -66,3 +66,42 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
   expect(recipes).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('Notion-import: Groei-doelen koppelen met een eigen profiel, droogloop met relaties', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const G = 'cccccccccccccccccccccccccccccccc';
+  const P = '44444444444444444444444444444444';
+  const folder = testInfo.outputPath('Notion-groei');
+  const exportFiles: Record<string, string> = {
+    [`Doelen ${G}_all.csv`]: `Doel,Fase,Hoofd\nFitter worden,Loopt,\nEerste 5 km,Loopt,"Fitter worden (Doelen/Fitter%20worden%20${P}.md)"\n`,
+    [`Doelen/Fitter worden ${P}.md`]: '# Fitter worden\n\nFase: Loopt\n'
+  };
+  for (const [path, content] of Object.entries(exportFiles)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), content);
+  }
+
+  await page.goto(`${base}/back-up/notion-import`);
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await page.getByLabel('Mapping voor Doelen').selectOption({ label: 'Doelen → Groei' });
+  const fields = page.getByRole('group', { name: 'Velden voor Doelen' });
+  await expect(fields.getByRole('combobox', { name: 'Titel (verplicht)' })).toHaveValue('Doel');
+  await fields.getByRole('combobox', { name: 'Status', exact: true }).selectOption('Fase');
+  await fields.getByRole('combobox', { name: 'Status: Loopt' }).selectOption('actief');
+  await fields.getByRole('combobox', { name: /^Hoofddoel/ }).selectOption('Hoofd');
+  await expect(page.getByText('Zonder mapping (alleen als brontekst bewaard): geen')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  const overview = page.getByRole('region', { name: 'Overzicht Doelen' });
+  await expect(overview).toContainText('Nieuw: 2');
+  // The second row has no page of its own (replacement key), so its relation cannot be laid (ADR 0025 § 5).
+  await expect(overview.getByRole('list', { name: 'Relaties Doelen' })).toContainText('Hoofddoel: 0 uit de export, 1 ontbrekend in de bronexport');
+
+  // The profile stays on this device; after reloading, the same choice is preset.
+  await page.reload();
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await expect(page.getByLabel('Mapping voor Doelen')).toHaveValue('notion-groei-goals@1');
+  await expect(page.getByRole('group', { name: 'Velden voor Doelen' }).getByRole('combobox', { name: 'Status: Loopt' })).toHaveValue('actief');
+  expect(errors).toEqual([]);
+});

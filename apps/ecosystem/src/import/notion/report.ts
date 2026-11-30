@@ -44,6 +44,9 @@ export function buildReport(scan: ExportScan, analyses: readonly DatabaseAnalysi
       .map((confidence) => `${CONFIDENCE_LABELS[confidence]} ${analysis.confidences[confidence]}`).join('; ')}; geen koppeling ${analysis.confidences.niet_van_toepassing}`);
     lines.push(`- Bijlagen in de databasemap: ${analysis.attachments} (niet geïmporteerd in deze versie)`);
     if (analysis.unknownColumns.length) lines.push(`- Kolommen zonder mapping: ${analysis.unknownColumns.join(', ')}`);
+    for (const relation of analysis.relations) {
+      lines.push(`- Relatie ${relation.label}: ${relation.fromExport} uit de export, ${relation.missing} ontbrekend in de bronexport, ${relation.viaUnconfirmedMatch} via een nog niet bevestigde rijkoppeling`);
+    }
     if (analysis.review.length) {
       lines.push('', '### Gebruikerscontrole vereist', '');
       for (const row of analysis.review) lines.push(`- ${row.title || '(zonder titel)'}: ${CONFIDENCE_LABELS[row.confidence]}. ${row.reason}`);

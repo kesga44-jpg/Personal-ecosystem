@@ -1,6 +1,9 @@
 import type { RowMatchConfidence } from '@ecosystem/core';
 import { pageCoverage, parseNotionDatabase, type PageCoverage } from './database';
-import type { ScannedDatabase } from './exportScan';
+import type { ExportScan, ScannedDatabase } from './exportScan';
+import { mapProfileDatabases, type GroeiStores, type RelationCount } from './groeiKennis';
+import type { ImportProfiles } from './profile';
+import { TARGETS, type TargetId } from './targets';
 import { countStatuses, type RowStatus } from './dryRun';
 import { parseRecipeExport, RECIPE_COLUMNS } from '../../modules/voeding/migration/notion';
 import { mapRecipe, previewRecipes, type PreviewItem } from '../../modules/voeding/migration/preview';
@@ -12,10 +15,15 @@ export interface MapperDefinition {
   knownColumns: readonly string[];
   /** Suggest this mapper only when the columns clearly fit; the owner can always choose. */
   suggests(columns: readonly string[]): boolean;
+  /** Groei and Kennis: the owner maps columns to fields in a profile (A9). */
+  target?: TargetId;
 }
 
-/** Mappers available in this version. Groei and Kennis follow in A9, the other sources in A15. */
+/** Mappers available in this version. The other sources follow in A15. */
 export const MAPPERS: readonly MapperDefinition[] = [
+  ...TARGETS.map((target): MapperDefinition => ({
+    id: target.mapper, label: `${target.label} → ${target.module}`, knownColumns: [], suggests: () => false, target: target.id
+  })),
   {
     id: 'notion-voeding-recipes@1',
     label: 'Recepten → Voeding',
@@ -33,6 +41,7 @@ export interface DryRunContext {
   recipes: readonly Recipe[];
   recipeLines: readonly RecipeIngredient[];
   products: readonly Ingredient[];
+  groei: GroeiStores;
   excludedKeys: ReadonlySet<string>;
   tombstoneKeys: ReadonlySet<string>;
 }
@@ -67,6 +76,7 @@ export interface DatabaseAnalysis {
   attachments: number;
   statuses: Record<RowStatus, number>;
   rows: StatusRow[];
+  relations: RelationCount[];
   error: string | null;
 }
 
@@ -104,7 +114,7 @@ export async function analyzeDatabase(
     usesAllCsv: database.usesAllCsv, mapperId: mapper?.id ?? null, rowCount: 0, columns: [], knownColumns: [], unknownColumns: [],
     keyKinds: { notion_page_id: 0, replacement_key: 0 }, confidences: emptyConfidences(), review: [],
     coverage: { withoutRow: [], ambiguous: [], unrecognizedPaths: [] }, attachments: database.attachments,
-    statuses: countStatuses([]), rows: [], error: null
+    statuses: countStatuses([]), rows: [], relations: [], error: null
   };
   try {
     const parsed = await parseNotionDatabase(input, { mapper: mapper?.id ?? 'geen', titleColumn: 'name-or-first' });
@@ -141,4 +151,70 @@ export async function analyzeDatabase(
   }
   base.statuses = countStatuses(base.rows);
   return base;
+}
+
+function summarize(analysis: DatabaseAnalysis, parsed: { rows: { origin: { key: { kind: 'notion_page_id' | 'replacement_key' }; rowMatch: { confidence: RowMatchConfidence } }; title: string }[] }): void {
+  analysis.rowCount = parsed.rows.length;
+  for (const row of parsed.rows) {
+    analysis.keyKinds[row.origin.key.kind]++;
+    analysis.confidences[row.origin.rowMatch.confidence]++;
+    const reason = REVIEW_REASONS[row.origin.rowMatch.confidence];
+    if (reason) analysis.review.push({ title: row.title, confidence: row.origin.rowMatch.confidence, reason });
+  }
+  analysis.review.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'onzeker' ? -1 : 1));
+}
+
+/**
+ * Dry run for the whole export. Groei and Kennis databases are mapped together, because their relations
+ * cross databases; the other databases one by one. Results follow the order of the scan.
+ */
+export async function analyzeExport(
+  scan: ExportScan,
+  exportedAt: string,
+  mapping: Readonly<Record<string, string>>,
+  profiles: ImportProfiles,
+  context: DryRunContext
+): Promise<DatabaseAnalysis[]> {
+  const profileInputs = scan.databases.flatMap((database) => {
+    const mapper = MAPPERS.find((candidate) => candidate.id === mapping[database.databaseId]);
+    const profile = profiles.databases[database.databaseId];
+    return mapper?.target && profile?.target === mapper.target ? [{ database, profile }] : [];
+  });
+  const profileResults = await mapProfileDatabases(profileInputs, exportedAt, context.groei,
+    { excludedKeys: context.excludedKeys, tombstoneKeys: context.tombstoneKeys }, new Date().toISOString());
+
+  const results: DatabaseAnalysis[] = [];
+  for (const database of scan.databases) {
+    const mapperId = mapping[database.databaseId] || null;
+    const mapper = MAPPERS.find((candidate) => candidate.id === mapperId);
+    if (!mapper?.target) {
+      results.push(await analyzeDatabase(database, exportedAt, mapperId, context));
+      continue;
+    }
+    const result = profileResults.find((candidate) => candidate.databaseId === database.databaseId);
+    const analysis: DatabaseAnalysis = {
+      databaseId: database.databaseId, databaseName: database.databaseName, csvPath: database.csv.path,
+      usesAllCsv: database.usesAllCsv, mapperId: mapper.id, rowCount: 0, columns: [], knownColumns: [], unknownColumns: [],
+      keyKinds: { notion_page_id: 0, replacement_key: 0 }, confidences: emptyConfidences(), review: [],
+      coverage: { withoutRow: [], ambiguous: [], unrecognizedPaths: [] }, attachments: database.attachments,
+      statuses: countStatuses([]), rows: [], relations: [], error: null
+    };
+    if (!result) {
+      analysis.error = 'Koppel eerst de velden voor deze database.';
+    } else if (result.error || !result.parsed) {
+      analysis.error = result.error ?? 'Deze database kon niet worden gelezen.';
+    } else {
+      const used = new Set(Object.values(profiles.databases[database.databaseId]!.columns));
+      analysis.columns = result.parsed.columns;
+      analysis.knownColumns = result.parsed.normalizedColumns.filter((column) => used.has(column));
+      analysis.unknownColumns = result.parsed.normalizedColumns.filter((column) => !used.has(column));
+      summarize(analysis, result.parsed);
+      analysis.coverage = pageCoverage(result.parsed);
+      analysis.rows = result.rows.map((row) => ({ title: row.row.title, status: row.status, reason: row.reason }));
+      analysis.relations = result.relations;
+    }
+    analysis.statuses = countStatuses(analysis.rows);
+    results.push(analysis);
+  }
+  return results;
 }

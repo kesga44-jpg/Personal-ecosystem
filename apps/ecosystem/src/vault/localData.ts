@@ -48,6 +48,7 @@ export const SEALABLE_LOCAL_VALUE_KEYS = [
   'personal-ecosystem.dashboard.layout',
   'personal-ecosystem.dashboard.weather-location',
   'personal-ecosystem.dagboek.concept',
+  'personal-ecosystem.notion-import.profiles',
   ...FORM_CONCEPT_KEYS
 ] as const;
 export const SEALED_VALUE_PREFIX = 'personal-ecosystem.sealed.';
