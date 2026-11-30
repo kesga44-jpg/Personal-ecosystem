@@ -1,0 +1,176 @@
+import {
+  ACTION_STATUSES, EVALUATION_PERIODS, GOAL_STATUSES, HABIT_FREQUENCIES,
+  validateAction, validateEvaluation, validateGoal, validateHabit, validateSkill
+} from '../../modules/groei/domain';
+import {
+  CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES,
+  validateHighlight, validateInsight, validateSource
+} from '../../modules/kennis/domain';
+
+/**
+ * Import targets in the database `personal-ecosystem-groei` (Groei and Kennis, A9). Only the app fields are
+ * defined here. Which Notion column feeds which field, and which source value means which status, is chosen
+ * by the owner in the app and kept in a local profile: Notion names never enter the repository (ADR 0025 § 3).
+ */
+export type TargetId = 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights';
+
+export type FieldKind = 'title' | 'text' | 'date' | 'integer' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations';
+
+export interface FieldDefinition {
+  key: string;
+  label: string;
+  kind: FieldKind;
+  /** Allowed app values for `enum`. */
+  options?: readonly string[];
+  /** Bounds for `integer`. */
+  min?: number;
+  max?: number;
+  /** Target of `relation` and `relations`. */
+  target?: TargetId;
+  /** Must be mapped to a column; there is no sensible default. */
+  required?: boolean;
+}
+
+export interface TargetDefinition {
+  id: TargetId;
+  label: string;
+  module: 'Groei' | 'Kennis';
+  mapper: string;
+  fields: readonly FieldDefinition[];
+  /** Values of a new record in the app, used for fields that are not mapped. */
+  defaults: Readonly<Record<string, unknown>>;
+  validate(record: unknown): void;
+}
+
+const relation = (key: string, label: string, target: TargetId): FieldDefinition => ({ key, label, kind: 'relation', target });
+const relations = (key: string, label: string, target: TargetId): FieldDefinition => ({ key, label, kind: 'relations', target });
+
+export const TARGETS: readonly TargetDefinition[] = [
+  {
+    id: 'goals', label: 'Doelen', module: 'Groei', mapper: 'notion-groei-goals@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'description', label: 'Omschrijving', kind: 'text' },
+      { key: 'area', label: 'Levensgebied', kind: 'text' },
+      { key: 'status', label: 'Status', kind: 'enum', options: GOAL_STATUSES },
+      { key: 'targetDate', label: 'Streefdatum', kind: 'date' },
+      { key: 'measure', label: 'Meetbaar resultaat', kind: 'text' },
+      { key: 'progress', label: 'Voortgang (%)', kind: 'percent' },
+      relation('parentId', 'Hoofddoel', 'goals')
+    ],
+    defaults: { description: '', area: '', status: 'actief', targetDate: null, measure: '', progress: 0, parentId: null },
+    validate: validateGoal
+  },
+  {
+    id: 'skills', label: 'Vaardigheden', module: 'Groei', mapper: 'notion-groei-skills@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'description', label: 'Omschrijving', kind: 'text' },
+      { key: 'level', label: 'Niveau (1–10)', kind: 'integer', min: 1, max: 10 },
+      { key: 'targetLevel', label: 'Doelniveau (1–10)', kind: 'integer', min: 1, max: 10 },
+      relations('goalIds', 'Doelen', 'goals')
+    ],
+    defaults: { description: '', level: 1, targetLevel: 5, goalIds: [] },
+    validate: validateSkill
+  },
+  {
+    id: 'habits', label: 'Gewoontes', module: 'Groei', mapper: 'notion-groei-habits@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'frequency', label: 'Frequentie', kind: 'enum', options: HABIT_FREQUENCIES },
+      { key: 'weeklyTarget', label: 'Keer per week (1–7)', kind: 'integer', min: 1, max: 7 },
+      relation('goalId', 'Doel', 'goals'),
+      { key: 'archived', label: 'Gearchiveerd', kind: 'checkbox' }
+    ],
+    defaults: { frequency: 'dagelijks', weeklyTarget: 3, goalId: null, archived: false },
+    validate: validateHabit
+  },
+  {
+    id: 'actions', label: 'Acties', module: 'Groei', mapper: 'notion-groei-actions@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'notes', label: 'Notities', kind: 'text' },
+      { key: 'status', label: 'Status', kind: 'enum', options: ACTION_STATUSES },
+      { key: 'dueDate', label: 'Deadline', kind: 'date' },
+      { key: 'doneAt', label: 'Afgerond op', kind: 'date' },
+      relation('goalId', 'Doel', 'goals'),
+      relation('skillId', 'Vaardigheid', 'skills'),
+      relation('insightId', 'Inzicht', 'insights')
+    ],
+    defaults: { notes: '', status: 'open', dueDate: null, doneAt: null, goalId: null, skillId: null, insightId: null },
+    validate: validateAction
+  },
+  {
+    id: 'evaluations', label: 'Evaluaties', module: 'Groei', mapper: 'notion-groei-evaluations@1',
+    fields: [
+      { key: 'periodStart', label: 'Begin van de periode', kind: 'date', required: true },
+      { key: 'period', label: 'Periode', kind: 'enum', options: EVALUATION_PERIODS, required: true },
+      { key: 'wentWell', label: 'Wat ging goed', kind: 'text' },
+      { key: 'toImprove', label: 'Wat kan beter', kind: 'text' },
+      { key: 'nextSteps', label: 'Volgende stappen', kind: 'text' },
+      { key: 'score', label: 'Score (1–10)', kind: 'integer', min: 1, max: 10 },
+      relations('goalIds', 'Doelen', 'goals')
+    ],
+    defaults: { wentWell: '', toImprove: '', nextSteps: '', score: null, goalIds: [] },
+    validate: validateEvaluation
+  },
+  {
+    id: 'sources', label: 'Bronnen', module: 'Kennis', mapper: 'notion-kennis-sources@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'type', label: 'Soort', kind: 'enum', options: SOURCE_TYPES },
+      { key: 'category', label: 'Categorie', kind: 'enum', options: CATEGORIES },
+      { key: 'status', label: 'Status', kind: 'enum', options: SOURCE_STATUSES },
+      { key: 'labels', label: 'Labels', kind: 'list' },
+      { key: 'platform', label: 'Platform', kind: 'text' },
+      { key: 'url', label: 'Link', kind: 'url' },
+      { key: 'progress', label: 'Voortgang (%)', kind: 'percent' },
+      { key: 'startedAt', label: 'Begonnen', kind: 'date' },
+      { key: 'finishedAt', label: 'Afgerond', kind: 'date' },
+      { key: 'rating', label: 'Waardering (1–5)', kind: 'integer', min: 1, max: 5 },
+      { key: 'favorite', label: 'Favoriet', kind: 'checkbox' },
+      { key: 'summary', label: 'Samenvatting', kind: 'text' },
+      { key: 'notes', label: 'Notities', kind: 'text' },
+      relations('goalIds', 'Doelen', 'goals'),
+      relations('skillIds', 'Vaardigheden', 'skills')
+    ],
+    defaults: {
+      type: 'overig', category: 'algemeen', status: 'wil ik', labels: [], platform: '', url: '', progress: 0,
+      startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
+    },
+    validate: validateSource
+  },
+  {
+    id: 'highlights', label: 'Highlights', module: 'Kennis', mapper: 'notion-kennis-highlights@1',
+    fields: [
+      { key: 'text', label: 'Tekst', kind: 'title', required: true },
+      { key: 'location', label: 'Plaats (pagina, hoofdstuk, tijd)', kind: 'text' },
+      { key: 'note', label: 'Notitie', kind: 'text' },
+      relation('sourceId', 'Bron', 'sources')
+    ],
+    defaults: { location: '', note: '', sourceId: null },
+    validate: validateHighlight
+  },
+  {
+    id: 'insights', label: 'Inzichten', module: 'Kennis', mapper: 'notion-kennis-insights@1',
+    fields: [
+      { key: 'title', label: 'Titel', kind: 'title', required: true },
+      { key: 'text', label: 'Tekst', kind: 'text' },
+      { key: 'category', label: 'Categorie', kind: 'enum', options: CATEGORIES },
+      relation('sourceId', 'Bron', 'sources'),
+      relations('highlightIds', 'Highlights', 'highlights'),
+      relations('goalIds', 'Doelen', 'goals'),
+      relations('skillIds', 'Vaardigheden', 'skills')
+    ],
+    defaults: { text: '', category: 'algemeen', sourceId: null, highlightIds: [], goalIds: [], skillIds: [] },
+    validate: validateInsight
+  }
+];
+
+export function targetById(id: string): TargetDefinition | undefined {
+  return TARGETS.find((target) => target.id === id);
+}
+
+export function targetByMapper(mapper: string): TargetDefinition | undefined {
+  return TARGETS.find((target) => target.mapper === mapper);
+}

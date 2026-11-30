@@ -2,13 +2,18 @@ import { useState } from 'react';
 import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
+import { databaseConfig as groeiConfig } from '../../modules/groei/storage';
 import { databaseConfig as voedingConfig } from '../../modules/voeding/storage';
 import type { Ingredient, Recipe, RecipeIngredient } from '../../modules/voeding/recipes';
-import { analyzeDatabase, MAPPERS, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
+import { analyzeExport, MAPPERS, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
 import { parseCsv } from './database';
 import { ROW_STATUS_LABELS, type RowStatus } from './dryRun';
 import { entriesFromFiles, scanExport, type ExportScan } from './exportScan';
+import type { GroeiStores, StoredRecord } from './groeiKennis';
+import { loadProfiles, newProfile, parseProfiles, saveProfiles, type ImportProfiles } from './profile';
+import { ProfileEditor, readColumns } from './ProfileEditor';
 import { buildReport, reportFileName } from './report';
+import { TARGETS } from './targets';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -22,19 +27,31 @@ function columnsOf(csv: string): string[] {
   }
 }
 
-/** Read the Voeding data the recipe mapper compares against. Read only. */
+function titleColumn(columns: readonly string[]): string | undefined {
+  return columns.find((column) => column === 'Name' || column === 'Naam') ?? columns[0];
+}
+
+/** Read the Voeding and Groei data the dry run compares against. Read only. */
 async function readContext(): Promise<DryRunContext> {
-  const database = await openLocalDatabase(voedingConfig);
+  const voeding = await openLocalDatabase(voedingConfig);
+  let recipes: Recipe[], recipeLines: RecipeIngredient[], products: Ingredient[];
   try {
-    const [recipes, recipeLines, products] = await Promise.all([
-      database.list<Recipe>('recipes'),
-      database.list<RecipeIngredient>('recipeIngredients'),
-      database.list<Ingredient>('products')
+    [recipes, recipeLines, products] = await Promise.all([
+      voeding.list<Recipe>('recipes'),
+      voeding.list<RecipeIngredient>('recipeIngredients'),
+      voeding.list<Ingredient>('products')
     ]);
-    return { recipes, recipeLines, products, excludedKeys: new Set(), tombstoneKeys: new Set() };
   } finally {
-    database.close();
+    voeding.close();
   }
+  const groeiDatabase = await openLocalDatabase(groeiConfig);
+  const groei: GroeiStores = {};
+  try {
+    for (const target of TARGETS) groei[target.id] = await groeiDatabase.list<StoredRecord>(target.id);
+  } finally {
+    groeiDatabase.close();
+  }
+  return { recipes, recipeLines, products, groei, excludedKeys: new Set(), tombstoneKeys: new Set() };
 }
 
 function downloadText(fileName: string, text: string): void {
@@ -50,6 +67,7 @@ export default function NotionImportPage() {
   const [scan, setScan] = useState<ExportScan | null>(null);
   const [exportedAt, setExportedAt] = useState(today);
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [profiles, setProfiles] = useState<ImportProfiles>(loadProfiles);
   const [analyses, setAnalyses] = useState<DatabaseAnalysis[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,7 +81,11 @@ export default function NotionImportPage() {
     try {
       const result = await scanExport(entriesFromFiles(files));
       setScan(result);
-      setMapping(Object.fromEntries(result.databases.map((database) => [database.databaseId, suggestMapper(columnsOf(database.csv.content)) ?? ''])));
+      setMapping(Object.fromEntries(result.databases.map((database) => {
+        const stored = profiles.databases[database.databaseId];
+        const fromProfile = stored && MAPPERS.find((mapper) => mapper.target === stored.target)?.id;
+        return [database.databaseId, fromProfile ?? suggestMapper(columnsOf(database.csv.content)) ?? ''];
+      })));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'De export kon niet worden gelezen.');
     } finally {
@@ -78,16 +100,48 @@ export default function NotionImportPage() {
     try {
       if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Vul een geldige exportdatum in.');
       const context = await readContext();
-      const results: DatabaseAnalysis[] = [];
-      for (const database of scan.databases) {
-        results.push(await analyzeDatabase(database, exportedAt, mapping[database.databaseId] || null, context));
-      }
-      setAnalyses(results);
+      setAnalyses(await analyzeExport(scan, exportedAt, mapping, profiles, context));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'De droogloop is mislukt.');
     } finally {
       setBusy(false);
     }
+  }
+
+  function updateProfiles(next: ImportProfiles) {
+    setProfiles(next);
+    saveProfiles(next);
+    setAnalyses(null);
+  }
+
+  function chooseMapper(databaseId: string, mapperId: string, columns: readonly string[]) {
+    setMapping({ ...mapping, [databaseId]: mapperId });
+    setAnalyses(null);
+    const target = MAPPERS.find((mapper) => mapper.id === mapperId)?.target;
+    if (target && profiles.databases[databaseId]?.target !== target) {
+      updateProfiles({ ...profiles, databases: { ...profiles.databases, [databaseId]: newProfile(target, titleColumn(columns)) } });
+    }
+  }
+
+  async function importProfiles(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    try {
+      if (file.size > 1024 * 1024) throw new Error('Een importprofiel is hooguit 1 MB.');
+      const imported = parseProfiles(JSON.parse(await file.text()));
+      updateProfiles({ ...profiles, databases: { ...profiles.databases, ...imported.databases } });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Dit importprofiel kan niet worden gelezen.');
+    }
+  }
+
+  function exportProfiles() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(profiles, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'notion-importprofiel.json';
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   function download() {
@@ -155,24 +209,42 @@ export default function NotionImportPage() {
 
       {scan && scan.databases.length > 0 && (
         <Card title="3. Mapping">
-          <p className="item-subtitle">Kies per database waar de rijen heen gaan. Mappers voor Groei en Kennis volgen; tot dan kun je die databases alleen controleren.</p>
+          <p className="item-subtitle">
+            Kies per database waar de rijen heen gaan. Voor Groei en Kennis koppel je daarna zelf welke kolom bij welk veld hoort en welke waarde bij welke status. Die koppeling heet het importprofiel: het blijft op dit apparaat en je kunt het als bestand bewaren bij je inventaris.
+          </p>
+          <div className="row" style={{ justifyContent: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+            <Button variant="secondary" onClick={exportProfiles} disabled={!Object.keys(profiles.databases).length}>Importprofiel downloaden</Button>
+            <Field label="Importprofiel inlezen">
+              <input type="file" accept="application/json,.json" onChange={(event) => void importProfiles(event.currentTarget.files?.[0])} />
+            </Field>
+          </div>
           <div className="stack">
             {scan.databases.map((database) => {
               const mapper = MAPPERS.find((candidate) => candidate.id === mapping[database.databaseId]);
-              const columns = columnsOf(database.csv.content);
-              const unknown = columns.filter((column) => !mapper?.knownColumns.includes(column));
+              const csv = readColumns(database.csv.content);
+              const profile = mapper?.target ? profiles.databases[database.databaseId] : undefined;
+              const known = profile ? Object.values(profile.columns) : mapper?.knownColumns ?? [];
+              const unknown = csv.columns.filter((column) => !known.includes(column));
               return (
                 <div key={database.databaseId} className="stack">
                   <Field label={`Mapping voor ${database.databaseName}`}>
                     <select
                       value={mapping[database.databaseId] ?? ''}
-                      onChange={(event) => { setMapping({ ...mapping, [database.databaseId]: event.target.value }); setAnalyses(null); }}
+                      onChange={(event) => chooseMapper(database.databaseId, event.target.value, csv.columns)}
                     >
                       <option value="">Niet importeren</option>
                       {MAPPERS.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
                     </select>
                   </Field>
-                  {mapper && <p className="item-subtitle">Gebruikt: {columns.filter((column) => mapper.knownColumns.includes(column)).join(', ') || 'geen'}</p>}
+                  {profile && (
+                    <ProfileEditor
+                      databaseName={database.databaseName}
+                      csv={csv}
+                      profile={profile}
+                      onChange={(next) => updateProfiles({ ...profiles, databases: { ...profiles.databases, [database.databaseId]: next } })}
+                    />
+                  )}
+                  {mapper && !profile && <p className="item-subtitle">Gebruikt: {csv.columns.filter((column) => known.includes(column)).join(', ') || 'geen'}</p>}
                   <p className="item-subtitle">Zonder mapping (alleen als brontekst bewaard): {unknown.join(', ') || 'geen'}</p>
                 </div>
               );
@@ -206,6 +278,21 @@ export default function NotionImportPage() {
                       <li key={status}>{ROW_STATUS_LABELS[status]}: {analysis.statuses[status]}</li>
                     ))}
                   </ul>
+                  {analysis.relations.length > 0 && (
+                    <ul aria-label={`Relaties ${analysis.databaseName}`}>
+                      {analysis.relations.map((relation) => (
+                        <li key={relation.field}>
+                          {relation.label}: {relation.fromExport} uit de export, {relation.missing} ontbrekend in de bronexport{relation.viaUnconfirmedMatch ? `, ${relation.viaUnconfirmedMatch} via een nog niet bevestigde rijkoppeling` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {analysis.rows.some((row) => row.status === 'overgeslagen') && (
+                    <details>
+                      <summary>Overgeslagen rijen ({analysis.statuses.overgeslagen})</summary>
+                      <ul>{analysis.rows.filter((row) => row.status === 'overgeslagen').map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {row.reason}</li>)}</ul>
+                    </details>
+                  )}
                   {analysis.coverage.withoutRow.length > 0 && <p>Pagina’s zonder rij (niet geïmporteerd): {analysis.coverage.withoutRow.length}</p>}
                 </>
               )}

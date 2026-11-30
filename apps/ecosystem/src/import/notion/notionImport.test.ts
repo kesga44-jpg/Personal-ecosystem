@@ -156,7 +156,7 @@ describe('droogloop volgens ADR 0025 § 4', () => {
   });
 });
 
-const emptyContext: DryRunContext = { recipes: [], recipeLines: [], products: [], excludedKeys: new Set(), tombstoneKeys: new Set() };
+const emptyContext: DryRunContext = { recipes: [], recipeLines: [], products: [], groei: {}, excludedKeys: new Set(), tombstoneKeys: new Set() };
 
 describe('analyse en overzicht', () => {
   it('stelt de receptmapper alleen voor als de kolommen passen', () => {
