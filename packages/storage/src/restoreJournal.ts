@@ -157,7 +157,6 @@ export async function readCentralRestoreJournal(): Promise<StoredCentralRestoreJ
     database.close();
   }
 }
-*** End of File
 export async function updateCentralRestoreJournal(
   operation: CentralRestoreJournal
 ): Promise<void> {
