@@ -382,6 +382,16 @@ export function withActionStatus(action: Action, status: ActionStatus, today: st
 }
 
 /** 10/10-regel: percentage van het inkomen, tegen 10 %. Zonder inkomen geen percentage. */
+/**
+ * Inkomen voor de 10/10-regel (besluit eigenaar 2026-11-30): uit Financiën overgenomen. Alleen als Financiën
+ * voor die maand geen inkomen heeft, telt een eerder zelf ingevuld bedrag nog mee.
+ */
+export function tenTenIncome(storedCents: number, financienCents: number): { cents: number; source: 'financien' | 'handmatig' | 'geen' } {
+  if (financienCents > 0) return { cents: financienCents, source: 'financien' };
+  if (storedCents > 0) return { cents: storedCents, source: 'handmatig' };
+  return { cents: 0, source: 'geen' };
+}
+
 export function tenTenResult(month: Pick<TenTenMonth, 'incomeCents' | 'othersCents' | 'developmentCents'>) {
   const pct = (part: number) => (month.incomeCents > 0 ? Math.round((part / month.incomeCents) * 1000) / 10 : null);
   const others = pct(month.othersCents);

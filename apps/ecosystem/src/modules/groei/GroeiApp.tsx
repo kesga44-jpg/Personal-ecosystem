@@ -19,6 +19,7 @@ import {
   isOverdue,
   parseEuros,
   sortActions,
+  tenTenIncome,
   tenTenResult,
   validateAction,
   validateEvaluation,
@@ -43,6 +44,7 @@ import {
 } from './domain';
 import { databaseConfig } from './storage';
 import { loadGoalConnections, type GoalConnection } from './goalConnections';
+import { loadIncomeByMonth } from './financeIncome';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
@@ -1102,15 +1104,26 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
   const [meaning, setMeaning] = useState(data.settings?.meaning35 ?? '');
   const [month, setMonth] = useState(todayKey().slice(0, 7));
   const existing = data.tenTen.find((item) => item.id === month);
-  const [income, setIncome] = useState('');
+  const [incomeByMonth, setIncomeByMonth] = useState<Record<string, number> | null>(null);
+  const [incomeError, setIncomeError] = useState('');
   const [others, setOthers] = useState('');
   const [development, setDevelopment] = useState('');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState('');
 
+  const monthsKey = [...new Set([month, ...data.tenTen.map((item) => item.id)])].sort().join(',');
   useEffect(() => {
-    setIncome(existing ? (existing.incomeCents / 100).toFixed(2).replace('.', ',') : '');
+    let active = true;
+    setIncomeError('');
+    void loadIncomeByMonth(monthsKey.split(','))
+      .then((result) => active && setIncomeByMonth(result))
+      .catch(() => { if (active) { setIncomeByMonth({}); setIncomeError('Het inkomen uit Financiën kon niet worden gelezen.'); } });
+    return () => { active = false; };
+  }, [monthsKey, data.tenTen]);
+  const income = tenTenIncome(existing?.incomeCents ?? 0, incomeByMonth?.[month] ?? 0);
+
+  useEffect(() => {
     setOthers(existing ? (existing.othersCents / 100).toFixed(2).replace('.', ',') : '');
     setDevelopment(existing ? (existing.developmentCents / 100).toFixed(2).replace('.', ',') : '');
     setNote(existing?.note ?? '');
@@ -1128,7 +1141,8 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
     event.preventDefault();
     setFormError('');
     try {
-      const record: TenTenMonth = { id: month, incomeCents: parseEuros(income), othersCents: parseEuros(others), developmentCents: parseEuros(development), note: note.trim(), updatedAt: nowIso() };
+      if (incomeByMonth === null) throw new Error('Het inkomen uit Financiën wordt nog geladen.');
+      const record: TenTenMonth = { id: month, incomeCents: income.cents, othersCents: parseEuros(others), developmentCents: parseEuros(development), note: note.trim(), updatedAt: nowIso() };
       validateTenTen(record);
       await run((db) => db.put('tenTen', record));
     } catch (cause) {
@@ -1156,15 +1170,25 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
         </form>
       </Card>
       <Card title="10/10-regel">
-        <p className="item-subtitle">10 % van je inkomen voor anderen helpen, 10 % voor persoonlijke ontwikkeling. Dit staat los van Financiën.</p>
+        <p className="item-subtitle">10 % van je inkomen voor anderen helpen, 10 % voor persoonlijke ontwikkeling. Het inkomen komt uit Financiën: de werkelijke inkomsten van die maand, zonder opnames uit spaarpotten.</p>
         <form className="stack" noValidate onSubmit={(event) => void saveMonth(event)}>
           <div className="form-grid">
             <Field label="Maand">
               <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
             </Field>
-            <Field label="Inkomen (€)">
-              <input inputMode="decimal" value={income} onChange={(event) => setIncome(event.target.value)} />
-            </Field>
+            <div>
+              <p className="item-title">Inkomen uit Financiën</p>
+              <p className="item-subtitle" role="status">
+                {incomeByMonth === null
+                  ? 'Laden…'
+                  : income.source === 'financien'
+                    ? formatEuros(income.cents)
+                    : income.source === 'handmatig'
+                      ? `Geen inkomsten in Financiën; eerder zelf ingevuld: ${formatEuros(income.cents)}`
+                      : 'Geen werkelijke inkomsten in Financiën voor deze maand.'}
+              </p>
+              <a className="text-button" href="/financien/transacties?nieuw=1">Inkomsten boeken in Financiën</a>
+            </div>
             <Field label="Anderen helpen (€)">
               <input inputMode="decimal" value={others} onChange={(event) => setOthers(event.target.value)} />
             </Field>
@@ -1175,6 +1199,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
           <Field label="Notitie">
             <input value={note} onChange={(event) => setNote(event.target.value)} />
           </Field>
+          {incomeError && <ErrorBanner message={incomeError} />}
           {formError && <ErrorBanner message={formError} />}
           <div className="form-actions">
             <Button type="submit">Maand opslaan</Button>
@@ -1193,11 +1218,12 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
             </thead>
             <tbody>
               {data.tenTen.map((item) => {
-                const result = tenTenResult(item);
+                const rowIncome = tenTenIncome(item.incomeCents, incomeByMonth?.[item.id] ?? 0);
+                const result = tenTenResult({ ...item, incomeCents: rowIncome.cents });
                 return (
                   <tr key={item.id}>
                     <th scope="row">{item.id}</th>
-                    <td>{formatEuros(item.incomeCents)}</td>
+                    <td>{formatEuros(rowIncome.cents)}{rowIncome.source === 'handmatig' ? ' (zelf ingevuld)' : ''}</td>
                     <td>{formatEuros(item.othersCents)} {result.othersPct !== null && <StatusPill tone={result.othersReached ? 'good' : 'warning'}>{result.othersPct.toLocaleString('nl-NL')}%</StatusPill>}</td>
                     <td>{formatEuros(item.developmentCents)} {result.developmentPct !== null && <StatusPill tone={result.developmentReached ? 'good' : 'warning'}>{result.developmentPct.toLocaleString('nl-NL')}%</StatusPill>}</td>
                   </tr>

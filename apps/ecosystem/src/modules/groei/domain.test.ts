@@ -12,6 +12,7 @@ import {
   habitWeek,
   parseEuros,
   sortActions,
+  tenTenIncome,
   tenTenResult,
   validateAction,
   validateGoal,
@@ -123,6 +124,11 @@ describe('doelen en acties', () => {
 });
 
 describe('10/10-regel (ADR 0027 § 4)', () => {
+  it('neemt het inkomen uit Financiën over; alleen zonder inkomsten daar telt een oud zelf ingevuld bedrag', () => {
+    expect(tenTenIncome(100000, 300000)).toEqual({ cents: 300000, source: 'financien' });
+    expect(tenTenIncome(100000, 0)).toEqual({ cents: 100000, source: 'handmatig' });
+    expect(tenTenIncome(0, 0)).toEqual({ cents: 0, source: 'geen' });
+  });
   it('berekent percentages tegen 10 %', () => {
     expect(tenTenResult({ incomeCents: 300000, othersCents: 30000, developmentCents: 15000 })).toMatchObject({ othersPct: 10, developmentPct: 5, othersReached: true, developmentReached: false, othersTargetCents: 30000 });
     expect(tenTenResult({ incomeCents: 0, othersCents: 100, developmentCents: 0 }).othersPct).toBeNull();
