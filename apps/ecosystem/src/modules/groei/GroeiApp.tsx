@@ -42,6 +42,7 @@ import {
   type TenTenMonth
 } from './domain';
 import { databaseConfig } from './storage';
+import { loadGoalConnections, type GoalConnection } from './goalConnections';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
@@ -480,6 +481,13 @@ function GoalDetailPage({ data, run }: { data: Data; run: Run }) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [connections, setConnections] = useState<GoalConnection[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    setConnections(null);
+    void loadGoalConnections(id).then((items) => active && setConnections(items)).catch(() => active && setConnections([]));
+    return () => { active = false; };
+  }, [id]);
   const goal = data.goals.find((item) => item.id === id);
   if (!goal) {
     return (
@@ -528,6 +536,9 @@ function GoalDetailPage({ data, run }: { data: Data; run: Run }) {
             ...data.sources.filter((item) => item.goalIds.includes(goal.id)).map((item) => <RelatedRow key={item.id} title={<a href={`/kennis/bibliotheek/${item.id}`}>{item.title}</a>} note="Bron" />),
             ...data.insights.filter((item) => item.goalIds.includes(goal.id)).map((item) => <RelatedRow key={item.id} title={<a href="/kennis/inzichten">{item.title}</a>} note="Inzicht" />)
           ]}
+        </RelatedList>
+        <RelatedList title="Uit Financiën en Voeding" empty={connections === null ? 'Laden…' : 'Geen spaarpotten of voedingsplannen bij dit doel.'}>
+          {(connections ?? []).map((item) => <RelatedRow key={`${item.module}:${item.id}`} title={<a href={item.href}>{item.title}</a>} note={item.note} />)}
         </RelatedList>
         <RelatedList title="Evaluaties" empty="Geen evaluaties bij dit doel.">
           {evaluations.map((item) => <RelatedRow key={item.id} title={`${item.period} vanaf ${formatDate(item.periodStart)}`} note={item.score ? `Score ${item.score}/10` : 'Geen score'} />)}
