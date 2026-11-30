@@ -1,5 +1,6 @@
-import { validateLocalExport, type LocalDatabase, type LocalDatabaseConfig, type LocalExport, type RecordValue } from './index';
-import { withDatabaseMutationLock } from './coordination';
+import { validateLocalExport, type DatabaseRecoverySnapshot, type LocalDatabase, type LocalDatabaseConfig, type LocalExport, type RecordValue } from './index';
+import { withDatabaseMutationLock, withDatabaseReadLock } from './coordination';
+import { createDurableReadwriteTransaction } from './durableTransaction';
 
 export interface EncryptedRecord {
   module: string;
@@ -278,24 +279,70 @@ export async function openEncryptedLocalDatabase(
     return decoded.filter((item) => !item.deleted).map((item) => item.record).sort((a, b) => a.id.localeCompare(b.id));
   }
 
+  const exportDataUnderLock = async (): Promise<LocalExport> => {
+    if (closed) throw new Error('Versleutelde lokale database is gesloten.');
+    return lock(encryptedDatabaseLockName(config.databaseName), async () => {
+      if (closed) throw new Error('Versleutelde lokale database is gesloten.');
+      const stores: LocalExport['stores'] = {};
+      for (const store of config.stores) stores[store] = await listStore(store);
+      return {
+        format: 'personal-ecosystem-local-data',
+        appId: config.appId,
+        schemaVersion: config.version,
+        exportedAt: new Date().toISOString(),
+        stores
+      };
+    });
+  };
+  const normalizeRestore = (input: unknown): LocalExport => {
+    if (closed) throw new Error('Versleutelde lokale database is gesloten.');
+    return validateLocalExport(config, input);
+  };
+  const restoreUnderLock = async (input: unknown): Promise<void> => {
+    assertStore(config.stores[0]!);
+    options.keyProvider.getKey();
+    const backup = normalizeRestore(input);
+    await lock(encryptedDatabaseLockName(config.databaseName), async () => {
+      if (closed) throw new Error('Versleutelde lokale database is gesloten.');
+      indexes.clear();
+      const envelopes = await Promise.all(config.stores.flatMap((store) =>
+        backup.stores[store]!.map(async (record) =>
+          [store, await encode(store, record)] as const
+        )
+      ));
+      const transaction = createDurableReadwriteTransaction(database, [...config.stores]);
+      const done = transactionDone(transaction);
+      try {
+        for (const store of config.stores) await requestResult(transaction.objectStore(store).clear());
+        for (const [store, envelope] of envelopes) await requestResult(transaction.objectStore(store).put(envelope));
+        await done;
+        channel?.postMessage('restored');
+      } catch (cause) {
+        try { transaction.abort(); } catch { /* The transaction may already have aborted. */ }
+        await done.catch(() => undefined);
+        throw cause;
+      }
+    });
+  };
+
   return {
     appId: config.appId,
     schemaVersion: config.version,
     async list<T extends RecordValue>(store: string): Promise<T[]> {
       assertStore(store);
-      return lock(encryptedDatabaseLockName(config.databaseName), async () => {
-        assertStore(store);
-        return await listStore(store) as T[];
-      });
+      return withDatabaseReadLock(() => lock(encryptedDatabaseLockName(config.databaseName), async () => {
+          assertStore(store);
+          return await listStore(store) as T[];
+        }));
     },
     async get<T extends RecordValue>(store: string, id: string): Promise<T | undefined> {
       assertStore(store);
-      return lock(encryptedDatabaseLockName(config.databaseName), async () => {
-        assertStore(store);
-        const found = await find(store, id);
-        if (!found || found.deleted) return undefined;
-        return (await decode(store, found.envelope)).record as T;
-      });
+      return withDatabaseReadLock(() => lock(encryptedDatabaseLockName(config.databaseName), async () => {
+          assertStore(store);
+          const found = await find(store, id);
+          if (!found || found.deleted) return undefined;
+          return (await decode(store, found.envelope)).record as T;
+        }));
     },
     async put<T extends RecordValue>(store: string, value: T): Promise<void> {
       assertStore(store);
@@ -344,17 +391,20 @@ export async function openEncryptedLocalDatabase(
         await writeEnvelope(store, tombstone);
       }));
     },
-    async exportData(): Promise<LocalExport> {
+    exportData: () => withDatabaseReadLock(exportDataUnderLock),
+    exportDataUnderLock,
+    async createRecoverySnapshotUnderLock(): Promise<DatabaseRecoverySnapshot> {
       if (closed) throw new Error('Versleutelde lokale database is gesloten.');
       return lock(encryptedDatabaseLockName(config.databaseName), async () => {
-        if (closed) throw new Error('Versleutelde lokale database is gesloten.');
-        const stores: LocalExport['stores'] = {};
-        for (const store of config.stores) stores[store] = await listStore(store);
+        const stores: Record<string, unknown[]> = {};
+        for (const store of config.stores) stores[store] = await readEnvelopes(database, store);
         return {
-          format: 'personal-ecosystem-local-data',
+          format: 'personal-ecosystem-recovery-snapshot',
           appId: config.appId,
+          databaseName: config.databaseName,
+          physicalName,
           schemaVersion: config.version,
-          exportedAt: new Date().toISOString(),
+          encrypted: true,
           stores
         };
       });
@@ -363,23 +413,48 @@ export async function openEncryptedLocalDatabase(
       if (closed) throw new Error('Versleutelde lokale database is gesloten.');
       validateLocalExport(config, input);
     },
+    normalizeRestore(input: unknown): LocalExport {
+      return normalizeRestore(input);
+    },
     async restore(input: unknown): Promise<void> {
-      assertStore(config.stores[0]!);
-      options.keyProvider.getKey();
-      const backup = validateLocalExport(config, input);
-      await withDatabaseMutationLock(() => lock(encryptedDatabaseLockName(config.databaseName), async () => {
+      await withDatabaseMutationLock(() => restoreUnderLock(input));
+    },
+    restoreUnderLock,
+    async restoreRecoverySnapshotUnderLock(snapshot: DatabaseRecoverySnapshot): Promise<void> {
+      if (closed) throw new Error('Versleutelde lokale database is gesloten.');
+      if (
+        snapshot.format !== 'personal-ecosystem-recovery-snapshot' ||
+        snapshot.appId !== config.appId ||
+        snapshot.databaseName !== config.databaseName ||
+        snapshot.physicalName !== physicalName ||
+        snapshot.schemaVersion !== config.version ||
+        snapshot.encrypted !== true ||
+        Object.keys(snapshot.stores ?? {}).length !== config.stores.length ||
+        config.stores.some((store) => !Array.isArray(snapshot.stores[store]))
+      ) {
+        throw new Error(`Herstelsnapshot voor ${config.appId} hoort niet bij deze versleutelde database of dit schema.`);
+      }
+      for (const store of config.stores) {
+        const records = snapshot.stores[store]!;
+        if (records.some((record) => !envelopeShape(record, config.appId))) {
+          throw new Error(`Herstelsnapshot voor ${config.appId}, store "${store}", bevat een ongeldige versleutelde envelop.`);
+        }
+        const itemIds = records.map((record) => (record as StoredEnvelope).itemId);
+        if (new Set(itemIds).size !== itemIds.length) {
+          throw new Error(`Herstelsnapshot voor ${config.appId}, store "${store}", bevat dubbele opslag-ID's.`);
+        }
+      }
+      await lock(encryptedDatabaseLockName(config.databaseName), async () => {
         if (closed) throw new Error('Versleutelde lokale database is gesloten.');
         indexes.clear();
-        const envelopes = await Promise.all(config.stores.flatMap((store) =>
-          backup.stores[store]!.map(async (record) =>
-            [store, await encode(store, record)] as const
-          )
-        ));
-        const transaction = database.transaction([...config.stores], 'readwrite');
+        const transaction = createDurableReadwriteTransaction(database, [...config.stores]);
         const done = transactionDone(transaction);
         try {
-          for (const store of config.stores) await requestResult(transaction.objectStore(store).clear());
-          for (const [store, envelope] of envelopes) await requestResult(transaction.objectStore(store).put(envelope));
+          for (const store of config.stores) {
+            const objectStore = transaction.objectStore(store);
+            await requestResult(objectStore.clear());
+            await Promise.all(snapshot.stores[store]!.map((record) => requestResult(objectStore.put(record))));
+          }
           await done;
           channel?.postMessage('restored');
         } catch (cause) {
@@ -387,7 +462,7 @@ export async function openEncryptedLocalDatabase(
           await done.catch(() => undefined);
           throw cause;
         }
-      }));
+      });
     },
     close(): void {
       closed = true;

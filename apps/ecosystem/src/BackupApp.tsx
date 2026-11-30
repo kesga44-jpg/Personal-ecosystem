@@ -35,6 +35,7 @@ import {
   type RestorePlan
 } from './backup';
 import { readLocalValue, writeLocalValue } from './localValues';
+import { restoreCentralData } from './restore';
 
 const configs = { hub: hubConfig, sport: sportConfig, sidequest: questConfig, lichaam: lichaamConfig, dagboek: dagboekConfig, voeding: voedingConfig, kracht: krachtConfig, duur: duurConfig, groei: groeiConfig, financien: financienConfig } as const;
 const domainValidators: Record<BackupModuleId, (data: unknown) => void> = {
@@ -68,13 +69,23 @@ function writeLastExport(value: string): void {
   }
 }
 
-async function withDatabases<T>(action: (databases: Record<BackupModuleId, LocalDatabase>) => Promise<T>): Promise<T> {
+async function openDatabases(): Promise<Record<BackupModuleId, LocalDatabase>> {
   const opened: Partial<Record<BackupModuleId, LocalDatabase>> = {};
   try {
     for (const id of MODULE_IDS) opened[id] = await openLocalDatabase(configs[id]);
-    return await action(opened as Record<BackupModuleId, LocalDatabase>);
+    return opened as Record<BackupModuleId, LocalDatabase>;
+  } catch (cause) {
+    for (const database of Object.values(opened)) database?.close();
+    throw cause;
+  }
+}
+
+async function withDatabases<T>(action: (databases: Record<BackupModuleId, LocalDatabase>) => Promise<T>): Promise<T> {
+  const opened = await openDatabases();
+  try {
+    return await action(opened);
   } finally {
-    for (const id of MODULE_IDS) opened[id]?.close();
+    for (const database of Object.values(opened)) database.close();
   }
 }
 
@@ -104,7 +115,7 @@ function BackupPage() {
     try {
       const exports = await withConsistentDatabaseSnapshot(() => withDatabases(async (databases) => {
         const result: Partial<Record<BackupModuleId, LocalExport>> = {};
-        for (const id of MODULE_IDS) result[id] = await databases[id].exportData();
+        for (const id of MODULE_IDS) result[id] = await databases[id].exportDataUnderLock();
         return result as Record<BackupModuleId, LocalExport>;
       }));
       validateCompleteExports(exports, domainValidators);
@@ -153,12 +164,15 @@ function BackupPage() {
     setError('');
     setBusy(true);
     try {
-      await withDatabases(async (databases) => {
-        for (const id of MODULE_IDS) {
-          const data = plan.modules[id];
-          if (data) await databases[id].restore(data);
-        }
+      const modules = MODULE_IDS.flatMap((id) => {
+        const data = plan.modules[id];
+        return data ? [{ id, data }] : [];
       });
+      await restoreCentralData(
+        modules,
+        openDatabases,
+        (id, value) => domainValidators[id as BackupModuleId](value)
+      );
       setPlan(null);
       setMessage('Herstel voltooid.');
     } catch (cause) {

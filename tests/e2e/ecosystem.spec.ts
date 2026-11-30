@@ -4,6 +4,13 @@ import { fit, gpx, tcx } from '../../apps/ecosystem/src/modules/duur/fixtures';
 
 const base = 'http://127.0.0.1:4177';
 
+type RestoreLockTestWindow = Window & {
+  __restoreLockHeld?: boolean;
+  __releaseRestoreLock?: () => void;
+  __concurrentWriteComplete?: boolean;
+  __restoreBarrierAtWrite?: string | null;
+};
+
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -1532,7 +1539,7 @@ for (const width of [375, 768, 1280]) {
   });
 }
 
-test('centrale back-up: exporteren, ongeldig bestand weigeren en herstellen', async ({ page }, testInfo) => {
+test('centrale back-up: exporteren, herstellen en writes uit een andere tab blokkeren', async ({ page }, testInfo) => {
   await page.goto(`${base}/sport/activiteiten`);
   await page.getByRole('button', { name: '＋ Toevoegen' }).click();
   await page.getByLabel('Duur (minuten)').fill('42');
@@ -1558,10 +1565,60 @@ test('centrale back-up: exporteren, ongeldig bestand weigeren en herstellen', as
 
   await page.getByLabel('Back-upbestand (JSON)').setInputFiles(exportPath);
   await expect(page.getByText('Bestand is in orde.')).toBeVisible();
-  await page.getByRole('button', { name: 'Herstel deze modules' }).click();
+
+  const writerTab = await page.context().newPage();
+  await writerTab.goto(`${base}/icons/personal-ecosystem.svg`);
+  await writerTab.evaluate(() => {
+    const state = window as RestoreLockTestWindow;
+    void navigator.locks.request('personal-ecosystem:database-mutation', { mode: 'exclusive' }, async () => {
+      state.__restoreLockHeld = true;
+      await new Promise<void>((resolve) => { state.__releaseRestoreLock = resolve; });
+    });
+  });
+  await writerTab.waitForFunction(() => (window as RestoreLockTestWindow).__restoreLockHeld === true);
+
+  const restoreButton = page.getByRole('button', { name: 'Herstel deze modules' });
+  await restoreButton.click();
+  await expect(restoreButton).toBeDisabled();
+  await writerTab.evaluate(() => {
+    const state = window as RestoreLockTestWindow;
+    void navigator.locks.request('personal-ecosystem:database-mutation', { mode: 'exclusive' }, async () => {
+      state.__restoreBarrierAtWrite = localStorage.getItem('personal-ecosystem.restore.barrier');
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('personal-ecosystem-sport');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        const transaction = database.transaction('activities', 'readwrite');
+        const complete = new Promise<void>((resolve, reject) => {
+          transaction.oncomplete = () => resolve();
+          transaction.onabort = () => reject(transaction.error);
+          transaction.onerror = () => reject(transaction.error);
+        });
+        transaction.objectStore('activities').put({
+          id: 'synthetic-cross-tab-write',
+          startedAt: '2026-11-29T12:00:00.000Z',
+          type: 'run',
+          durationMinutes: 19,
+          distanceKm: null,
+          notes: ''
+        });
+        await complete;
+        state.__concurrentWriteComplete = true;
+      } finally {
+        database.close();
+      }
+    });
+    state.__releaseRestoreLock?.();
+  });
   await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await writerTab.waitForFunction(() => (window as RestoreLockTestWindow).__concurrentWriteComplete === true);
+  expect(await writerTab.evaluate(() => (window as RestoreLockTestWindow).__restoreBarrierAtWrite)).toBeNull();
+  await writerTab.close();
   await page.goto(`${base}/sport/activiteiten`);
   await expect(page.getByText('42 min').first()).toBeVisible();
+  await expect(page.getByText('19 min')).toBeVisible();
 });
 
 test('Personal Ecosystem start offline na het eerste bezoek', async ({ page, context }) => {
