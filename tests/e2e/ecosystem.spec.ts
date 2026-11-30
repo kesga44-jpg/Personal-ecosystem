@@ -456,6 +456,12 @@ test('spaarpot en voedingsplan koppelen, wijzigen en ontkoppelen Groei-doelen', 
     }));
     expect(overflow.scroll, JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.width);
   }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${base}/groei/doelen`);
+  await page.getByRole('link', { name: 'Doel twee' }).click();
+  await expect(page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Uit Financiën en Voeding' }) })).toContainText('Reis');
+  await expect(page.getByText('Spaarpot · 0% van het doelbedrag')).toBeVisible();
+  await page.goto(`${base}/financien/spaarpotten`);
   await pot.getByRole('button', { name: 'Koppeling verwijderen' }).click();
   await expect(pot.locator('span').filter({ hasText: /^Doel twee$/ })).toHaveCount(0);
 
@@ -498,6 +504,13 @@ test('spaarpot en voedingsplan koppelen, wijzigen en ontkoppelen Groei-doelen', 
   await card.getByLabel('Groei-doel koppelen').selectOption({ label: 'Doel een' });
   await card.getByRole('button', { name: 'Doel koppelen' }).click();
   await expect(card.locator('span').filter({ hasText: /^Doel een$/ })).toBeVisible();
+  // Het doel toont wat eraan bijdraagt vanuit Voeding (alleen lezen in Groei).
+  await page.goto(`${base}/groei/doelen`);
+  await page.getByRole('link', { name: 'Doel een' }).click();
+  const connections = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Uit Financiën en Voeding' }) });
+  await expect(connections).toContainText('Week');
+  await expect(connections).toContainText('Voedingsplan · 2026-11-22 t/m 2026-11-28');
+  await page.goto(planUrl);
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Plan Week verwijderen' }).click();
   await expect(page).toHaveURL(`${base}/voeding/planning`);
