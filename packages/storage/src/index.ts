@@ -1,4 +1,5 @@
-import { withDatabaseMutationLock } from './coordination';
+import { withDatabaseMutationLock, withDatabaseReadLock } from './coordination';
+import { createDurableReadwriteTransaction } from './durableTransaction';
 
 export type RecordValue = { id: string };
 
@@ -25,6 +26,16 @@ export interface LocalExport {
   stores: Record<string, RecordValue[]>;
 }
 
+export interface DatabaseRecoverySnapshot {
+  format: 'personal-ecosystem-recovery-snapshot';
+  appId: string;
+  databaseName: string;
+  physicalName: string;
+  schemaVersion: number;
+  encrypted: boolean;
+  stores: Record<string, unknown[]>;
+}
+
 export interface LocalDatabase {
   readonly appId: string;
   readonly schemaVersion: number;
@@ -36,8 +47,17 @@ export interface LocalDatabase {
   putIfAbsent<T extends RecordValue>(store: string, value: T): Promise<boolean>;
   remove(store: string, id: string): Promise<void>;
   exportData(): Promise<LocalExport>;
+  /** Caller already holds the exclusive cross-tab mutation lock. */
+  exportDataUnderLock(): Promise<LocalExport>;
+  /** Raw pre-restore representation; encrypted databases return ciphertext envelopes, not plaintext. */
+  createRecoverySnapshotUnderLock(): Promise<DatabaseRecoverySnapshot>;
+  normalizeRestore(data: unknown): LocalExport;
   validateRestore(data: unknown): void;
   restore(data: unknown): Promise<void>;
+  /** Caller already holds the exclusive cross-tab mutation lock. */
+  restoreUnderLock(data: unknown): Promise<void>;
+  /** Restore a raw snapshot while holding the exclusive cross-tab mutation lock. */
+  restoreRecoverySnapshotUnderLock(snapshot: DatabaseRecoverySnapshot): Promise<void>;
   close(): void;
 }
 
@@ -70,6 +90,36 @@ export async function runStorageAction(
     setError('De gegevens zijn opgeslagen, maar het overzicht kon niet worden bijgewerkt. Vernieuw de pagina om de gegevens opnieuw te laden.');
   }
   return true;
+}
+
+function assertRecoverySnapshot(config: LocalDatabaseConfig, snapshot: DatabaseRecoverySnapshot, encrypted: boolean): void {
+  const expectedStores = [...config.stores].sort();
+  const actualStores = Object.keys(snapshot.stores ?? {}).sort();
+  if (
+    snapshot.format !== 'personal-ecosystem-recovery-snapshot' ||
+    snapshot.appId !== config.appId ||
+    snapshot.databaseName !== config.databaseName ||
+    snapshot.physicalName !== (encrypted ? `${config.databaseName}-encrypted` : config.databaseName) ||
+    snapshot.schemaVersion !== config.version ||
+    snapshot.encrypted !== encrypted ||
+    expectedStores.length !== actualStores.length ||
+    expectedStores.some((store, index) => store !== actualStores[index])
+  ) {
+    throw new Error(`Herstelsnapshot voor ${config.appId} hoort niet bij deze database of dit schema.`);
+  }
+  for (const [store, records] of Object.entries(snapshot.stores)) {
+    if (!Array.isArray(records)) throw new Error(`Herstelsnapshot voor ${config.appId} bevat een ongeldige store.`);
+    const keyField = encrypted ? 'itemId' : 'id';
+    const ids = records.map((record) =>
+      record && typeof record === 'object' ? (record as Record<string, unknown>)[keyField] : undefined
+    );
+    if (ids.some((id) => typeof id !== 'string' || id.length === 0) || new Set(ids).size !== ids.length) {
+      throw new Error(`Herstelsnapshot voor ${config.appId}, store "${store}", bevat ongeldige of dubbele sleutels.`);
+    }
+    if (encrypted && records.some((record) => (record as Record<string, unknown>).module !== config.appId)) {
+      throw new Error(`Herstelsnapshot voor ${config.appId}, store "${store}", bevat een ander module-ID.`);
+    }
+  }
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -227,23 +277,59 @@ export async function openPlainLocalDatabase(config: LocalDatabaseConfig): Promi
       throw new Error(`Storage "${store}" does not belong to ${config.appId}.`);
     }
   };
+  const exportDataUnderLock = async (): Promise<LocalExport> => {
+    assertOpen();
+    const transaction = database.transaction([...config.stores], 'readonly');
+    return runTransaction(transaction, async () => {
+      const stores: Record<string, RecordValue[]> = {};
+      await Promise.all(config.stores.map(async (store) => {
+        stores[store] = await requestResult(transaction.objectStore(store).getAll()) as RecordValue[];
+      }));
+      return {
+        format: 'personal-ecosystem-local-data',
+        appId: config.appId,
+        schemaVersion: config.version,
+        exportedAt: new Date().toISOString(),
+        stores
+      };
+    });
+  };
+  const normalizeRestore = (input: unknown): LocalExport => parseExport(config, input);
+  const restoreUnderLock = async (input: unknown): Promise<void> => {
+    assertOpen();
+    const backup = normalizeRestore(input);
+    const transaction = createDurableReadwriteTransaction(database, [...config.stores]);
+    await runTransaction(transaction, async () => {
+      for (const store of config.stores) {
+        const objectStore = transaction.objectStore(store);
+        await requestResult(objectStore.clear());
+        await Promise.all(backup.stores[store]!.map((record) => requestResult(objectStore.put(record))));
+      }
+    });
+  };
 
   return {
     appId: config.appId,
     schemaVersion: config.version,
     async list<T extends RecordValue>(store: string): Promise<T[]> {
       assertStore(store);
-      const transaction = database.transaction(store, 'readonly');
-      return runTransaction(transaction, async () =>
-        await requestResult(transaction.objectStore(store).getAll()) as T[]
-      );
+      return withDatabaseReadLock(async () => {
+        assertStore(store);
+        const transaction = database.transaction(store, 'readonly');
+        return runTransaction(transaction, async () =>
+          await requestResult(transaction.objectStore(store).getAll()) as T[]
+        );
+      });
     },
     async get<T extends RecordValue>(store: string, id: string): Promise<T | undefined> {
       assertStore(store);
-      const transaction = database.transaction(store, 'readonly');
-      return runTransaction(transaction, async () =>
-        await requestResult(transaction.objectStore(store).get(id)) as T | undefined
-      );
+      return withDatabaseReadLock(async () => {
+        assertStore(store);
+        const transaction = database.transaction(store, 'readonly');
+        return runTransaction(transaction, async () =>
+          await requestResult(transaction.objectStore(store).get(id)) as T | undefined
+        );
+      });
     },
     async put<T extends RecordValue>(store: string, value: T): Promise<void> {
       assertStore(store);
@@ -278,40 +364,45 @@ export async function openPlainLocalDatabase(config: LocalDatabaseConfig): Promi
         });
       });
     },
-    async exportData(): Promise<LocalExport> {
+    exportData: () => withDatabaseReadLock(exportDataUnderLock),
+    exportDataUnderLock,
+    async createRecoverySnapshotUnderLock(): Promise<DatabaseRecoverySnapshot> {
       assertOpen();
       const transaction = database.transaction([...config.stores], 'readonly');
       return runTransaction(transaction, async () => {
-        const stores: Record<string, RecordValue[]> = {};
-        await Promise.all(
-          config.stores.map(async (store) => {
-            stores[store] = await requestResult(transaction.objectStore(store).getAll()) as RecordValue[];
-          })
-        );
+        const stores: Record<string, unknown[]> = {};
+        await Promise.all(config.stores.map(async (store) => {
+          stores[store] = await requestResult(transaction.objectStore(store).getAll()) as RecordValue[];
+        }));
         return {
-          format: 'personal-ecosystem-local-data',
+          format: 'personal-ecosystem-recovery-snapshot',
           appId: config.appId,
+          databaseName: config.databaseName,
+          physicalName: config.databaseName,
           schemaVersion: config.version,
-          exportedAt: new Date().toISOString(),
+          encrypted: false,
           stores
         };
       });
     },
     validateRestore(input: unknown): void {
-      parseExport(config, input);
+      normalizeRestore(input);
     },
+    normalizeRestore,
     async restore(input: unknown): Promise<void> {
+      await withDatabaseMutationLock(() => restoreUnderLock(input));
+    },
+    restoreUnderLock,
+    async restoreRecoverySnapshotUnderLock(snapshot: DatabaseRecoverySnapshot): Promise<void> {
       assertOpen();
-      const backup = parseExport(config, input);
-      await withDatabaseMutationLock(async () => {
-        const transaction = database.transaction([...config.stores], 'readwrite');
-        await runTransaction(transaction, async () => {
-          for (const store of config.stores) {
-            const objectStore = transaction.objectStore(store);
-            await requestResult(objectStore.clear());
-            await Promise.all(backup.stores[store]!.map((record) => requestResult(objectStore.put(record))));
-          }
-        });
+      assertRecoverySnapshot(config, snapshot, false);
+      const transaction = createDurableReadwriteTransaction(database, [...config.stores]);
+      await runTransaction(transaction, async () => {
+        for (const store of config.stores) {
+          const objectStore = transaction.objectStore(store);
+          await requestResult(objectStore.clear());
+          await Promise.all(snapshot.stores[store]!.map((record) => requestResult(objectStore.put(record))));
+        }
       });
     },
     close(): void {
@@ -324,14 +415,31 @@ export async function openPlainLocalDatabase(config: LocalDatabaseConfig): Promi
 export { encryptedDatabaseLockName, encryptedDatabaseName, openEncryptedLocalDatabase } from './encrypted';
 export type { EncryptedDatabaseOptions, EncryptedRecord, EncryptedRecordCodec, KeyProvider, StorageLock } from './encrypted';
 export {
+  centralRestoreBarrier,
+  clearCentralRestoreBarrier,
   DATABASE_MUTATION_LOCK,
   LOGOUT_BARRIER_STORAGE_KEY,
+  markCentralRestoreCommitted,
+  markCentralRestoreRecovered,
   LogoutBarrierActiveError,
+  RESTORE_BARRIER_STORAGE_KEY,
+  RestoreBarrierActiveError,
   logoutBarrierActive,
+  setCentralRestoreBarrier,
   SYNC_LOCK,
   withConsistentDatabaseSnapshot,
   withCrossTabDatabaseLock,
   withDatabaseMutationLock,
+  withDatabaseReadLock,
   withSyncExcludedForLogout,
   withSyncLock
 } from './coordination';
+export {
+  clearCentralRestoreJournal,
+  createCentralRestoreJournal,
+  readCentralRestoreJournal,
+  updateCentralRestoreJournal,
+  type CentralRestoreJournal,
+  type StoredCentralRestoreJournal
+} from './restoreJournal';
+export { restoreDatabaseRecoverySnapshotUnderLock } from './recoverySnapshots';

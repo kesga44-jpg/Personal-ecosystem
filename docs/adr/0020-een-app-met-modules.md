@@ -47,8 +47,10 @@ Hub, Sportapp, SIDEQUEST en de nieuwe onderdelen worden **modules van één PWA 
 ### 3. Back-up
 
 - Eén exportbestand met per module een eigen sectie, een formaatversie en een controlegetal.
-- Herstel per module. Eerst valideren, pas daarna schrijven. Een ongeldig bestand wijzigt niets.
+- Herstel per module. Eerst valideren, pas daarna schrijven. Een ongeldig bestand wijzigt niets. Herstel van meerdere modules gebruikt één herstelcoördinator.
 - Het dashboard toont wanneer de laatste back-up is gemaakt.
+
+**Herstelimplementatie (2026-11-29):** de coördinator houdt tijdens de volledige herstelactie de exclusieve Web Lock voor databasewijzigingen vast. Vooraf bewaart hij herstelmomentopnamen en voortgang in een lokaal IndexedDB-hersteljournaal; versleutelde databases worden als ruwe ciphertext-momentopnamen bewaard. Journaal-, herstel- en vervangtransacties vereisen door de browser bevestigde `strict`-duurzaamheid. Bij een fout of onderbreking vóór bevestiging zet de coördinator alle betrokken databases terug. Pas na succesvolle teruglezing wordt de herstelactie als voltooid gemarkeerd. Bij het opstarten wordt een open journaal afgehandeld voordat modules toegankelijk zijn; een ontbrekend journaal bij een niet-voltooide blokkade leidt tot fail-closed handmatige controle. Als de browser geen Web Locks of strikte transactieduurzaamheid ondersteunt, een herstelmomentopname niet kan worden opgeslagen of herstel niet kan worden bevestigd, wordt herstel geweigerd of blijft de app geblokkeerd. Het exportformaat verandert niet. Wis browsergegevens niet zolang herstel geblokkeerd is.
 
 ### 4. Privacy
 

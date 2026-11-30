@@ -7,6 +7,7 @@ import { LoadingState, type ModuleLink } from '@ecosystem/ui';
 import { moduleForPath, moduleLinksFor, type ModuleId } from './modules';
 import { installableAppFor, iconPath, manifestPath } from './installableApps';
 import { REMINDERS_CHANGED } from './reminders/events';
+import { CENTRAL_RESTORE_CHANNEL, CENTRAL_RESTORE_TAB_ID, recoverCentralRestoreAtStartup } from './restore';
 
 let updateSW: (reloadPage?: boolean) => Promise<void> = async () => {};
 updateSW = registerSW({
@@ -40,6 +41,13 @@ function applyInstallableApp(module: ModuleId): void {
 }
 
 applyInstallableApp(moduleForPath(window.location.pathname));
+
+if (typeof BroadcastChannel === 'function') {
+  const restoreChannel = new BroadcastChannel(CENTRAL_RESTORE_CHANNEL);
+  restoreChannel.onmessage = (event: MessageEvent<{ sourceTabId?: string }>) => {
+    if (event.data?.sourceTabId !== CENTRAL_RESTORE_TAB_ID) window.location.reload();
+  };
+}
 
 const VAULT_MODE = import.meta.env.VITE_PE_VAULT === '1';
 const lazyModules = Object.fromEntries(
@@ -110,6 +118,35 @@ function Shell() {
   return <ActiveModule key={active} links={links} />;
 }
 
+function RestoreRecoveryGate({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setReady(false);
+    setError('');
+    void recoverCentralRestoreAtStartup()
+      .then(() => active && setReady(true))
+      .catch((cause: unknown) => active && setError(cause instanceof Error ? cause.message : 'De herstelstatus kon niet worden gecontroleerd.'));
+    return () => { active = false; };
+  }, [attempt]);
+
+  if (error) {
+    return (
+      <main style={{ maxWidth: 680, margin: '48px auto', padding: '0 16px' }}>
+        <h1>Herstel van back-up vereist</h1>
+        <p role="alert">{error}</p>
+        <p>Je gegevens zijn geblokkeerd totdat de oorspronkelijke toestand is teruggezet. Wis je browsergegevens niet.</p>
+        <button type="button" onClick={() => setAttempt((value) => value + 1)}>Herstel opnieuw proberen</button>
+      </main>
+    );
+  }
+  if (!ready) return <main role="status" style={{ padding: 32 }}>Herstelstatus controleren…</main>;
+  return <>{children}</>;
+}
+
 // P-6: de kluis staat alleen in builds met VITE_PE_VAULT=1 aan; productie verandert pas na vrijgave van P-6.
 const VaultGate = import.meta.env.VITE_PE_VAULT === '1'
   ? lazy(() => import('./vault/VaultGate').then((module) => ({ default: module.VaultGate })))
@@ -117,8 +154,10 @@ const VaultGate = import.meta.env.VITE_PE_VAULT === '1'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={<LoadingState />}>
-      {VaultGate ? <VaultGate><Shell /></VaultGate> : <Shell />}
-    </Suspense>
+    <RestoreRecoveryGate>
+      <Suspense fallback={<LoadingState />}>
+        {VaultGate ? <VaultGate><Shell /></VaultGate> : <Shell />}
+      </Suspense>
+    </RestoreRecoveryGate>
   </StrictMode>
 );
