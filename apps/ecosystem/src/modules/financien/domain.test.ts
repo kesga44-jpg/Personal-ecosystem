@@ -174,6 +174,11 @@ describe('rapportages (ADR 0027 § 2)', () => {
     expect(monthlyIncome(list, '2026-11')).toBe(300000);
   });
 
+  it('inkomen voor de 10/10-regel telt een opname uit een spaarpot niet mee', () => {
+    const withdrawal = tx({ id: 'w', direction: 'in', amountCents: 40000, date: '2026-11-10', potId: 'pot-1' });
+    expect(monthlyIncome([...list, withdrawal], '2026-11')).toBe(300000);
+  });
+
   it('jaaroverzicht per maand', () => {
     const year = yearReport(list, '2026');
     expect(year).toHaveLength(12);

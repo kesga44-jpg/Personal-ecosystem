@@ -503,9 +503,12 @@ export function potProgress(pot: Pot, transactions: readonly Transaction[]): { b
   return { balanceCents, pct: pot.targetCents > 0 ? Math.max(0, Math.min(100, Math.round((balanceCents / pot.targetCents) * 100))) : 0 };
 }
 
-/** Werkelijk inkomen in een maand: leescontract voor de 10/10-regel in Groei (ADR 0027 § 4). */
+/**
+ * Werkelijk inkomen in een maand: leescontract voor de 10/10-regel in Groei (besluit eigenaar 2026-11-30:
+ * het inkomen wordt uit Financiën overgenomen). Opnames uit een spaarpot zijn geen inkomen en tellen niet mee.
+ */
 export function monthlyIncome(transactions: readonly Transaction[], month: string): number {
-  return totals(inMonth(transactions, month)).inCents;
+  return totals(inMonth(transactions, month).filter((t) => !t.potId)).inCents;
 }
 
 export type TransactionSort = 'datum' | 'bedrag';
