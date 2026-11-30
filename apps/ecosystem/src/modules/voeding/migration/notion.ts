@@ -1,8 +1,7 @@
-import {
-  computeReplacementKey, fitCells, isNotionPageId, isReplacementKeyValue, MATCH_RULES_VERSION,
-  normalizeCell, normalizeColumnName, occurrenceNumbers, originProblems, type ImportOrigin, type ImportKey, type RowMatch
-} from '@ecosystem/core';
-import { sha256Hex } from '../../../backup';
+import { isNotionPageId, isReplacementKeyValue, normalizeCell, originProblems, type ImportOrigin } from '@ecosystem/core';
+import { pageCoverage, parseNotionDatabase, type NotionFile, type PageCoverage } from '../../../import/notion/database';
+
+export { parseCsv, type NotionFile } from '../../../import/notion/database';
 
 export interface SourceIngredient {
   name: string;
@@ -38,11 +37,6 @@ export interface ImportedRecipe {
   warnings: string[];
 }
 
-export interface NotionFile {
-  path: string;
-  content: string;
-}
-
 export interface RecipeExport {
   csv: NotionFile;
   pages: readonly NotionFile[];
@@ -51,11 +45,10 @@ export interface RecipeExport {
   exportedAt: string;
 }
 
-export interface RecipePageCoverage {
-  withoutRow: { id: string; path: string }[];
-  ambiguous: { id: string; path: string }[];
-  unrecognizedPaths: string[];
-}
+export type RecipePageCoverage = PageCoverage;
+
+/** CSV columns the recipe mapper reads; other filled columns are kept only as source text. */
+export const RECIPE_COLUMNS = ['Name', 'Naam', 'Porties', 'Categorie', 'Tags'] as const;
 
 export function validateImportedRecipe(input: unknown): asserts input is ImportedRecipe {
   if (!input || typeof input !== 'object') throw new Error('Ongeldig tussenformaat voor recept.');
@@ -97,142 +90,6 @@ export function validateImportedRecipe(input: unknown): asserts input is Importe
         key.columns.length !== key.cells.length || !Number.isInteger(key.occurrence) || key.occurrence < 1))) {
     throw new Error('Ongeldige herkomst in tussenformaat voor recept.');
   }
-}
-
-interface Page {
-  file: NotionFile;
-  id: string;
-  title: string;
-  properties: Map<string, string>;
-}
-
-/** RFC 4180-style comma-separated data, including quoted line breaks and escaped quotes. */
-export function parseCsv(input: string): string[][] {
-  const text = input.replace(/^\uFEFF/u, '').replace(/\r\n?/gu, '\n');
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  let closed = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') { quoted = false; closed = true; }
-      else cell += c;
-    } else if (c === '"' && !cell && !closed) {
-      quoted = true;
-    } else if (c === ',' || c === '\n') {
-      row.push(cell); cell = ''; closed = false;
-      if (c === '\n') { rows.push(row); row = []; }
-    } else if (c === '"' || closed) {
-      throw new Error('Ongeldige CSV-aanhaling.');
-    } else {
-      cell += c;
-    }
-  }
-  if (quoted) throw new Error('Niet-afgesloten CSV-aanhaling.');
-  if (cell || row.length || closed) { row.push(cell); rows.push(row); }
-  return rows;
-}
-
-function firstLine(value: string): string {
-  return value.split('\n')[0]!.replace(/\s+/gu, ' ').trim();
-}
-
-function equalAttachments(left: string, right: string): boolean {
-  const pattern = /(!?\[[^\]]*\])\(([^)]+)\)/gu;
-  const leftLinks = [...left.matchAll(pattern)];
-  const rightLinks = [...right.matchAll(pattern)];
-  if (!leftLinks.length || leftLinks.length !== rightLinks.length ||
-      [...leftLinks, ...rightLinks].some((match) => /^(?:[a-z][a-z0-9+.-]*:|\/|#)/iu.test(match[2]!))) return false;
-  const normalize = (value: string) => {
-    let index = 0;
-    return value.replace(pattern, (_match, label: string, path: string) => {
-      const leftPath = leftLinks[index]![2]!;
-      const rightPath = rightLinks[index]![2]!;
-      index++;
-      const relative = /^(?:\.\.\/)+/u.test(leftPath) || /^(?:\.\.\/)+/u.test(rightPath);
-      return `${label}(${relative ? path.split('/').pop() : path})`;
-    });
-  };
-  return normalize(left) === normalize(right);
-}
-
-function readPage(file: NotionFile): Page | null {
-  const id = file.path.match(/(?:^|\/)[^/]*?([0-9a-f]{32})\.md$/iu)?.[1]?.toLowerCase();
-  if (!id) return null;
-  const lines = normalizeCell(file.content).split('\n');
-  const titleIndex = lines.findIndex((line) => /^# /u.test(line));
-  const title = titleIndex < 0 ? '' : lines[titleIndex]!.slice(2).trim();
-  const properties = new Map<string, string>();
-  for (const line of lines.slice(titleIndex + 1)) {
-    if (/^#{1,6}\s/u.test(line)) break;
-    const match = line.match(/^([^:]+):\s*(.*)$/u);
-    if (match) properties.set(normalizeColumnName(match[1]!), match[2]!);
-  }
-  return { file, id, title, properties };
-}
-
-function comparePage(page: Page, columns: string[], cells: string[], titleIndex: number): { contradicts: boolean; compared: number } {
-  let compared = 0;
-  let contradicts = false;
-  columns.forEach((column, index) => {
-    if (index === titleIndex) return;
-    const csvValue = firstLine(cells[index] ?? '');
-    const pageValue = firstLine(page.properties.get(normalizeColumnName(column)) ?? '');
-    if (csvValue) compared++;
-    if (csvValue !== pageValue && !equalAttachments(csvValue, pageValue)) contradicts = true;
-  });
-  return { contradicts, compared };
-}
-
-interface PageCandidate {
-  page: Page;
-  compared: number;
-}
-
-interface RowCandidates {
-  title: string;
-  candidates: Page[];
-  comparable: PageCandidate[];
-}
-
-interface PageMatch {
-  candidate: PageCandidate;
-  method: 'unique_title' | 'properties' | 'elimination';
-}
-
-function matchPages(rows: RowCandidates[]): (PageMatch | undefined)[] {
-  const matches: (PageMatch | undefined)[] = rows.map(() => undefined);
-  const selected = rows.map((row) => {
-    if (row.comparable.length !== 1) return undefined;
-    if (row.title && row.candidates.length === 1) return { candidate: row.comparable[0]!, method: 'unique_title' as const };
-    if ((!row.title || row.candidates.length > 1) && row.comparable[0]!.compared > 0) {
-      return { candidate: row.comparable[0]!, method: 'properties' as const };
-    }
-    return undefined;
-  });
-  const used = new Set<string>();
-  selected.forEach((selection, index) => {
-    if (!selection || selected.filter((other) => other?.candidate.page.id === selection.candidate.page.id).length !== 1) return;
-    matches[index] = selection;
-    used.add(selection.candidate.page.id);
-  });
-
-  rows.forEach((row, index) => {
-    if (matches[index] || row.comparable.length < 2) return;
-    const group = rows.map((other, otherIndex) => ({ other, otherIndex })).filter(({ other }) => other.title === row.title);
-    if (group.length < 2 || group.filter(({ otherIndex }) => !matches[otherIndex]).length !== 1) return;
-    const remaining = row.comparable.filter((candidate) => !used.has(candidate.page.id));
-    if (remaining.length !== 1) return;
-    const candidate = remaining[0]!;
-    if (rows.some((other, otherIndex) => otherIndex !== index && !matches[otherIndex] &&
-      other.comparable.some((option) => option.page.id === candidate.page.id))) return;
-    matches[index] = { candidate, method: 'elimination' };
-    used.add(candidate.page.id);
-  });
-  return matches;
 }
 
 function sectionLines(markdown: string): Map<string, string[]> {
@@ -290,42 +147,13 @@ function hasUnrecognizedPreamble(markdown: string): boolean {
 
 /** Parse a declared recipe export in memory. No page is used unless the CSV row matches it. */
 export async function parseRecipeExport(input: RecipeExport): Promise<ImportedRecipe[]> {
-  if (!/^[0-9a-f]{32}$/u.test(input.databaseId) || !Number.isFinite(Date.parse(input.exportedAt))) {
-    throw new Error('Ongeldige database-ID of exportdatum.');
-  }
-
-  const csvRows = parseCsv(input.csv.content);
-  const columns = csvRows.shift();
-  if (!columns?.length) throw new Error('CSV-kolomkoppen ontbreken.');
-  const normalizedColumns = columns.map(normalizeColumnName);
-  if (new Set(normalizedColumns).size !== columns.length) throw new Error('Dubbele CSV-kolomnamen.');
-  const titleIndex = normalizedColumns.findIndex((column) => column === 'Name' || column === 'Naam');
-  if (titleIndex < 0) throw new Error('CSV mist kolom Name of Naam.');
-  const rows = csvRows.map((row) => fitCells(row, columns.length));
-  const occurrences = occurrenceNumbers(rows);
-  const pages = input.pages.map(readPage).filter((page): page is Page => page !== null);
-  const ids = pages.map((page) => page.id);
-  if (new Set(ids).size !== ids.length) throw new Error('Dubbele pagina-ID in export.');
-  const rowCandidates = rows.map((cells): RowCandidates => {
-    const title = firstLine(cells[titleIndex] ?? '');
-    const candidates = pages.filter((page) => title ? firstLine(page.title) === title : !page.title || page.title === 'Untitled');
-    const comparable = candidates.map((page) => ({ page, ...comparePage(page, columns, cells, titleIndex) })).filter((candidate) => !candidate.contradicts);
-    return { title, candidates, comparable };
-  });
-  const matches = matchPages(rowCandidates);
-  return Promise.all(rows.map(async (cells, index) => {
+  const database = await parseNotionDatabase(input, { mapper: 'notion-voeding-recipes@1', titleColumn: 'name' });
+  const { normalizedColumns, titleIndex } = database;
+  return database.rows.map((row) => {
+    const { cells, origin } = row;
     const name = cells[titleIndex]!.trim();
-    const candidateSet = rowCandidates[index]!;
-    const match = matches[index];
-    const matched = match?.candidate;
-    const rowMatch: RowMatch = match
-      ? { method: match.method, confidence: match.method === 'unique_title' ? 'bevestigd' : match.method === 'properties' ? 'aannemelijk' : 'onzeker', candidates: candidateSet.candidates.length, comparedColumns: match.candidate.compared, matchRules: MATCH_RULES_VERSION }
-      : { method: 'none', confidence: 'niet_van_toepassing', candidates: candidateSet.candidates.length, comparedColumns: 0, matchRules: MATCH_RULES_VERSION };
-    const key: ImportKey = matched
-      ? { kind: 'notion_page_id', value: matched.page.id }
-      : await computeReplacementKey({ databaseId: input.databaseId, columns, cells, occurrence: occurrences[index]! });
-    const sourceRow = { file: input.csv.path, rowNumber: index + 1, columns: [...columns], cells };
-    const markdown = matched?.page.file.content ?? null;
+    const matched = row.page;
+    const markdown = matched?.file.content ?? null;
     const sections = sectionLines(markdown ?? '');
     const ingredients = (sections.get('ingrediënten') ?? []).filter((line) => line.trim()).map(ingredient);
     const column = (label: string) => cells[normalizedColumns.indexOf(label)]?.trim() ?? '';
@@ -334,16 +162,16 @@ export async function parseRecipeExport(input: RecipeExport): Promise<ImportedRe
     const servings = Number.isSafeInteger(servingsValue) && servingsValue > 0 ? servingsValue : null;
     const warnings: string[] = [];
     if (!matched) warnings.push('Geen eenduidige paginakoppeling; paginainhoud ontbreekt.');
-    if (matched && match?.method !== 'unique_title') warnings.push('Paginakoppeling vereist controle.');
+    if (matched && origin.rowMatch.method !== 'unique_title') warnings.push('Paginakoppeling vereist controle.');
     if (servingsText && servings === null) warnings.push('Aantal porties is onleesbaar.');
     if (ingredients.some((line) => line.amount === null)) warnings.push('Een hoeveelheid of eenheid is onbekend; brontekst is bewaard.');
     const knownSections = new Set(['ingrediënten', 'bereiding', 'voedingswaarden', 'micronutriënten']);
     if ([...sections.keys()].some((section) => !knownSections.has(section))) warnings.push('Niet-herkende Markdown-secties zijn alleen als brontekst bewaard.');
-    const knownColumns = new Set(['Name', 'Naam', 'Porties', 'Categorie', 'Tags']);
+    const knownColumns = new Set<string>(RECIPE_COLUMNS);
     if (normalizedColumns.some((column, i) => !knownColumns.has(column) && cells[i]?.trim())) {
       warnings.push('Niet-herkende CSV-kolommen zijn alleen als brontekst bewaard.');
     }
-    if (matched && [...matched.page.properties.keys()].some((column) => !normalizedColumns.includes(column))) {
+    if (matched && [...matched.properties.keys()].some((column) => !normalizedColumns.includes(column))) {
       warnings.push('Niet-herkende pagina-eigenschappen zijn alleen als brontekst bewaard.');
     }
     if (markdown && (hasUnrecognizedPreamble(markdown) || /!?\[[^\]]*\]\((?:[a-z][a-z0-9+.-]*:|\/|#)/iu.test(markdown))) {
@@ -354,38 +182,14 @@ export async function parseRecipeExport(input: RecipeExport): Promise<ImportedRe
       nutrition: measures(sections.get('voedingswaarden')), micronutrients: measures(sections.get('micronutriënten')),
       categories: column('Categorie').split(',').map((item) => item.trim()).filter(Boolean),
       tags: column('Tags').split(',').map((item) => item.trim()).filter(Boolean),
-      attachments: attachments(markdown ?? ''), sourceMarkdown: markdown, warnings,
-      origin: {
-        source: 'notion', key, rowMatch, sourceRow, databaseId: input.databaseId,
-        databaseName: input.databaseName, exportedAt: input.exportedAt, mapper: 'notion-voeding-recipes@1',
-        sourceHash: await sha256Hex(JSON.stringify([normalizedColumns, cells]))
-      }
+      attachments: attachments(markdown ?? ''), sourceMarkdown: markdown, warnings, origin
     };
     validateImportedRecipe(result);
     return result;
-  }));
+  });
 }
 
 /** Classify supplied recipe pages without claiming that an ambiguous title has no CSV row. */
 export async function inspectRecipePageCoverage(input: RecipeExport): Promise<RecipePageCoverage> {
-  const rows = await parseRecipeExport(input);
-  const linked = new Set(rows.filter((row) => row.origin.key.kind === 'notion_page_id' &&
-    (row.origin.rowMatch.confidence === 'bevestigd' || row.origin.rowMatch.confidence === 'handmatig_bevestigd'))
-    .map((row) => row.origin.key.value));
-  const result: RecipePageCoverage = { withoutRow: [], ambiguous: [], unrecognizedPaths: [] };
-  for (const file of input.pages) {
-    const page = readPage(file);
-    if (!page) {
-      result.unrecognizedPaths.push(file.path);
-      continue;
-    }
-    if (linked.has(page.id)) continue;
-    const hasCandidate = rows.some((row) => {
-      const title = firstLine(row.name);
-      return title ? firstLine(page.title) === title : !page.title || page.title === 'Untitled';
-    });
-    const target = hasCandidate ? result.ambiguous : result.withoutRow;
-    target.push({ id: page.id, path: page.file.path });
-  }
-  return result;
+  return pageCoverage(await parseNotionDatabase(input, { mapper: 'notion-voeding-recipes@1', titleColumn: 'name' }));
 }
