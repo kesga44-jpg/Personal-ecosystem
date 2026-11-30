@@ -24,7 +24,8 @@
     "test:auth": "node tools/p6-auth/run.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:p5": "bash db/pe/test/run.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
