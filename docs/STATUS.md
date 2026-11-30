@@ -1,0 +1,68 @@
+# Status Personal Ecosystem
+
+Stand: 30 november 2026, main na PR #99. Dit is het centrale overzicht van wat af is, wat openstaat en wat de eigenaar nog moet doen. Details staan in de ADR's ([`docs/adr/`](adr/)), het [implementatieplan](IMPLEMENTATIEPLAN_NOTION_EN_MODULES.md), de [domeinintegratie](INTEGRATIE_DOMEINEN.md) en [P-6](accounts/P-6_IMPLEMENTATIE.md). [`implementation-audit.md`](implementation-audit.md) beschrijft de MVP van 7 november en is historisch.
+
+## Wat werkt (lokaal, zonder account)
+
+Eén app op één origin (ADR 0020), los te installeren als zeven apps (optie A): Personal Ecosystem (dashboard), Groei & Kennis, Financiën, Voeding, Sport (met Kracht en Duur), SIDEQUEST en Lichaam & Dagboek. Alle gegevens staan in IndexedDB op het apparaat.
+
+| Module | Inhoud |
+|---|---|
+| Dashboard | Blokken per module met alleen aantallen, totalen en voortgang; per blok aan of uit |
+| Groei | Doelen en subdoelen, acties, gewoontes en checks, vaardigheden, evaluaties, Groeisysteem en 10/10-regel (inkomen uit Financiën); doelpagina toont wat uit Kennis, Financiën en Voeding bijdraagt |
+| Kennis | Bronnen (boeken, artikelen, cursussen, podcasts, video's, documenten), highlights met notities, inzichten, acties in Groei, vijfstappenprogramma, logboek, makers, analyse; categorie Voetbal |
+| Financiën | Transacties, categorieën, budgetten, spaarpotten, rapportage, Money Manual, beleggingsplan (planning, geen portefeuille; K-B) |
+| Voeding | Eetdagboek met productzoeker en barcode, recepten en ingrediënten, voedingsplannen, afgeleide boodschappenlijst, automatische planner; voorbereiding Notion-receptmigratie (geen import) |
+| Sport, Kracht, Duur | Activiteiten, krachttraining met lopende training, duurtrainingen met FIT-, TCX- en GPX-import en kaart |
+| SIDEQUEST | Quests en beloningen; doelen en gewoontes komen uit Groei (K-A) |
+| Lichaam, Dagboek | Metingen en profiel; dagboek met stemming en zoeken |
+| Back-up | Centrale export van alle modules met controlegetal; herstel met terugval als een module faalt |
+
+## Accounts en versleuteling (poorten ADR 0021)
+
+| Poort | Status |
+|---|---|
+| P-1 prototype | ✅ goedgekeurd (2026-11-21) |
+| P-2 back-up project A | ⏳ eigenaar: [stappenplan](backups/P-2_STAPPENPLAN.md) |
+| P-3 Samen Thuis-migratie | ✅ uitgevoerd (2026-11-21) |
+| P-4 Samen Thuis ISO-17 | ⏳ wacht op toestemming eigenaar om een Samen Thuis-PR te maken |
+| P-5 schema `pe` | 🔧 migratie en lokale tests klaar ([uitvoering](accounts/P-5_UITVOERING.md)); eigenaar voert uit na P-2 |
+| P-6 account, kluis, sync | 🔧 lokaal deel klaar in de kluisbuild (zie hieronder); account, TOTP en sync na P-4 en P-5 |
+
+Lokaal deel van P-6, alleen in de testbuild `npm run build:vault -w @ecosystem/ecosystem` (de productiebuild bevat geen kluiscode):
+
+- kluis aanmaken met verplichte en gecontroleerde herstelcode; openen met wachtwoord of herstelcode; kluiswachtwoord wijzigen;
+- alle modules versleuteld in IndexedDB; bestaande gegevens per record overzetten na verplichte back-up;
+- vergrendelen met de knop of na inactiviteit (15 minuten, instelbaar 5–60); niet-opgeslagen invoer in de belangrijkste formulieren blijft bewaard (versleuteld);
+- afmeldbarrière tegen races tussen tabbladen; afmelden zelf staat uit tot sync de wijzigingen kan bevestigen;
+- prestatietest met 3.650 dagboeknotities en 10.000 transacties.
+
+## Notion-migratie
+
+| Stap | Status |
+|---|---|
+| A1–A3 export, inventaris, akkoord | ✅ voorwaardelijk goedgekeurd; vier bronacties open (alleen in de privé-inventaris) |
+| A8 importpagina | Open: volgt |
+| A9 mappers Groei en Kennis, proefimport | Open: na A8 |
+| A11 receptmappers | Voorbereid (#94, #95): formaat, mapping, matching, rapport, preview, terugdraaiplan; geen import |
+| A10 echte import | Na P-6 en akkoord; door de eigenaar in de app |
+| A15 overige bronnen | Open: na A8 |
+
+## Bekende beperkingen
+
+- **Herstel en andere tabbladen.** Na een centraal herstel kan een ander tabblad heel even nog de oude herstelmarkering in `localStorage` zien (Chromium werkt die kopie per tabblad asynchroon bij). Gevolg hooguit één onterechte foutmelding bij opslaan vlak na het herstel; opnieuw proberen werkt. Gegevens lopen geen risico: tijdens het herstel houdt een vergrendeling alle schrijfacties tegen.
+- **Formulieren die niet meedoen** met bewaren bij vergrendelen: kleine of snelle formulieren (budgetten, scenario's, categorieën; ingrediëntregels, maaltijden, hoeveelheden; Kennis-logboek). Zie [P-6](accounts/P-6_IMPLEMENTATIE.md).
+- **Preview-builds van Cloudflare** falen op PR-branches en slagen op main. Niet onderzocht; geen configuratie gewijzigd.
+- **`test:p5`** draait lokaal, niet in CI.
+
+## Tests
+
+Elke PR: `npm run typecheck`, `npx vitest run`, `npm run build:all`, `npm run check:dist`, `npm audit --audit-level=high`, `git diff --check` en de volledige Playwright-suite; daarna `verify` in CI. Stand na #99: 524 unit-tests en 144 E2E-tests, alle geslaagd. De prestatietest en de kluis-E2E draaien op de kluisbuild.
+
+## Wat de eigenaar nog moet doen
+
+1. P-2 uitvoeren (back-up met hersteltest).
+2. P-5 uitvoeren na P-2 (migratie in de SQL Editor, controlequery's).
+3. Toestemming geven voor de Samen Thuis-PR (P-4).
+4. Aanbevolen: branch protection op `main` met verplichte `verify`.
+5. Notion: de vier open bronacties afronden; mapping goedkeuren na de proefimport.

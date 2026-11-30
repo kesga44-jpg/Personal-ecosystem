@@ -1,5 +1,7 @@
 # Repository-audit en MVP-status
 
+> **Historisch.** Dit is de audit van de MVP van 7 november 2026. De actuele stand staat in [STATUS.md](STATUS.md).
+
 Audit uitgevoerd op branch `main`, commit `d8e1b5aa9bf522bf13c5e79f088a97b6bd69189f` (7 november 2026). Er waren geen openstaande issues of pull requests. De Git-werkboom was schoon. De repo bevatte geen package manifest, applicatiecode, testbestanden, eigen GitHub Actions-workflow of Cloudflare-configuratie. Er stond wel één GitHub Pages deployment-statusworkflow; de nieuwe apps gebruiken geen GitHub Pages.
 
 ## Baseline
