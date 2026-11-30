@@ -1,0 +1,227 @@
+import { useState } from 'react';
+import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
+import { openLocalDatabase } from '@ecosystem/storage';
+import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
+import { databaseConfig as voedingConfig } from '../../modules/voeding/storage';
+import type { Ingredient, Recipe, RecipeIngredient } from '../../modules/voeding/recipes';
+import { analyzeDatabase, MAPPERS, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
+import { parseCsv } from './database';
+import { ROW_STATUS_LABELS, type RowStatus } from './dryRun';
+import { entriesFromFiles, scanExport, type ExportScan } from './exportScan';
+import { buildReport, reportFileName } from './report';
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function columnsOf(csv: string): string[] {
+  try {
+    return (parseCsv(csv)[0] ?? []).map(normalizeColumnName);
+  } catch {
+    return [];
+  }
+}
+
+/** Read the Voeding data the recipe mapper compares against. Read only. */
+async function readContext(): Promise<DryRunContext> {
+  const database = await openLocalDatabase(voedingConfig);
+  try {
+    const [recipes, recipeLines, products] = await Promise.all([
+      database.list<Recipe>('recipes'),
+      database.list<RecipeIngredient>('recipeIngredients'),
+      database.list<Ingredient>('products')
+    ]);
+    return { recipes, recipeLines, products, excludedKeys: new Set(), tombstoneKeys: new Set() };
+  } finally {
+    database.close();
+  }
+}
+
+function downloadText(fileName: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export default function NotionImportPage() {
+  const [scan, setScan] = useState<ExportScan | null>(null);
+  const [exportedAt, setExportedAt] = useState(today);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [analyses, setAnalyses] = useState<DatabaseAnalysis[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function choose(files: FileList | null) {
+    setError('');
+    setScan(null);
+    setAnalyses(null);
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      const result = await scanExport(entriesFromFiles(files));
+      setScan(result);
+      setMapping(Object.fromEntries(result.databases.map((database) => [database.databaseId, suggestMapper(columnsOf(database.csv.content)) ?? ''])));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'De export kon niet worden gelezen.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function dryRun() {
+    if (!scan) return;
+    setError('');
+    setBusy(true);
+    try {
+      if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Vul een geldige exportdatum in.');
+      const context = await readContext();
+      const results: DatabaseAnalysis[] = [];
+      for (const database of scan.databases) {
+        results.push(await analyzeDatabase(database, exportedAt, mapping[database.databaseId] || null, context));
+      }
+      setAnalyses(results);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'De droogloop is mislukt.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function download() {
+    if (!scan || !analyses) return;
+    const now = new Date();
+    downloadText(reportFileName(now), buildReport(scan, analyses, exportedAt, now));
+  }
+
+  return (
+    <div className="stack">
+      <PageHeader
+        eyebrow="Beheer"
+        title="Notion-import"
+        description="Lees een uitgepakte Notion-export in, kies per database een mapping en bekijk in een droogloop wat er zou gebeuren. Alles gebeurt in deze browser, zonder netwerk. Deze versie schrijft niets: een echte import kan pas na P-6, als inloggen en lokale versleuteling actief zijn."
+      />
+      {error && <ErrorBanner message={error} />}
+
+      <Card title="1. Export kiezen">
+        <p className="item-subtitle">Pak de ZIP van Notion eerst uit en kies dan de map. Alleen CSV- en Markdown-bestanden worden gelezen; bijlagen worden geteld. Het bestand in Notion en de map blijven ongewijzigd.</p>
+        <Field label="Exportmap">
+          <input
+            type="file"
+            multiple
+            aria-label="Exportmap"
+            disabled={busy}
+            onChange={(event) => void choose(event.currentTarget.files)}
+            {...{ webkitdirectory: '' }}
+          />
+        </Field>
+        <Field label="Exportdatum" hint="De datum waarop je de export in Notion hebt gemaakt.">
+          <input type="date" value={exportedAt} onChange={(event) => setExportedAt(event.target.value)} />
+        </Field>
+      </Card>
+
+      {scan && (
+        <Card title="2. Herkenning">
+          <p>
+            {scan.totalFiles} bestanden, {scan.databases.length} {scan.databases.length === 1 ? 'database' : 'databases'}, {scan.standalonePages.length} losse {scan.standalonePages.length === 1 ? 'pagina' : 'pagina’s'}.
+          </p>
+          {scan.nestedZips.length > 0 && <p><StatusPill tone="warning">Geneste ZIP</StatusPill> Pak eerst uit: {scan.nestedZips.join(', ')}</p>}
+          {scan.tooLarge.length > 0 && <p><StatusPill tone="warning">Te groot</StatusPill> Niet gelezen: {scan.tooLarge.join(', ')}</p>}
+          {scan.missingLinks.length > 0 && (
+            <details>
+              <summary><StatusPill tone="warning">Ontbreekt in export</StatusPill> {scan.missingLinks.length} {scan.missingLinks.length === 1 ? 'verwijzing' : 'verwijzingen'}</summary>
+              <ul>{scan.missingLinks.map((link, index) => <li key={index}>{link.from} → {link.target}</li>)}</ul>
+            </details>
+          )}
+          {scan.databases.length > 0 && (
+            <table className="review-table">
+              <thead><tr><th scope="col">Database</th><th scope="col">Pagina’s</th><th scope="col">Bijlagen</th><th scope="col">Bron</th></tr></thead>
+              <tbody>
+                {scan.databases.map((database) => (
+                  <tr key={database.databaseId}>
+                    <th scope="row">{database.databaseName}</th>
+                    <td>{database.pages.length}</td>
+                    <td>{database.attachments}</td>
+                    <td>{database.usesAllCsv ? '_all.csv' : 'CSV (geen _all.csv)'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
+      )}
+
+      {scan && scan.databases.length > 0 && (
+        <Card title="3. Mapping">
+          <p className="item-subtitle">Kies per database waar de rijen heen gaan. Mappers voor Groei en Kennis volgen; tot dan kun je die databases alleen controleren.</p>
+          <div className="stack">
+            {scan.databases.map((database) => {
+              const mapper = MAPPERS.find((candidate) => candidate.id === mapping[database.databaseId]);
+              const columns = columnsOf(database.csv.content);
+              const unknown = columns.filter((column) => !mapper?.knownColumns.includes(column));
+              return (
+                <div key={database.databaseId} className="stack">
+                  <Field label={`Mapping voor ${database.databaseName}`}>
+                    <select
+                      value={mapping[database.databaseId] ?? ''}
+                      onChange={(event) => { setMapping({ ...mapping, [database.databaseId]: event.target.value }); setAnalyses(null); }}
+                    >
+                      <option value="">Niet importeren</option>
+                      {MAPPERS.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+                    </select>
+                  </Field>
+                  {mapper && <p className="item-subtitle">Gebruikt: {columns.filter((column) => mapper.knownColumns.includes(column)).join(', ') || 'geen'}</p>}
+                  <p className="item-subtitle">Zonder mapping (alleen als brontekst bewaard): {unknown.join(', ') || 'geen'}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
+            <Button onClick={() => void dryRun()} disabled={busy}>Droogloop uitvoeren</Button>
+          </div>
+        </Card>
+      )}
+
+      {analyses && (
+        <Card title="4. Overzicht" action={<Button variant="secondary" onClick={download}>Download overzicht</Button>}>
+          <p><StatusPill tone="good">Droogloop</StatusPill> Er is niets geschreven.</p>
+          {analyses.map((analysis) => (
+            <section key={analysis.databaseId} className="stack" aria-label={`Overzicht ${analysis.databaseName}`}>
+              <h3>{analysis.databaseName}</h3>
+              {analysis.error ? <ErrorBanner message={analysis.error} /> : (
+                <>
+                  {analysis.review.length > 0 && (
+                    <div>
+                      <strong>Gebruikerscontrole vereist</strong>
+                      <ul>{analysis.review.map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {CONFIDENCE_LABELS[row.confidence]}</li>)}</ul>
+                    </div>
+                  )}
+                  <p>
+                    {analysis.rowCount} {analysis.rowCount === 1 ? 'bronrij' : 'bronrijen'}; {analysis.keyKinds.notion_page_id} met Notion-pagina-ID, {analysis.keyKinds.replacement_key} met vervangende sleutel.
+                  </p>
+                  <ul>
+                    {(Object.keys(ROW_STATUS_LABELS) as RowStatus[]).filter((status) => analysis.statuses[status]).map((status) => (
+                      <li key={status}>{ROW_STATUS_LABELS[status]}: {analysis.statuses[status]}</li>
+                    ))}
+                  </ul>
+                  {analysis.coverage.withoutRow.length > 0 && <p>Pagina’s zonder rij (niet geïmporteerd): {analysis.coverage.withoutRow.length}</p>}
+                </>
+              )}
+            </section>
+          ))}
+        </Card>
+      )}
+
+      <Card title="5. Importeren">
+        <p className="item-subtitle">
+          Een echte import maakt eerst automatisch een back-up, schrijft daarna en controleert alles na. Dat kan pas na P-6: inloggen en lokale versleuteling moeten actief zijn (ADR 0031 § 7).
+        </p>
+        <div className="row" style={{ justifyContent: 'flex-start' }}>
+          <Button disabled>Importeren (na P-6)</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

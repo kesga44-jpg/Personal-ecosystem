@@ -69,7 +69,8 @@ for (const [path, text] of [
   ['/financien/money-manual', 'Money Manual'],
   ['/financien/beleggingsplan', 'Investment Plan'],
   ['/financien/instellingen', 'Categorieën'],
-  ['/back-up', 'Back-up']
+  ['/back-up', 'Back-up'],
+  ['/back-up/notion-import', 'Notion-import']
 ] as const) {
   test(`Personal Ecosystem laadt ${path} zonder fouten`, async ({ page }) => {
     const errors = collectErrors(page);
