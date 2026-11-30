@@ -8,7 +8,7 @@ Stand: 27 november 2026. Dit overzicht laat zien wie eigenaar is van welke gegev
 |---|---|---|
 | Doelen, vaardigheden, acties, gewoontes, checks, evaluaties | Groei (`personal-ecosystem-groei`) | Kennis, Financiën, Voeding, SIDEQUEST, dashboard, herinneringen |
 | Bronnen, highlights, inzichten, studieprogramma's, logboek | Kennis (zelfde database als Groei, eigen stores) | Groei (doelpagina), dashboard |
-| Transacties, budgetten, spaarpotten, Money Manual, Investment Plan | Financiën (`personal-ecosystem-financien`) | Groei (doelpagina), dashboard |
+| Transacties, budgetten, spaarpotten, Money Manual, Investment Plan | Financiën (`personal-ecosystem-financien`) | Groei (doelpagina, 10/10-regel), dashboard |
 | Recepten, ingrediënten, voedingsplannen, geplande maaltijden, eetdagboek | Voeding (`personal-ecosystem-voeding`) | Groei (doelpagina), dashboard |
 
 ## Koppelingen
@@ -29,6 +29,6 @@ Het dashboard rekent niet zelf. Het gebruikt dezelfde functies als de modules (`
 - Recepten en de persoonlijke maaltijdplanning horen in PE. Het gezamenlijke weekmenu en de boodschappen blijven in Samen Thuis (K-D). De boodschappenlijst in PE wordt alleen afgeleid en niet opgeslagen.
 - Reizen valt buiten PE. Voetbal is een categorie binnen Kennis, geen aparte module.
 
-## Open punten
+## 10/10-regel
 
-- De 10/10-regel in Groei gebruikt een zelf ingevuld inkomen en staat bewust los van Financiën (zo staat het ook in de app). Financiën heeft al een functie voor het werkelijke maandinkomen (`monthlyIncome`). Het inkomen overnemen of alleen voorstellen vraagt een besluit van de eigenaar.
+Besluit eigenaar (2026-11-30): het inkomen voor de 10/10-regel komt uit Financiën. Het is het werkelijke inkomen van die maand, zonder opnames uit spaarpotten (`monthlyIncome`). Heeft Financiën voor een maand geen inkomsten, dan telt een eerder zelf ingevuld bedrag nog mee en staat er "zelf ingevuld" bij. Groei leest Financiën alleen; bij opslaan wordt het overgenomen bedrag in de 10/10-maand bewaard.
