@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { downloadJson } from '@ecosystem/core';
 import { openLocalDatabase, parseLocalBackup, withConsistentDatabaseSnapshot, type LocalDatabase, type LocalExport } from '@ecosystem/storage';
-import { AppFrame, Button, Card, ErrorBanner, Field, PageHeader, StatusPill, type ModuleLink } from '@ecosystem/ui';
+import { AppFrame, Button, Card, ErrorBanner, Field, LoadingState, PageHeader, StatusPill, type ModuleLink } from '@ecosystem/ui';
 import { databaseConfig as hubConfig } from '@ecosystem/hub/App';
 import { databaseConfig as sportConfig } from '@ecosystem/sportapp/App';
 import { databaseConfig as questConfig } from '@ecosystem/sidequest/App';
@@ -51,7 +51,11 @@ const domainValidators: Record<BackupModuleId, (data: unknown) => void> = {
   financien: validateFinancienBackup
 };
 const lastExportKey = 'personal-ecosystem.backup.last-export';
-const navigation = [{ to: '/', label: 'Back-up', icon: '⇩' }];
+const navigation = [
+  { to: '/', label: 'Back-up', icon: '⇩' },
+  { to: '/notion-import', label: 'Notion-import', icon: '⇪' }
+];
+const NotionImportPage = lazy(() => import('./import/notion/NotionImportPage'));
 
 function readLastExport(): string {
   try {
@@ -93,7 +97,10 @@ export default function BackupApp({ links }: { links: ModuleLink[] }) {
   return (
     <BrowserRouter basename="/back-up">
       <AppFrame appName="Personal Ecosystem" appMark="P" navigation={navigation} moduleLinks={links}>
-        <BackupPage />
+        <Routes>
+          <Route path="/" element={<BackupPage />} />
+          <Route path="/notion-import" element={<Suspense fallback={<LoadingState />}><NotionImportPage /></Suspense>} />
+        </Routes>
       </AppFrame>
     </BrowserRouter>
   );
