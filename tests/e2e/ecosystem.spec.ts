@@ -387,10 +387,18 @@ test('Groei: doel met subdoel, actie, gewoonte, vaardigheid en 10/10; blijft bew
   await page.getByRole('button', { name: 'Vaardigheid opslaan' }).click();
   await expect(page.getByText('Niveau 4/10 → 5/10 · Marathon lopen')).toBeVisible();
 
+  // 10/10: het inkomen komt uit Financiën (besluit eigenaar 2026-11-30).
+  await page.goto(`${base}/financien/transacties?nieuw=1`);
+  await page.getByLabel('Soort').first().selectOption('in');
+  await page.getByLabel('Bedrag (€)').fill('3000');
+  await page.getByRole('button', { name: 'Transactie opslaan' }).click();
+  await expect(page.getByLabel('Bedrag (€)')).toHaveCount(0);
+
   await page.goto(`${base}/groei/systeem`);
   await expect(page.getByText('1-1-5-3-1-35-30-5-10-10')).toBeVisible();
   await expect(page.getByLabel('Betekenis van 35')).toHaveValue('');
-  await page.getByLabel('Inkomen (€)').fill('3000');
+  await expect(page.getByLabel('Inkomen (€)')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: '3.000' })).toBeVisible();
   await page.getByLabel('Anderen helpen (€)').fill('300');
   await page.getByLabel('Ontwikkeling (€)').fill('150');
   await page.getByRole('button', { name: 'Maand opslaan' }).click();
