@@ -105,3 +105,46 @@ test('Notion-import: Groei-doelen koppelen met een eigen profiel, droogloop met 
   await expect(page.getByRole('group', { name: 'Velden voor Doelen' }).getByRole('combobox', { name: 'Status: Loopt' })).toHaveValue('actief');
   expect(errors).toEqual([]);
 });
+
+test('Notion-import: een workout-database naar Kracht, met de oefening gekoppeld aan een bestaande oefening', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const W = 'dddddddddddddddddddddddddddddddd';
+  const folder = testInfo.outputPath('Notion-workout');
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, `Workouts ${W}_all.csv`), 'Naam,Dag,Oefening,Sets,Herh,Kg\nBenen,2026/11/10,Kniebuiging,3,8,60.5\nRug,2026/11/11,Iets anders,3,8,40\n');
+
+  await page.goto(`${base}/back-up/notion-import`);
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await page.getByLabel('Mapping voor Workouts').selectOption({ label: 'Krachttrainingen → Kracht' });
+  const fields = page.getByRole('group', { name: 'Velden voor Workouts' });
+  await expect(fields.getByRole('combobox', { name: 'Naam (verplicht)' })).toHaveValue('Naam');
+  await fields.getByRole('combobox', { name: 'Datum (verplicht)' }).selectOption('Dag');
+  await fields.getByRole('combobox', { name: /^Oefening \(verplicht\)/ }).selectOption('Oefening');
+  await fields.getByRole('combobox', { name: 'Oefening: Kniebuiging' }).selectOption({ label: 'Squat' });
+  await fields.getByRole('combobox', { name: 'Aantal sets (1–30)' }).selectOption('Sets');
+  await fields.getByRole('combobox', { name: 'Herhalingen per set' }).selectOption('Herh');
+  await fields.getByRole('combobox', { name: /^Gewicht per set/ }).selectOption('Kg');
+
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  const overview = page.getByRole('region', { name: 'Overzicht Workouts' });
+  await expect(overview).toContainText('Nieuw: 1');
+  await expect(overview).toContainText('Overgeslagen: 1');
+  await overview.getByText(/Overgeslagen rijen/).click();
+  await expect(overview).toContainText('Rug: Oefening: waarde niet gekoppeld niet leesbaar.');
+
+  // Nothing was written: Kracht has no sessions.
+  const sessions = await page.evaluate(() => new Promise<number>((resolve, reject) => {
+    const request = indexedDB.open('personal-ecosystem-kracht');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains('sessions')) { database.close(); resolve(0); return; }
+      const count = database.transaction('sessions').objectStore('sessions').count();
+      count.onsuccess = () => { database.close(); resolve(count.result); };
+      count.onerror = () => reject(count.error);
+    };
+  }));
+  expect(sessions).toBe(0);
+  expect(errors).toEqual([]);
+});
