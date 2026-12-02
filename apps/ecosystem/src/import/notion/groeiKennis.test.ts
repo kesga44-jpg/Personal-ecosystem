@@ -185,7 +185,7 @@ describe('droogloop over de hele export', () => {
     const scan = await scanExport(files());
     const profiles: ImportProfiles = { ...emptyProfiles(), databases: { [GOALS]: goalProfile, [SOURCES]: sourceProfile, [HIGHLIGHTS]: highlightProfile } };
     const mapping = { [GOALS]: 'notion-groei-goals@1', [SOURCES]: 'notion-kennis-sources@1', [HIGHLIGHTS]: 'notion-kennis-highlights@1', [ACTIONS]: '' };
-    const context: DryRunContext = { recipes: [], recipeLines: [], products: [], groei: {}, excludedKeys: new Set(), tombstoneKeys: new Set() };
+    const context: DryRunContext = { recipes: [], recipeLines: [], products: [], stores: {}, lookups: { exercises: [], habits: [] }, excludedKeys: new Set(), tombstoneKeys: new Set() };
     const analyses = await analyzeExport(scan, exportedAt, mapping, profiles, context);
     expect(analyses.map((analysis) => [analysis.databaseName, analysis.statuses.nieuw, analysis.statuses.overgeslagen])).toEqual([
       ['Acties', 0, 2], ['Bronnen', 1, 0], ['Doelen', 2, 1], ['Highlights', 1, 0]

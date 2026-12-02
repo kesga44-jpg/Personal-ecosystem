@@ -3,17 +3,21 @@ import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
 import { databaseConfig as groeiConfig } from '../../modules/groei/storage';
+import { databaseConfig as krachtConfig } from '../../modules/kracht/storage';
+import { allExercises } from '../../modules/kracht/domain';
+import type { Exercise } from '../../modules/kracht/exercises';
+import { databaseConfig as sportConfig } from '@ecosystem/sportapp/App';
 import { databaseConfig as voedingConfig } from '../../modules/voeding/storage';
 import type { Ingredient, Recipe, RecipeIngredient } from '../../modules/voeding/recipes';
 import { analyzeExport, MAPPERS, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
 import { parseCsv } from './database';
 import { ROW_STATUS_LABELS, type RowStatus } from './dryRun';
 import { entriesFromFiles, scanExport, type ExportScan } from './exportScan';
-import type { GroeiStores, StoredRecord } from './groeiKennis';
+import type { StoredRecord, TargetStores } from './groeiKennis';
 import { loadProfiles, newProfile, parseProfiles, saveProfiles, type ImportProfiles } from './profile';
 import { ProfileEditor, readColumns } from './ProfileEditor';
 import { buildReport, reportFileName } from './report';
-import { TARGETS } from './targets';
+import type { Lookups } from './targets';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -44,14 +48,39 @@ async function readContext(): Promise<DryRunContext> {
   } finally {
     voeding.close();
   }
-  const groeiDatabase = await openLocalDatabase(groeiConfig);
-  const groei: GroeiStores = {};
+  const stores: TargetStores = {
+    ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'highlights', 'insights', 'habitChecks']),
+    ...await readStores(sportConfig, ['activities']),
+    ...await readStores(krachtConfig, ['sessions'])
+  };
+  return { recipes, recipeLines, products, stores, lookups: await readLookups(), excludedKeys: new Set(), tombstoneKeys: new Set() };
+}
+
+async function readStores<K extends keyof TargetStores>(config: Parameters<typeof openLocalDatabase>[0], names: readonly K[]): Promise<TargetStores> {
+  const database = await openLocalDatabase(config);
   try {
-    for (const target of TARGETS) groei[target.id] = await groeiDatabase.list<StoredRecord>(target.id);
+    const result: TargetStores = {};
+    for (const name of names) result[name] = await database.list<StoredRecord>(name);
+    return result;
   } finally {
-    groeiDatabase.close();
+    database.close();
   }
-  return { recipes, recipeLines, products, groei, excludedKeys: new Set(), tombstoneKeys: new Set() };
+}
+
+/** Exercises (Kracht) and habits (Groei) the owner can match source values to. Read only. */
+async function readLookups(): Promise<Lookups> {
+  const kracht = await openLocalDatabase(krachtConfig);
+  let own: Exercise[];
+  try {
+    own = await kracht.list<Exercise>('exercises');
+  } finally {
+    kracht.close();
+  }
+  const habits = (await readStores(groeiConfig, ['habits'])).habits ?? [];
+  return {
+    exercises: allExercises(own).map((exercise) => ({ id: exercise.id, label: exercise.name, kind: exercise.kind })),
+    habits: habits.filter((habit) => !habit.archived).map((habit) => ({ id: habit.id, label: String(habit.title) }))
+  };
 }
 
 function downloadText(fileName: string, text: string): void {
@@ -68,6 +97,7 @@ export default function NotionImportPage() {
   const [exportedAt, setExportedAt] = useState(today);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<ImportProfiles>(loadProfiles);
+  const [lookups, setLookups] = useState<Lookups>({ exercises: [], habits: [] });
   const [analyses, setAnalyses] = useState<DatabaseAnalysis[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -80,6 +110,7 @@ export default function NotionImportPage() {
     setBusy(true);
     try {
       const result = await scanExport(entriesFromFiles(files));
+      setLookups(await readLookups());
       setScan(result);
       setMapping(Object.fromEntries(result.databases.map((database) => {
         const stored = profiles.databases[database.databaseId];
@@ -240,6 +271,7 @@ export default function NotionImportPage() {
                     <ProfileEditor
                       databaseName={database.databaseName}
                       csv={csv}
+                      lookups={lookups}
                       profile={profile}
                       onChange={(next) => updateProfiles({ ...profiles, databases: { ...profiles.databases, [database.databaseId]: next } })}
                     />

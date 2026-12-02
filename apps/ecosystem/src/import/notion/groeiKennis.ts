@@ -1,11 +1,11 @@
 import type { RowMatchConfidence } from '@ecosystem/core';
 import { canonicalJson, sha256Hex } from '../../backup';
-import { parseCheckbox, parseDate, parseInteger, parseList, parsePercent, parseRelation, parseUrl, Unreadable, type RelationCell } from './convert';
+import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseUrl, Unreadable, type RelationCell } from './convert';
 import { parseNotionDatabase, type ParsedDatabase, type ParsedRow } from './database';
 import { classifyRows, type DryRunOptions, type ExistingImport, type RowStatus } from './dryRun';
 import type { ScannedDatabase } from './exportScan';
 import type { DatabaseProfile } from './profile';
-import { targetById, type FieldDefinition, type TargetDefinition, type TargetId } from './targets';
+import { targetById, type FieldDefinition, type Lookups, type TargetDefinition, type TargetId } from './targets';
 
 /** A record that is already in the Groei database (any origin). */
 export interface StoredRecord {
@@ -14,7 +14,10 @@ export interface StoredRecord {
   [field: string]: unknown;
 }
 
-export type GroeiStores = Partial<Record<TargetId, readonly StoredRecord[]>>;
+/** Existing records per import target, from all module databases. */
+export type TargetStores = Partial<Record<TargetId, readonly StoredRecord[]>>;
+/** @deprecated Use TargetStores. */
+export type GroeiStores = TargetStores;
 
 export interface ProfileInput {
   database: ScannedDatabase;
@@ -61,7 +64,7 @@ export async function recordHash(record: Record<string, unknown>): Promise<strin
   return sha256Hex(canonicalJson(comparable(record)));
 }
 
-function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile): unknown {
+function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile, lookups: Lookups): unknown {
   switch (field.kind) {
     case 'title':
     case 'text':
@@ -70,6 +73,14 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile)
       return parseDate(cell);
     case 'integer':
       return parseInteger(cell, field.min!, field.max!);
+    case 'decimal':
+      return parseDecimal(cell, field.min!, field.max!);
+    case 'lookup': {
+      const id = profile.values[field.key]?.[cell.trim()];
+      if (id === undefined) throw new Unreadable('waarde niet gekoppeld');
+      if (!lookups[field.lookup!].some((option) => option.id === id)) throw new Unreadable('gekoppeld record bestaat niet meer;');
+      return id;
+    }
     case 'percent':
       return parsePercent(cell);
     case 'checkbox':
@@ -120,10 +131,13 @@ interface Working {
 export async function mapProfileDatabases(
   inputs: readonly ProfileInput[],
   exportedAt: string,
-  stores: GroeiStores,
+  stores: TargetStores,
   options: DryRunOptions,
-  importedAt: string
+  importedAt: string,
+  lookups: Lookups = { exercises: [], habits: [] }
 ): Promise<ProfileDatabaseResult[]> {
+  const existingChecks = new Set((stores.habitChecks ?? []).map((check) => check.id));
+  const seenChecks = new Set<string>();
   const existing: (ExistingImport & { target: TargetId })[] = [];
   for (const [target, records] of Object.entries(stores) as [TargetId, readonly StoredRecord[]][]) {
     for (const record of records) {
@@ -136,6 +150,33 @@ export async function mapProfileDatabases(
   for (const [databaseIndex, input] of inputs.entries()) {
     const target = targetById(input.profile.target)!;
     const work: Working = { input, target, parsed: null, error: null, rows: [] };
+    /**
+     * Habit checks have no origin of their own: the check ID `${habitId}:${date}` is the key, so a second import
+     * cannot create duplicates. Only ticked cells count; an unticked cell never removes a check.
+     */
+    const habitChecks = (row: ParsedRow, values: Record<string, unknown>, errors: string[]): { status: RowStatus; reason: string } => {
+      const date = values.date;
+      if (errors.length || typeof date !== 'string') return { status: 'overgeslagen', reason: errors.join(' ') || 'Datum ontbreekt.' };
+      const checks: Record<string, string>[] = [];
+      for (const [column, habitId] of Object.entries(input.profile.values.habits ?? {})) {
+        const index = work.parsed!.normalizedColumns.indexOf(column);
+        if (index < 0) return { status: 'overgeslagen', reason: 'Een gekoppelde vinkjeskolom staat niet in deze export.' };
+        if (!lookups.habits.some((habit) => habit.id === habitId)) return { status: 'overgeslagen', reason: 'Een gekoppelde gewoonte bestaat niet meer.' };
+        try {
+          if (parseCheckbox(row.cells[index] ?? '')) checks.push({ id: `${habitId}:${date}`, habitId, date });
+        } catch {
+          return { status: 'overgeslagen', reason: 'Vinkje niet leesbaar.' };
+        }
+      }
+      values.checks = checks;
+      if (checks.some((check) => seenChecks.has(check.id!))) return { status: 'fout', reason: 'Dezelfde gewoonte en dag staan meer dan eens in de export.' };
+      checks.forEach((check) => seenChecks.add(check.id!));
+      if (!checks.length) return { status: 'overgeslagen', reason: 'Geen afvinkingen in deze rij.' };
+      const fresh = checks.filter((check) => !existingChecks.has(check.id!)).length;
+      return fresh
+        ? { status: 'nieuw', reason: `${fresh} nieuwe afvinking(en), ${checks.length - fresh} al aanwezig.` }
+        : { status: 'ongewijzigd', reason: 'Alle afvinkingen staan er al.' };
+    };
     working.push(work);
     try {
       const missingRequired = target.fields.filter((field) => field.required && !input.profile.columns[field.key]);
@@ -169,12 +210,16 @@ export async function mapProfileDatabases(
             continue;
           }
           try {
-            values[field.key] = convert(field, cell, input.profile);
+            values[field.key] = convert(field, cell, input.profile, lookups);
           } catch (cause) {
             errors.push(`${field.label}: ${cause instanceof Unreadable ? `${cause.message} niet leesbaar` : 'niet leesbaar'}.`);
           }
         }
         if (target.id === 'habits' && values.frequency === 'dagelijks') values.weeklyTarget = 7;
+        if (target.id === 'habitChecks') {
+          work.rows.push({ row, values, relations, errors, id: `nieuw-${databaseIndex}-${rowIndex}`, ...habitChecks(row, values, errors) });
+          return;
+        }
         if (UNCONFIRMED.has(row.origin.rowMatch.confidence)) errors.push('Rijkoppeling vereist goedkeuring in de inventaris.');
         const decision = decisions.rows[rowIndex]!;
         work.rows.push({
@@ -239,7 +284,18 @@ export async function mapProfileDatabases(
         if (done && item.values.doneAt === null) item.errors.push('Afgeronde actie zonder datum van afronden.');
         if (!done && item.values.doneAt !== null) item.errors.push('Datum van afronden bij een actie die niet klaar is.');
       }
-      const record = { id: item.id, ...item.values, createdAt: importedAt, updatedAt: importedAt };
+      if (work.target.id === 'habitChecks') {
+        rows.push({ row: item.row, record: item.status === 'nieuw' ? { checks: item.values.checks } : null, status: item.status, reason: item.reason });
+        continue;
+      }
+      let record: Record<string, unknown> = { id: item.id, ...item.values, createdAt: importedAt, updatedAt: importedAt };
+      if (work.target.finish && !item.errors.length) {
+        try {
+          record = { id: item.id, ...work.target.finish(item.values, lookups) };
+        } catch (cause) {
+          item.errors.push(cause instanceof Error ? cause.message : 'Ongeldig record.');
+        }
+      }
       if (!item.errors.length) {
         try {
           work.target.validate(record);

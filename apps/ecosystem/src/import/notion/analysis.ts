@@ -1,9 +1,9 @@
 import type { RowMatchConfidence } from '@ecosystem/core';
 import { pageCoverage, parseNotionDatabase, type PageCoverage } from './database';
 import type { ExportScan, ScannedDatabase } from './exportScan';
-import { mapProfileDatabases, type GroeiStores, type RelationCount } from './groeiKennis';
+import { mapProfileDatabases, type RelationCount, type TargetStores } from './groeiKennis';
 import type { ImportProfiles } from './profile';
-import { TARGETS, type TargetId } from './targets';
+import { TARGETS, type Lookups, type TargetId } from './targets';
 import { countStatuses, type RowStatus } from './dryRun';
 import { parseRecipeExport, RECIPE_COLUMNS } from '../../modules/voeding/migration/notion';
 import { mapRecipe, previewRecipes, type PreviewItem } from '../../modules/voeding/migration/preview';
@@ -41,7 +41,10 @@ export interface DryRunContext {
   recipes: readonly Recipe[];
   recipeLines: readonly RecipeIngredient[];
   products: readonly Ingredient[];
-  groei: GroeiStores;
+  /** Existing records per import target (Groei, Kennis, Sport, Kracht). */
+  stores: TargetStores;
+  /** Existing exercises and habits the owner matches source values to. */
+  lookups: Lookups;
   excludedKeys: ReadonlySet<string>;
   tombstoneKeys: ReadonlySet<string>;
 }
@@ -180,8 +183,8 @@ export async function analyzeExport(
     const profile = profiles.databases[database.databaseId];
     return mapper?.target && profile?.target === mapper.target ? [{ database, profile }] : [];
   });
-  const profileResults = await mapProfileDatabases(profileInputs, exportedAt, context.groei,
-    { excludedKeys: context.excludedKeys, tombstoneKeys: context.tombstoneKeys }, new Date().toISOString());
+  const profileResults = await mapProfileDatabases(profileInputs, exportedAt, context.stores,
+    { excludedKeys: context.excludedKeys, tombstoneKeys: context.tombstoneKeys }, new Date().toISOString(), context.lookups);
 
   const results: DatabaseAnalysis[] = [];
   for (const database of scan.databases) {
@@ -204,7 +207,12 @@ export async function analyzeExport(
     } else if (result.error || !result.parsed) {
       analysis.error = result.error ?? 'Deze database kon niet worden gelezen.';
     } else {
-      const used = new Set(Object.values(profiles.databases[database.databaseId]!.columns));
+      const profile = profiles.databases[database.databaseId]!;
+      const used = new Set([
+        ...Object.values(profile.columns),
+        ...TARGETS.find((target) => target.id === mapper.target)!.fields
+          .filter((field) => field.kind === 'columns').flatMap((field) => Object.keys(profile.values[field.key] ?? {}))
+      ]);
       analysis.columns = result.parsed.columns;
       analysis.knownColumns = result.parsed.normalizedColumns.filter((column) => used.has(column));
       analysis.unknownColumns = result.parsed.normalizedColumns.filter((column) => !used.has(column));

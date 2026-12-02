@@ -6,15 +6,36 @@ import {
   CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES,
   validateHighlight, validateInsight, validateSource
 } from '../../modules/kennis/domain';
+import { validateSession } from '../../modules/kracht/domain';
+import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
 
 /**
- * Import targets in the database `personal-ecosystem-groei` (Groei and Kennis, A9). Only the app fields are
+ * Import targets: Groei and Kennis (A9), Sport, Kracht and habit checks (A15). Only the app fields are
  * defined here. Which Notion column feeds which field, and which source value means which status, is chosen
  * by the owner in the app and kept in a local profile: Notion names never enter the repository (ADR 0025 § 3).
  */
-export type TargetId = 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights';
+export type TargetId =
+  | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
+  | 'activities' | 'sessions' | 'habitChecks';
 
-export type FieldKind = 'title' | 'text' | 'date' | 'integer' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations';
+export type FieldKind =
+  | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
+  /** A source value is matched by the owner to an existing app record (an exercise, a habit). */
+  | 'lookup'
+  /** Several source columns, each matched by the owner to an existing app record (habit checkbox columns). */
+  | 'columns';
+
+export type LookupId = 'exercises' | 'habits';
+
+export interface LookupOption {
+  id: string;
+  label: string;
+  /** Exercise kind (Kracht): `gewicht`, `lichaam` or `tijd`. */
+  kind?: string;
+}
+
+/** Existing app records the owner can match source values to. Read only. */
+export type Lookups = Readonly<Record<LookupId, readonly LookupOption[]>>;
 
 export interface FieldDefinition {
   key: string;
@@ -27,6 +48,8 @@ export interface FieldDefinition {
   max?: number;
   /** Target of `relation` and `relations`. */
   target?: TargetId;
+  /** Record list for `lookup` and `columns`. */
+  lookup?: LookupId;
   /** Must be mapped to a column; there is no sensible default. */
   required?: boolean;
 }
@@ -34,13 +57,18 @@ export interface FieldDefinition {
 export interface TargetDefinition {
   id: TargetId;
   label: string;
-  module: 'Groei' | 'Kennis';
+  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht';
   mapper: string;
   fields: readonly FieldDefinition[];
   /** Values of a new record in the app, used for fields that are not mapped. */
   defaults: Readonly<Record<string, unknown>>;
+  /** Turns field values into the record shape of the module, when that differs from the fields. May throw. */
+  finish?(values: Record<string, unknown>, lookups: Lookups): Record<string, unknown>;
   validate(record: unknown): void;
 }
+
+/** Without a time column, a date-only start is stored at noon UTC, so it stays on the same calendar day. */
+const NOON = 'T12:00:00.000Z';
 
 const relation = (key: string, label: string, target: TargetId): FieldDefinition => ({ key, label, kind: 'relation', target });
 const relations = (key: string, label: string, target: TargetId): FieldDefinition => ({ key, label, kind: 'relations', target });
@@ -164,6 +192,57 @@ export const TARGETS: readonly TargetDefinition[] = [
     ],
     defaults: { text: '', category: 'algemeen', sourceId: null, highlightIds: [], goalIds: [], skillIds: [] },
     validate: validateInsight
+  },
+  {
+    id: 'activities', label: 'Activiteiten', module: 'Sport', mapper: 'notion-sport-activities@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'type', label: 'Soort', kind: 'enum', options: Object.keys(sportLabels) },
+      { key: 'durationMinutes', label: 'Duur (minuten)', kind: 'integer', min: 1, max: 1440, required: true },
+      { key: 'distanceKm', label: 'Afstand (km)', kind: 'decimal', min: 0.01, max: 1000 },
+      { key: 'notes', label: 'Notities', kind: 'text' }
+    ],
+    defaults: { type: 'other', distanceKm: null, notes: '' },
+    finish: (values) => ({
+      startedAt: `${String(values.date)}${NOON}`, type: values.type, durationMinutes: values.durationMinutes,
+      distanceKm: values.distanceKm, notes: values.notes
+    }),
+    validate: validateSportActivity
+  },
+  {
+    id: 'sessions', label: 'Krachttrainingen', module: 'Kracht', mapper: 'notion-kracht-sessions@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'exercise', label: 'Oefening', kind: 'lookup', lookup: 'exercises', required: true },
+      { key: 'sets', label: 'Aantal sets (1–30)', kind: 'integer', min: 1, max: 30 },
+      { key: 'reps', label: 'Herhalingen per set', kind: 'integer', min: 1, max: 500 },
+      { key: 'weightKg', label: 'Gewicht per set (kg)', kind: 'decimal', min: 0, max: 500 },
+      { key: 'seconds', label: 'Seconden per set', kind: 'integer', min: 1, max: 7200 }
+    ],
+    defaults: { sets: 1, reps: null, weightKg: null, seconds: null },
+    finish: (values, lookups) => {
+      const exercise = lookups.exercises.find((option) => option.id === values.exercise);
+      if (!exercise) throw new Error('Oefening: niet gevonden in Kracht.');
+      const set = exercise.kind === 'tijd'
+        ? { reps: null, weightKg: values.weightKg ?? null, seconds: values.seconds ?? null }
+        : { reps: values.reps ?? null, weightKg: values.weightKg ?? null, seconds: null };
+      const at = `${String(values.date)}${NOON}`;
+      return {
+        date: values.date, startedAt: at, finishedAt: at, templateId: null, name: values.name,
+        exercises: [{ exerciseId: exercise.id, name: exercise.label, kind: exercise.kind, sets: Array.from({ length: Number(values.sets) }, () => ({ ...set })) }]
+      };
+    },
+    validate: (record) => validateSession(record)
+  },
+  {
+    id: 'habitChecks', label: 'Afvinkingen van gewoontes', module: 'Groei', mapper: 'notion-groei-habit-checks@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'habits', label: 'Vinkjeskolommen', kind: 'columns', lookup: 'habits' }
+    ],
+    defaults: {},
+    validate: () => undefined
   }
 ];
 
