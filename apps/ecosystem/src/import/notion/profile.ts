@@ -10,7 +10,10 @@ export interface DatabaseProfile {
   target: TargetId;
   /** App field → Notion column (normalized name). */
   columns: Record<string, string>;
-  /** App field → (source value → app value). The key `''` stands for an empty cell. */
+  /**
+   * App field → (source value → app value). The key `''` stands for an empty cell. For a `lookup` field the app
+   * value is the ID of an existing record; for a `columns` field the source key is a column name.
+   */
   values: Record<string, Record<string, string>>;
 }
 
@@ -46,7 +49,8 @@ export function parseProfiles(input: unknown): ImportProfiles {
     }
     for (const [field, map] of Object.entries(value.values as Record<string, Record<string, string>>)) {
       const definition = target.fields.find((candidate) => candidate.key === field);
-      if (!definition || definition.kind !== 'enum' || !Object.values(map).every((option) => definition.options!.includes(option))) {
+      if (!definition || !['enum', 'lookup', 'columns'].includes(definition.kind) ||
+          (definition.kind === 'enum' && !Object.values(map).every((option) => definition.options!.includes(option)))) {
         throw new Error('Importprofiel noemt een onbekende waarde.');
       }
     }

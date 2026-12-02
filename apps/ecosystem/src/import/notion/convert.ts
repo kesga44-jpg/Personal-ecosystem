@@ -44,6 +44,16 @@ export function parseInteger(cell: string, min: number, max: number): number | n
   return number;
 }
 
+/** Decimal number with a dot, within bounds. A comma is refused: `1,5` and `1,500` are ambiguous. Empty gives null. */
+export function parseDecimal(cell: string, min: number, max: number): number | null {
+  const value = cell.trim();
+  if (!value) return null;
+  if (!/^-?\d+(?:\.\d+)?$/u.test(value)) throw new Unreadable('getal');
+  const number = Number(value);
+  if (number < min || number > max) throw new Unreadable('getal buiten bereik');
+  return number;
+}
+
 /** Whole percentage 0–100, written as `75%` or `75`. Fractions such as `0.75` are refused. */
 export function parsePercent(cell: string): number | null {
   const value = cell.trim().replace(/\s*%$/u, '');
