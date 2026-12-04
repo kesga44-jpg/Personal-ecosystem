@@ -1,6 +1,6 @@
 # ADR 0014 — Back-uptoegang zonder service key: ontwerp, sleutelbeheer, retentie en herstel
 
-- **Status:** voorgesteld (2026-11-07). Akkoord eigenaar op K-1 en K-3 (2026-11-21); lokaal onderzoek in [docs/backups/P-2_ONDERZOEK.md](../backups/P-2_ONDERZOEK.md). K-2: CI-sleutel (2026-11-21); back-up in een privé GitHub-repo, eerst alleen de database ([stappenplan](../backups/P-2_STAPPENPLAN.md), scripts in `tools/ecosystem-backups/`). K-4 (rol in project A) staat nog open.
+- **Status:** ontwerp voorgesteld (2026-11-07). K-1 en K-3 akkoord (2026-11-21); K-2: CI-sleutel (2026-11-21). K-4 voor de databaserol in project A is met apart akkoord uitgevoerd (2026-12-03); overige productie- en Storage-wijzigingen blijven open. P-2 is ✅ voor de afgesproken **databasefase** (2026-12-04): een versleutelde back-up en geslaagde hersteltest staan in de privé-repo `ecosysteem-backup` ([stappenplan en beperkingen](../backups/P-2_STAPPENPLAN.md)). Het bredere ontwerp voor Storage, project B en volledig herstel is nog niet uitgevoerd.
 - **Besluit-ID:** B-14 (uitwerking van ADR 0010)
 - **Voorwaarden eigenaar:** geen service key zonder akkoord; eerst onderzoeken of een aparte S3-sleutel kan, anders een alternatief ontwerp; nooit een sleutel met volledige toegang in applicatiecode, de Hub of een gedeelde omgeving; encryptie, sleutelbeheer, retentie en hersteltests uitwerken.
 
@@ -37,6 +37,12 @@ flowchart LR
 | Opslag van geheimen | GitHub-secrets in **uitsluitend** de privé-repo `ecosystem-backups` | — | Nooit in applicatiecode, de Hub, de monorepo of een gedeelde omgeving |
 
 Belangrijk: `backup_reader` kan **alles lezen**, inclusief `auth`-tabellen en versleutelde payloads. Dat is inherent aan een volledige back-up. Het verschil met de service key: geen schrijf-, verwijder- of beheerrechten, en los in te trekken.
+
+De uitgevoerde P-2-test herstelt de database in PostgreSQL 17 met Supabase Vault 0.3.2, niet in een volledige
+Supabase-omgeving. Storage, isolatietests en productieherstel zijn daarmee niet getest. De door Supabase beheerde
+Vault-sleutel zit niet in de dump; bij een niet-lege `vault.secrets` faalt de test omdat ontsleuteling niet is bewezen.
+De huidige productiecontrole bevestigt rolkenmerken en lidmaatschap, maar bewijst niet dat er via `PUBLIC` of andere
+rechten geen schrijfmogelijkheden zijn; `default_transaction_read_only` is geen harde toegangsbeperking.
 
 ### Te verifiëren vóór bouw
 

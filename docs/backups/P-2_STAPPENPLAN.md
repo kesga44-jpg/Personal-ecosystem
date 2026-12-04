@@ -1,9 +1,14 @@
 # P-2 — stappenplan back-up van project A (ADR 0014)
 
-**Status:** plan, nog niets uitgevoerd. **Keuzes eigenaar (2026-11-21):** back-up draait in een privé GitHub-repo
-`ecosystem-backups`; K-2 = CI-hersteltestsleutel (automatische maandelijkse hersteltest); eerst alleen de database,
-Storage-bestanden later. **Poort P-2 is gehaald** als de eerste back-up met een geslaagde hersteltest in de privé-repo
-staat.
+**Status:** ✅ P-2 voor de afgesproken databasefase gehaald op 2026-12-04. De privé-repo heet
+`ecosysteem-backup`; K-2 = CI-hersteltestsleutel (maandelijkse hersteltest). De eerste geslaagde run
+`backup-a-20261204T053629Z` bevat twee versleutelde bestanden en een onversleuteld SHA-256-manifest. In PostgreSQL 17
+met Vault 0.3.2 kwamen alle 40 tabellen overeen; er waren geen overgeslagen tabellen of herstelonderdelen met fouten.
+Dit is geen volledige Supabase- of productiehersteltest: Storage-bestanden, isolatietests en project B blijven open.
+De door Supabase beheerde Vault-sleutel zit niet in de dump; bij niet-lege Vault faalt de test omdat ontsleuteling
+niet is aangetoond. Retentie verwijdert pas als `PRUNE=on` is ingesteld.
+
+Het onderstaande is het oorspronkelijke stappenplan, aangevuld met de uitvoering en actuele aandachtspunten.
 
 Wie doet wat: stappen met 🧑 doe jij (dashboards, sleutels, geheimen). Stappen met 🤖 doe ik. Ik zie nooit een
 wachtwoord of privésleutel; stuur die ook niet in de chat of naar ChatGPT.
@@ -14,7 +19,7 @@ wachtwoord of privésleutel; stuur die ook niet in de chat of naar ChatGPT.
 |---|---|---|---|---|
 | 0 | Controles vooraf (alleen lezen) | 🧑 (mag via ChatGPT) | Nee | Nee |
 | 1 | Twee age-sleutels maken | 🧑 | Nee | Nee |
-| 2 | Privé-repo `ecosystem-backups` aanmaken | 🧑 | Nee | Nee |
+| 2 | Privé-repo `ecosysteem-backup` aanmaken | 🧑 | Nee | Nee |
 | 3 | Scripts en workflows in de privé-repo (via PR) | 🤖 → 🧑 mergen | Nee | Nee |
 | 4 | Rol `backup_reader` in project A (K-4) | 🧑 in de SQL-editor | **Ja** | **Ja** |
 | 5 | Geheimen in de privé-repo | 🧑 | Nee | Nee |
@@ -57,13 +62,13 @@ Lukt het uitvoeren van `age-keygen.exe` niet op je werklaptop, zeg het dan; dan 
 
 ## Stap 2 — privé-repo
 
-GitHub → New repository → naam `ecosystem-backups` → **Private** → "Add a README file" aan → Create. Geen samenwerkers
+GitHub → New repository → naam `ecosysteem-backup` → **Private**. Geen samenwerkers
 toevoegen. Settings → Actions → General: Actions toegestaan; "Workflow permissions" mag op *Read repository contents*
 blijven (de back-upjob vraagt zelf alleen schrijfrecht voor releases).
 
 ## Stap 3 — scripts en workflows (ik)
 
-Ik zet de bestanden uit `tools/ecosystem-backups/` plus `recipients.txt` op een branch in `ecosystem-backups` en open
+Ik zet de bestanden uit `tools/ecosystem-backups/` plus `recipients.txt` op een branch in `ecosysteem-backup` en open
 een PR. Jij mergt.
 
 ## Stap 4 — rol `backup_reader` in project A (K-4; databasewijziging, apart akkoord)
@@ -94,10 +99,12 @@ Doe dit **zelf** in de SQL-editor van project A, niet via ChatGPT (er staat een 
    `rolconfig` = `{default_transaction_read_only=on}`; `lid_van` = alleen `pg_read_all_data`.
 
 **Terugdraaien:** `drop role backup_reader;` (verwijdert alleen deze rol). **Risico:** de rol kan alles lezen,
-ook de `auth`-tabellen; dat is inherent aan een volledige back-up. Hij kan niets schrijven of beheren (lokaal
-getest in P-2_ONDERZOEK.md, stap 6). Het wachtwoord staat alleen in je wachtwoordmanager en als secret in de privé-repo.
+ook de `auth`-tabellen; dat is inherent aan een volledige back-up. De alleen-lezeninstelling is geen harde
+beveiliging: rechten via `PUBLIC` of andere rollen kunnen schrijven mogelijk maken. De lokale simulatie toont geen
+schrijfrechten, maar de productiecontrole van rolkenmerken en lidmaatschap bewijst niet dat alle effectieve rechten
+in productie alleen-lezen zijn. Het wachtwoord hoort alleen in je wachtwoordmanager en als secret in de privé-repo.
 
-## Stap 5 — geheimen in `ecosystem-backups`
+## Stap 5 — geheimen in `ecosysteem-backup`
 
 Settings → Secrets and variables → Actions → New repository secret:
 
@@ -112,7 +119,8 @@ Daarna `ci-hersteltest.key` verwijderen. Na een wachtwoordwijziging kan de poole
 
 Actions → "Back-up project A" → Run workflow. Duurt een paar minuten. Ik bekijk daarna de uitkomst (alleen lezen).
 
-- **Groen:** er staat een release `backup-a-<datum>` met drie versleutelde bestanden en een rapport zonder inhoud.
+- **Groen:** er staat een release `backup-a-<datum>` met twee versleutelde bestanden, een onversleuteld
+  SHA-256-manifest en een rapport zonder rijinhoud.
 - **Rood bij de hersteltest:** de back-up staat er toch, als *pre-release* met "(hersteltest niet geslaagd)". Het
   rapport noemt alleen tabelnamen en aantallen. Supabase heeft extensies die een gewone PostgreSQL niet kent; een
   eerste run kan dus een aanpassing nodig hebben. Die doe ik via een PR in de privé-repo.
