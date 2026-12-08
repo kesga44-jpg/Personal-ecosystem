@@ -319,6 +319,36 @@ describe('synchronisatie tussen apparaten', () => {
     await expect(syncOnce({ dek, local, server, state: emptySyncState() })).rejects.toThrow('ander serverrecord');
     expect(value(local, 'groei', 'mijn-record')).toBe('lokaal');
   });
+
+  it('weigert een gewijzigde verwijdervlag bij het ophalen zonder lokaal gegevens te wissen', async () => {
+    const memory = new MemoryServer();
+    const local = device([{ module: 'groei', id: 'mijn-record', value: 'oorspronkelijk' }]);
+    const state = (await run(local, emptySyncState(), memory)).state;
+    const original = memory.dump()[0]!;
+    const updated = await encryptRecord(dek, original.module, original.itemId, 2, { id: 'mijn-record', value: 'nieuw' });
+    const server: SyncServer = {
+      async pull() { return { items: [{ ...updated, deleted: true, seq: 2 }], cursor: 2 }; },
+      async put() { throw new Error('Mag niet schrijven.'); }
+    };
+    await expect(syncOnce({ dek, local, server, state })).rejects.toThrow('afwijkende verwijderstatus');
+    expect(value(local, 'groei', 'mijn-record')).toBe('oorspronkelijk');
+    expect(state.cursor).toBe(0);
+  });
+
+  it('weigert een gewijzigde verwijdervlag in een conflictantwoord', async () => {
+    const local = device([{ module: 'groei', id: 'mijn-record', value: 'lokaal' }]);
+    for (const [payloadValue, deleted] of [['server', true], [null, false]] as const) {
+      const server: SyncServer = {
+        async pull(since) { return { items: [], cursor: since }; },
+        async put(item) {
+          const current = await encryptRecord(dek, item.module, item.itemId, 1, { id: 'mijn-record', value: payloadValue }, !deleted);
+          return { ok: false, current: { ...current, deleted, seq: 1 } };
+        }
+      };
+      await expect(syncOnce({ dek, local, server, state: emptySyncState() })).rejects.toThrow('afwijkende verwijderstatus');
+      expect(value(local, 'groei', 'mijn-record')).toBe('lokaal');
+    }
+  });
 });
 
 describe('sync-herstel', () => {
