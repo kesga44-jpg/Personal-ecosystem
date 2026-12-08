@@ -51,7 +51,7 @@ De Hub, Sportapp en SIDEQUEST gebruiken aparte IndexedDB-databases en app-ID's. 
 
 `npm run test:auth` start tijdelijk een geïsoleerde Supabase Auth-stack op loopback, test MFA/TOTP met een synthetisch account en verwijdert daarna alleen de lokale teststack en volumes. Dit sluit geen productie-auth aan en maakt geen applicatieschema of migratie aan.
 
-`npm run test:p5:integration` start een afzonderlijke tijdelijke Supabase-stack, voert lokaal de P-5-migratie uit en test via Auth en PostgREST met synthetische accounts. Ook de prototype-syncmotor wordt via een testadapter op deze lokale stack getest. Deze test controleert geen productieproject en opent geen productieschema voor de API.
+`npm run test:p5:integration` start een afzonderlijke tijdelijke Supabase-stack, voert lokaal de P-5-migratie uit en test via Auth en PostgREST met synthetische accounts. Ook de prototype-syncmotor wordt via een testadapter op deze lokale stack getest. De CI voert deze test eveneens uit. Deze test controleert geen productieproject en opent geen productieschema voor de API.
 
 GPX-bestanden worden lokaal geparseerd. Alleen route-naam, starttijd, duur, afstand en een SHA-256-vingerafdruk voor dubbele import worden bewaard; GPS-punten niet. FIT- en TCX-import, accountgebonden synchronisatie en groepsfuncties zijn niet geïmplementeerd.
 
