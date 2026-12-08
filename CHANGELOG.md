@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- P-6 lokaal: de prototype-sync weigert een verwijdervlag die niet overeenkomt met de versleutelde recordinhoud. Nog niet aangesloten op de app of productie.
 - P-6 lokaal: open syncconflicten blijven bij volgende rondes actueel als de lokale of serverwaarde verandert; geen stille keuze van een verouderde versie. Nog niet aangesloten op de app of productie.
 - P-6 lokaal: de prototype-sync weigert ongeldige of verkeerd gekoppelde conflictinhoud in plaats van die als verwijdering te behandelen. Nog niet aangesloten op de app of productie.
 - P-6 lokaal: testadapter voor de prototype-syncmotor tegen tijdelijke Supabase Auth en PostgREST, met synthetische accounts, `aal2`, paginering, versieconflicten en tombstones. Alleen loopback; niet aangesloten op de app of productie.

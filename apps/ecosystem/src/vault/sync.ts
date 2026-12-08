@@ -129,6 +129,12 @@ function isPayload(value: unknown): value is Payload {
   return !!value && typeof value === 'object' && typeof (value as Payload).id === 'string' && 'value' in (value as Payload);
 }
 
+function validateDeletionFlag(item: ServerItem, payload: Payload): void {
+  if (typeof item.deleted !== 'boolean' || item.deleted !== (payload.value === null)) {
+    throw new Error(`Record ${item.module}/${item.itemId} heeft een afwijkende verwijderstatus.`);
+  }
+}
+
 export interface SyncResult {
   state: SyncState;
   pushed: number;
@@ -166,6 +172,7 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
     const payload = await decryptRecord(dek, item);
     if (!isPayload(payload)) throw new Error(`Record ${item.module}/${item.itemId} heeft een onbekende inhoud.`);
     if (known && payload.id !== known.id) throw new Error(`Record ${item.module}/${item.itemId} heeft een afwijkende lokale ID.`);
+    validateDeletionFlag(item, payload);
     const k = key(item.module, payload.id);
     const serverValue = item.deleted ? null : payload.value;
     const serverHash = await contentHash(serverValue);
@@ -231,6 +238,7 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
     const payload = await decryptRecord(dek, result.current);
     if (!isPayload(payload)) throw new Error(`Record ${result.current.module}/${result.current.itemId} heeft een onbekende inhoud.`);
     if (payload.id !== id) throw new Error(`Record ${result.current.module}/${result.current.itemId} heeft een afwijkende lokale ID.`);
+    validateDeletionFlag(result.current, payload);
     const serverValue = result.current.deleted ? null : payload.value;
     if ((await contentHash(serverValue)) === hash) {
       state.entries[k] = { module, id, itemId, version: result.current.version, hash };
