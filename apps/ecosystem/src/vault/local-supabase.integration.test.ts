@@ -5,6 +5,7 @@ import { TOTP } from 'otpauth';
 import { describe, expect, it } from 'vitest';
 import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
 import { decryptRecord, encryptRecord } from './crypto';
+import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
 import { emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
@@ -37,6 +38,20 @@ describe('lokale Supabase syncadapter', () => {
     const signup = await client.auth.signUp({ email, password });
     expect(signup.error).toBeNull();
     const id = signup.data.user!.id;
+    const access = new SessionAccess();
+    const verifySession: OnlineSessionVerifier = async (token) => {
+      const session = await client.auth.getSession();
+      const user = await client.auth.getUser(token);
+      const assurance = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      const level = assurance.data?.currentLevel === 'aal2' ? 'aal2' : assurance.data?.currentLevel === 'aal1' ? 'aal1' : null;
+      if (session.error || user.error || assurance.error || session.data.session?.access_token !== token ||
+          session.data.session.user.id !== user.data.user?.id || !session.data.session.expires_at ||
+          !level) {
+        throw new Error('Lokale accountsessie kon niet worden bevestigd.');
+      }
+      return { userId: user.data.user.id, assurance: level, expiresAt: session.data.session.expires_at };
+    };
+    await expect(access.confirmOnline(signup.data.session!.access_token, verifySession)).rejects.toThrow('aal2');
     const server = new LocalSupabaseSync(client, id);
     await expect(server.pull(0)).rejects.toThrow(/aal2/);
 
@@ -47,6 +62,8 @@ describe('lokale Supabase syncadapter', () => {
     const code = new TOTP({ secret: factor.data!.totp.secret }).generate();
     const verify = await client.auth.mfa.verify({ factorId: factor.data!.id, challengeId: challenge.data!.id, code });
     expect(verify.error).toBeNull();
+    await access.confirmOnline(verify.data!.access_token, verifySession);
+    expect(await access.requireAccess(verify.data!.access_token)).toMatchObject({ userId: id });
     const wrapped = { iv: 'AAAAAAAAAAAAAAAA', wrapped: 'A'.repeat(64) };
     const vault = await client.schema('pe').from('vaults').insert({
       user_id: id, format: 1, kdf: 'PBKDF2-SHA-256', kdf_iterations: 600000,
@@ -104,6 +121,8 @@ describe('lokale Supabase syncadapter', () => {
     expect(tombstones.items.some((record) => record.deleted)).toBe(true);
     await expect(new LocalSupabaseSync(client, randomUUID()).pull(0)).rejects.toThrow(/andere gebruiker/);
     expect((await client.auth.signOut({ scope: 'local' })).error).toBeNull();
+    access.close();
+    await expect(access.requireAccess(verify.data!.access_token)).rejects.toThrow('online bevestigde');
     await expect(server.pull(0)).rejects.toThrow(/testsessie/);
   }, 30_000);
 });
