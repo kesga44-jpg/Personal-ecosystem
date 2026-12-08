@@ -161,6 +161,7 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
     if (known && known.version >= item.version) continue; // eigen eerdere schrijfactie
     const payload = await decryptRecord(dek, item);
     if (!isPayload(payload)) throw new Error(`Record ${item.module}/${item.itemId} heeft een onbekende inhoud.`);
+    if (known && payload.id !== known.id) throw new Error(`Record ${item.module}/${item.itemId} heeft een afwijkende lokale ID.`);
     const k = key(item.module, payload.id);
     const serverValue = item.deleted ? null : payload.value;
     const serverHash = await contentHash(serverValue);
@@ -209,8 +210,13 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
       continue;
     }
     // Iemand anders schreef tussendoor: niets overschrijven, conflict bewaren.
+    if (result.current.module !== module || result.current.itemId !== itemId) {
+      throw new Error('Conflictantwoord hoort bij een ander serverrecord.');
+    }
     const payload = await decryptRecord(dek, result.current);
-    const serverValue = result.current.deleted ? null : isPayload(payload) ? payload.value : null;
+    if (!isPayload(payload)) throw new Error(`Record ${result.current.module}/${result.current.itemId} heeft een onbekende inhoud.`);
+    if (payload.id !== id) throw new Error(`Record ${result.current.module}/${result.current.itemId} heeft een afwijkende lokale ID.`);
+    const serverValue = result.current.deleted ? null : payload.value;
     if ((await contentHash(serverValue)) === hash) {
       state.entries[k] = { module, id, itemId, version: result.current.version, hash };
       continue;

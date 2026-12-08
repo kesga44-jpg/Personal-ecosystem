@@ -228,6 +228,51 @@ describe('synchronisatie tussen apparaten', () => {
     const skip = await encryptRecord(dek, 'sport', 'id1', 3, { id: 'a', value: 3 });
     expect((await server.put(skip, 1)).ok).toBe(false);
   });
+
+  it('weigert ongeldige of verkeerd gekoppelde conflictinhoud, ook bij een tombstone', async () => {
+    const local = device([{ module: 'groei', id: 'mijn-record', value: { text: 'lokaal' } }]);
+    for (const [payload, deleted, message] of [
+      [{ onverwacht: true }, false, 'onbekende inhoud'],
+      [{ id: 'ander-record', value: null }, true, 'afwijkende lokale ID']
+    ] as const) {
+      const state = emptySyncState();
+      const server: SyncServer = {
+        async pull(since) { return { items: [], cursor: since }; },
+        async put(item) {
+          const current = await encryptRecord(dek, item.module, item.itemId, 1, payload, deleted);
+          return { ok: false, current: { ...current, seq: 1 } };
+        }
+      };
+      await expect(syncOnce({ dek, local, server, state })).rejects.toThrow(message);
+      expect(state).toEqual(emptySyncState());
+      expect(value(local, 'groei', 'mijn-record')).toEqual({ text: 'lokaal' });
+    }
+  });
+
+  it('weigert een opgehaald record waarvan de bekende lokale ID is gewijzigd', async () => {
+    const memory = new MemoryServer();
+    const local = device([{ module: 'groei', id: 'mijn-record', value: 'oorspronkelijk' }]);
+    const state = (await run(local, emptySyncState(), memory)).state;
+    const original = memory.dump()[0]!;
+    const changed = await encryptRecord(dek, original.module, original.itemId, 2, { id: 'ander-record', value: 'nieuw' });
+    await memory.put(changed, 1);
+    await expect(run(local, state, memory)).rejects.toThrow('afwijkende lokale ID');
+    expect(value(local, 'groei', 'mijn-record')).toBe('oorspronkelijk');
+    expect(local.records.has('groei|ander-record')).toBe(false);
+  });
+
+  it('weigert een conflictantwoord dat bij een ander serverrecord hoort', async () => {
+    const local = device([{ module: 'groei', id: 'mijn-record', value: 'lokaal' }]);
+    const server: SyncServer = {
+      async pull(since) { return { items: [], cursor: since }; },
+      async put(item) {
+        const current = await encryptRecord(dek, item.module, 'ander-id', 1, { id: 'mijn-record', value: 'vreemd' });
+        return { ok: false, current: { ...current, seq: 1 } };
+      }
+    };
+    await expect(syncOnce({ dek, local, server, state: emptySyncState() })).rejects.toThrow('ander serverrecord');
+    expect(value(local, 'groei', 'mijn-record')).toBe('lokaal');
+  });
 });
 
 describe('sync-herstel', () => {
