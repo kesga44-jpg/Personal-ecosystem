@@ -145,12 +145,16 @@ const SYNC_RETRY_DELAYS_MS = [250, 500] as const;
 export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; local: LocalAdapter; state: SyncState }): Promise<SyncResult> {
   const { dek, server, local } = options;
   const state: SyncState = JSON.parse(JSON.stringify(options.state)) as SyncState;
+  const conflictsByKey = new Map(state.conflicts.map((item) => [key(item.module, item.id), item]));
   const conflicted = new Set(state.conflicts.map((item) => key(item.module, item.id)));
   let pushed = 0;
   let pulled = 0;
   let newConflicts = 0;
 
   const localRecords = new Map((await local.list()).map((record) => [key(record.module, record.id), record]));
+  for (const conflict of state.conflicts) {
+    conflict.local = localRecords.get(key(conflict.module, conflict.id))?.value ?? null;
+  }
   const localHash = async (k: string) => (localRecords.has(k) ? contentHash(localRecords.get(k)!.value) : contentHash(null));
   const byItemId = new Map(Object.values(state.entries).map((entry) => [`${entry.module}|${entry.itemId}`, entry]));
 
@@ -168,9 +172,20 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
     const entry = state.entries[k];
     const currentHash = await localHash(k);
     const locallyChanged = entry ? currentHash !== entry.hash : localRecords.has(k);
+    const pendingConflict = conflictsByKey.get(k);
+    if (pendingConflict) {
+      if (!entry || entry.itemId !== item.itemId) throw new Error('Conflict hoort bij een ander serverrecord.');
+      if (item.version < pendingConflict.serverVersion) throw new Error('Conflict bevat een oudere serverversie.');
+      pendingConflict.local = localRecords.get(k)?.value ?? null;
+      pendingConflict.server = serverValue;
+      pendingConflict.serverVersion = item.version;
+      continue;
+    }
     if (locallyChanged && currentHash !== serverHash) {
       if (!conflicted.has(k)) {
-        state.conflicts.push({ module: item.module, id: payload.id, local: localRecords.get(k)?.value ?? null, server: serverValue, serverVersion: item.version });
+        const conflict = { module: item.module, id: payload.id, local: localRecords.get(k)?.value ?? null, server: serverValue, serverVersion: item.version };
+        state.conflicts.push(conflict);
+        conflictsByKey.set(k, conflict);
         conflicted.add(k);
         newConflicts += 1;
       }
