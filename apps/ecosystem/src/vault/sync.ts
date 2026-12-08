@@ -8,9 +8,10 @@
  * - Schrijven met versiecontrole: de server accepteert versie n+1 alleen als hij nu versie n heeft.
  * - Conflicten worden nooit stil opgelost: beide versies blijven bewaard tot de gebruiker kiest.
  */
-import { withSyncLock } from '@ecosystem/storage';
+import { canonicalJson, withSyncLock } from '@ecosystem/storage';
 import { decryptRecord, encryptRecord, randomItemId, type EncryptedItem } from './crypto';
 
+export { canonicalJson } from '@ecosystem/storage';
 /* ---------- Servercontract (zoals de geplande RPC op `pe.items`) ---------- */
 
 export interface ServerItem extends EncryptedItem {
@@ -112,14 +113,6 @@ export interface SyncState {
 export const emptySyncState = (): SyncState => ({ cursor: 0, entries: {}, conflicts: [] });
 
 const key = (module: string, id: string) => `${module}|${id}`;
-
-/** JSON met gesorteerde sleutels, zodat dezelfde inhoud altijd dezelfde hash geeft. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([name, item]) => `${JSON.stringify(name)}:${canonicalJson(item)}`).join(',')}}`;
-}
 
 async function contentHash(value: unknown): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson(value)));
