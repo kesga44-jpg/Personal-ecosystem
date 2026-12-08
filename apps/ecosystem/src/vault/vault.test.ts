@@ -209,6 +209,52 @@ describe('synchronisatie tussen apparaten', () => {
     await expect(resolveConflict({ state: resolved, local: phone, module: 'voeding', id: 'v1', choice: 'server' })).rejects.toThrow('Conflict niet gevonden');
   }, 30_000);
 
+  it('werkt een open conflict bij als de server en het apparaat opnieuw wijzigen', async () => {
+    const server = new MemoryServer();
+    const laptop = device([{ module: 'groei', id: 'm1', value: 'oorspronkelijk' }]);
+    const phone = device();
+    let laptopState = (await run(laptop, emptySyncState(), server)).state;
+    let phoneState = (await run(phone, emptySyncState(), server)).state;
+    await laptop.apply({ module: 'groei', id: 'm1', value: 'server 2' });
+    await phone.apply({ module: 'groei', id: 'm1', value: 'lokaal 1' });
+    laptopState = (await run(laptop, laptopState, server)).state;
+    phoneState = (await run(phone, phoneState, server)).state;
+    expect(phoneState.conflicts[0]).toMatchObject({ local: 'lokaal 1', server: 'server 2', serverVersion: 2 });
+
+    await phone.apply({ module: 'groei', id: 'm1', value: 'lokaal 2' });
+    phoneState = (await run(phone, phoneState, server)).state;
+    expect(phoneState.conflicts[0]).toMatchObject({ local: 'lokaal 2', server: 'server 2', serverVersion: 2 });
+    await laptop.apply({ module: 'groei', id: 'm1', value: 'server 3' });
+    laptopState = (await run(laptop, laptopState, server)).state;
+    phoneState = (await run(phone, phoneState, server)).state;
+    expect(phoneState.conflicts).toHaveLength(1);
+    expect(phoneState.conflicts[0]).toMatchObject({ local: 'lokaal 2', server: 'server 3', serverVersion: 3 });
+    expect(value(phone, 'groei', 'm1')).toBe('lokaal 2');
+
+    const resolved = await resolveConflict({ state: phoneState, local: phone, module: 'groei', id: 'm1', choice: 'server' });
+    expect(value(phone, 'groei', 'm1')).toBe('server 3');
+    expect((await run(phone, resolved, server)).newConflicts).toBe(0);
+  });
+
+  it('houdt een bestaand conflict actueel als de serverwaarde gelijk wordt aan de lokale waarde', async () => {
+    const server = new MemoryServer();
+    const laptop = device([{ module: 'groei', id: 'm1', value: 'oorspronkelijk' }]);
+    const phone = device();
+    let laptopState = (await run(laptop, emptySyncState(), server)).state;
+    let phoneState = (await run(phone, emptySyncState(), server)).state;
+    await laptop.apply({ module: 'groei', id: 'm1', value: 'server 2' });
+    await phone.apply({ module: 'groei', id: 'm1', value: 'gelijk' });
+    laptopState = (await run(laptop, laptopState, server)).state;
+    phoneState = (await run(phone, phoneState, server)).state;
+    await laptop.apply({ module: 'groei', id: 'm1', value: 'gelijk' });
+    await run(laptop, laptopState, server);
+    phoneState = (await run(phone, phoneState, server)).state;
+    expect(phoneState.conflicts[0]).toMatchObject({ local: 'gelijk', server: 'gelijk', serverVersion: 3 });
+    const resolved = await resolveConflict({ state: phoneState, local: phone, module: 'groei', id: 'm1', choice: 'server' });
+    expect(value(phone, 'groei', 'm1')).toBe('gelijk');
+    expect((await run(phone, resolved, server)).pushed).toBe(0);
+  });
+
   it('dezelfde inhoud op twee apparaten geeft geen conflict', async () => {
     const server = new MemoryServer();
     const laptop = device([{ module: 'sport', id: 'week-goal', value: { sessions: 3, minutes: null } }]);

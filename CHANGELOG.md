@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- P-6 lokaal: open syncconflicten blijven bij volgende rondes actueel als de lokale of serverwaarde verandert; geen stille keuze van een verouderde versie. Nog niet aangesloten op de app of productie.
 - P-6 lokaal: de prototype-sync weigert ongeldige of verkeerd gekoppelde conflictinhoud in plaats van die als verwijdering te behandelen. Nog niet aangesloten op de app of productie.
 - P-6 lokaal: testadapter voor de prototype-syncmotor tegen tijdelijke Supabase Auth en PostgREST, met synthetische accounts, `aal2`, paginering, versieconflicten en tombstones. Alleen loopback; niet aangesloten op de app of productie.
 - Notion-import, overige bronnen (A15, keuze eigenaar 2026-12-02): een database kan nu ook naar Sport (activiteiten), Kracht (trainingen) of naar afvinkingen van gewoontes in Groei. Kracht: één rij wordt één training met één oefening; welke oefening, kies je per waarde uit de oefeningen in Kracht. Afvinkingen: elke vinkjeskolom koppel je aan een bestaande gewoonte in Groei; elk vinkje wordt één afvinking met de vaste sleutel gewoonte en dag, dus een tweede import maakt geen dubbelen en een leeg vinkje verwijdert nooit iets. Zonder tijdkolom staan begin en eind op 12:00 UTC van die dag. Getallen met decimalen alleen met een punt; een komma is dubbelzinnig en slaat de rij over. Bestaande modules zijn niet gewijzigd. Nog steeds een droogloop.
