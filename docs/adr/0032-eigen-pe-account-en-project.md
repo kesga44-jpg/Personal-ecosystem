@@ -16,7 +16,7 @@ De bestaande lokale app blijft werken zoals nu tot P-6 en een afzonderlijke live
 ## Poorten en bewijs
 
 - **P-2:** de eigenaar identificeert de database achter de geslaagde back-up als het PE-project. De CI-hersteltest is geen volledig Supabase-herstel; Storage en de handmatige hersteltest met de eigenaarsleutel blijven open. Zie [P-2](../backups/P-2_STAPPENPLAN.md).
-- **P-4:** de oude ISO-17-maatregel was ontworpen voor gedeelde Auth. Door afzonderlijke projecten moet de toepasbaarheid opnieuw worden beoordeeld; deze poort is niet automatisch gesloten. Verifieer vóór livegang de werkelijke projectgrenzen, configuratie en tokenwerking in beide richtingen met een afzonderlijk goedgekeurd testplan. Een wijziging in Samen Thuis vereist afzonderlijk akkoord.
+- **P-4:** de oude ISO-17-maatregel was ontworpen voor gedeelde Auth. Door afzonderlijke projecten moet de toepasbaarheid opnieuw worden beoordeeld; deze poort is niet automatisch gesloten. Verifieer vóór livegang de werkelijke projectgrenzen, configuratie en tokenwerking in beide richtingen met een afzonderlijk goedgekeurd [testplan](../accounts/P-4_ISOLATIE_TESTPLAN.md). Een wijziging in Samen Thuis vereist afzonderlijk akkoord.
 - **P-5:** `pe` bestaat al in het PE-project. Catalogus-, functie- en rechtencontroles en lokale tests zijn uitgevoerd; live API-isolatie en overige productievoorwaarden zijn niet bewezen. De migratie niet opnieuw uitvoeren. Zie [P-5](../accounts/P-5_UITVOERING.md).
 - **P-6:** ontwerp en implementeer PE-Auth, TOTP en synchronisatie tegen het eigen project; test eerst lokaal met synthetische gegevens. Productieconfiguratie, het blootstellen van `pe`, live testen en livegang vereisen afzonderlijke toestemming.
 
