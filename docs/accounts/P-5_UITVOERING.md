@@ -1,6 +1,8 @@
 # P-5 — schema `pe` in project A uitvoeren
 
-**Status:** migratie en lokale tests klaar; nog niet uitgevoerd in project A. **Akkoord nodig:** ja, dit is een databasewijziging (ADR 0021 § 7, poort P-5).
+**Status:** de eigenaar heeft catalogusresultaten aangeleverd waaruit blijkt dat het `pe`-schema al bestaat in het afzonderlijke PE-project `jcmmycxnzetscnexsoly`. Voer de migratie daar **niet opnieuw uit**. De controles bewijzen nog niet dat de functie-inhoud overeenkomt of dat de live API-isolatie werkt; P-5 is daarom niet afgerond.
+
+**Let op:** de historische aanduiding “project A” en verwijzingen naar een gedeeld project in dit document moeten nog architecturaal worden herzien. Verdere productie- of API-wijzigingen vereisen afzonderlijk akkoord.
 
 De migratie staat in [`db/pe/001_pe_schema.sql`](../../db/pe/001_pe_schema.sql). Ze maakt alleen het nieuwe schema `pe` met twee tabellen (`pe.vaults`, `pe.items`), toegangsregels en drie functies. Ze leest of wijzigt niets in `public` (Samen Thuis), `auth`, `storage` of andere schema's.
 
@@ -29,7 +31,9 @@ De migratie staat in [`db/pe/001_pe_schema.sql`](../../db/pe/001_pe_schema.sql).
 
 Tegenproef: met de TOTP-regel als `permissive` of zonder de aanroepercontrole in `delete_my_data` falen de tests.
 
-Niet lokaal getest: de echte Supabase-omgeving (PostgreSQL 17, de echte `auth`-functies, PostgREST). Daarvoor zijn de controlequery's hieronder.
+`npm run test:p5:integration` vereist Docker en start een tijdelijke lokale Supabase-stack met PostgreSQL 17, Auth en PostgREST. De migratie wordt uitsluitend in die stack uitgevoerd; `pe` wordt uitsluitend daar voor de API beschikbaar gemaakt. De test gebruikt synthetische accounts en controleert anonieme en `aal1`-weigeringen, `aal2`, gebruikersisolatie, versieconflicten en de verwijder-RPC. De tijdelijke stack en volumes worden daarna opgeruimd.
+
+Deze lokale integratietest controleert niet de live configuratie, functie-inhoud of isolatie in productie. De controlequery's hieronder zijn daarvoor op zichzelf ook niet voldoende.
 
 ## Uitvoeren (jij, in de Supabase SQL Editor van project A)
 
