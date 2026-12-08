@@ -255,27 +255,101 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
 }
 
 /**
- * Herhaalt alleen expliciet als tijdelijk aangemerkte transportfouten. Een nieuwe ronde haalt eerst
- * serverwijzigingen op, zodat een eerder opgeslagen maar onbevestigd record via versiecontrole herstelt.
+ * Herhaalt alleen een mislukte pull vóór er lokale of serverwrites zijn gedaan. Een put-fout kan
+ * betekenen dat de server de write al heeft uitgevoerd en vereist expliciete reconciliatie.
  */
 export async function syncWithRetry(
   options: { dek: CryptoKey; server: SyncServer; local: LocalAdapter; state: SyncState },
   wait: (milliseconds: number) => Promise<void> = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 ): Promise<SyncResult> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await syncOnce(options);
-    } catch (cause) {
-      if (!(cause instanceof RetryableSyncError) || attempt >= SYNC_RETRY_DELAYS_MS.length) throw cause;
-      await wait(SYNC_RETRY_DELAYS_MS[attempt]!);
-    }
-  }
+  const { server } = options;
+  const retryingServer: SyncServer = {
+    async pull(since) {
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await server.pull(since);
+        } catch (cause) {
+          if (!(cause instanceof RetryableSyncError) || attempt >= SYNC_RETRY_DELAYS_MS.length) throw cause;
+          await wait(SYNC_RETRY_DELAYS_MS[attempt]!);
+        }
+      }
+    },
+    put: (item, expectedVersion) => server.put(item, expectedVersion)
+  };
+  return syncOnce({ ...options, server: retryingServer });
 }
 
 /**
- * De enige ingang die de app voor een syncronde mag gebruiken: één ronde tegelijk over alle tabbladen,
- * en geweigerd zodra afmelden de barrière heeft gezet. Afmelden wacht zo op een lopende ronde en
- * een ronde die erachter wachtte kan niet in een gewiste cache schrijven.
+ * Na een onderbroken ronde is de oude basis niet meer voldoende om lokale wijzigingen te herkennen
+ * (ook niet wanneer een record terugverandert naar zijn oude waarde). Lees daarom de hele serverstand
+ * en maak voor iedere afwijking een expliciet conflict, zonder lokaal of op de server te schrijven.
+ */
+export async function reconcileInterruptedSync(options: {
+  dek: CryptoKey;
+  server: SyncServer;
+  local: LocalAdapter;
+  state: SyncState;
+}): Promise<SyncState> {
+  const { dek, server, local } = options;
+  const localRecords = new Map<string, LocalRecord>();
+  for (const record of await local.list()) {
+    const k = key(record.module, record.id);
+    if (localRecords.has(k)) throw new Error('Lokale syncgegevens bevatten dubbele record-ID’s.');
+    localRecords.set(k, record);
+  }
+  const oldByItem = new Map<string, Entry>();
+  for (const entry of Object.values(options.state.entries)) {
+    const itemKey = `${entry.module}|${entry.itemId}`;
+    if (oldByItem.has(itemKey)) throw new Error('Syncboekhouding bevat dubbele server-ID’s.');
+    oldByItem.set(itemKey, entry);
+  }
+  const oldConflicts = new Set(options.state.conflicts.map((item) => key(item.module, item.id)));
+  const { items, cursor } = await server.pull(0);
+  if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error('Ongeldig servervolgnummer tijdens herstel.');
+  const latest = new Map<string, ServerItem>();
+  for (const item of items) {
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(item.module) || !/^[A-Za-z0-9_-]{22}$/.test(item.itemId) ||
+        !Number.isSafeInteger(item.seq) || item.seq <= 0 || item.seq > cursor ||
+        !Number.isSafeInteger(item.version) || item.version <= 0) {
+      throw new Error('Ongeldig serverrecord tijdens herstel.');
+    }
+    const itemKey = `${item.module}|${item.itemId}`;
+    const previous = latest.get(itemKey);
+    if (previous && (item.seq <= previous.seq || item.version <= previous.version)) {
+      throw new Error('Ongeldige servervolgorde tijdens herstel.');
+    }
+    latest.set(itemKey, item);
+  }
+  for (const itemKey of oldByItem.keys()) {
+    if (!latest.has(itemKey)) throw new Error('Een bekend serverrecord ontbreekt; automatisch herstel is geblokkeerd.');
+  }
+
+  const state = emptySyncState();
+  state.cursor = cursor;
+  for (const [itemKey, item] of latest) {
+    const payload = await decryptRecord(dek, item);
+    if (!isPayload(payload) || !payload.id) throw new Error('Serverrecord heeft een ongeldige inhoud tijdens herstel.');
+    validateDeletionFlag(item, payload);
+    const k = key(item.module, payload.id);
+    const known = options.state.entries[k];
+    const old = oldByItem.get(itemKey);
+    if ((known && known.itemId !== item.itemId) || (old && (old.id !== payload.id || old.version > item.version)) || state.entries[k]) {
+      throw new Error('Een serverrecord hoort niet bij de bekende syncidentiteit.');
+    }
+    const serverValue = payload.value;
+    const serverHash = await contentHash(serverValue);
+    const localValue = localRecords.get(k)?.value ?? null;
+    state.entries[k] = { module: item.module, id: payload.id, itemId: item.itemId, version: item.version, hash: serverHash };
+    if (oldConflicts.has(k) || await contentHash(localValue) !== serverHash) {
+      state.conflicts.push({ module: item.module, id: payload.id, local: localValue, server: serverValue, serverVersion: item.version });
+    }
+  }
+  return state;
+}
+
+/**
+ * Prototype zonder duurzame boekhouding. De app mag dit niet gebruiken als bewijs dat een
+ * onderbroken ronde is hersteld of als basis voor afmelden.
  */
 export function syncExclusive(
   options: { dek: CryptoKey; server: SyncServer; local: LocalAdapter; state: SyncState },
@@ -290,6 +364,7 @@ export function syncExclusive(
  * - `local`: de lokale versie blijft en gaat bij de volgende syncronde als nieuwe versie naar de server.
  */
 export async function resolveConflict(options: { state: SyncState; local: LocalAdapter; module: string; id: string; choice: 'local' | 'server' }): Promise<SyncState> {
+  if (options.choice !== 'local' && options.choice !== 'server') throw new Error('Ongeldige conflictkeuze.');
   const state: SyncState = JSON.parse(JSON.stringify(options.state)) as SyncState;
   const index = state.conflicts.findIndex((item) => item.module === options.module && item.id === options.id);
   if (index < 0) throw new Error('Conflict niet gevonden.');
@@ -297,15 +372,12 @@ export async function resolveConflict(options: { state: SyncState; local: LocalA
   const k = key(conflict.module, conflict.id);
   const entry = state.entries[k];
   if (!entry) throw new Error('Geen syncgegevens voor dit record.');
-  if (options.choice === 'server') {
-    if (!await options.local.applyIfUnchanged({ module: conflict.module, id: conflict.id, value: conflict.server }, conflict.local)) {
-      throw new Error('Lokale gegevens zijn na het tonen van het conflict gewijzigd; synchroniseer opnieuw.');
-    }
-    state.entries[k] = { ...entry, version: conflict.serverVersion, hash: await contentHash(conflict.server) };
-  } else {
-    // Basis wordt de serverversie; omdat de lokale inhoud afwijkt, verstuurt de volgende ronde versie + 1.
-    state.entries[k] = { ...entry, version: conflict.serverVersion, hash: await contentHash(conflict.server) };
+  const chosenValue = options.choice === 'server' ? conflict.server : conflict.local;
+  if (!await options.local.applyIfUnchanged({ module: conflict.module, id: conflict.id, value: chosenValue }, conflict.local)) {
+    throw new Error('Lokale gegevens zijn na het tonen van het conflict gewijzigd; synchroniseer opnieuw.');
   }
+  // Basis wordt de serverversie; een afwijkende lokale inhoud gaat in de volgende ronde naar de server.
+  state.entries[k] = { ...entry, version: conflict.serverVersion, hash: await contentHash(conflict.server) };
   state.conflicts.splice(index, 1);
   return state;
 }

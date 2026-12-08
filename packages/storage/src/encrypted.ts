@@ -35,6 +35,8 @@ export interface EncryptedDatabaseOptions {
   keyProvider: KeyProvider;
   codec: EncryptedRecordCodec;
   lock?: StorageLock;
+  /** Weiger writes wanneer de browser geen strikt duurzame IndexedDB-transactie biedt. */
+  durableWrites?: boolean;
 }
 
 export interface EncryptedLocalDatabase extends LocalDatabase {
@@ -265,7 +267,9 @@ export async function openEncryptedLocalDatabase(
   }
 
   async function writeEnvelope(store: string, envelope: StoredEnvelope, insertOnly = false): Promise<void> {
-    const transaction = database.transaction(store, 'readwrite');
+    const transaction = options.durableWrites
+      ? createDurableReadwriteTransaction(database, store)
+      : database.transaction(store, 'readwrite');
     const done = transactionDone(transaction);
     try {
       const objectStore = transaction.objectStore(store);
@@ -411,6 +415,7 @@ export async function openEncryptedLocalDatabase(
         const found = await find(store, id);
         const current = found && !found.deleted ? (await decode(store, found.envelope)).record : null;
         if (canonicalJson(current) !== canonicalJson(expectedSnapshot)) return false;
+        if (canonicalJson(current) === canonicalJson(valueSnapshot)) return true;
         if (valueSnapshot === null) {
           if (found && !found.deleted) await writeTombstone(store, id, found.envelope);
         } else {

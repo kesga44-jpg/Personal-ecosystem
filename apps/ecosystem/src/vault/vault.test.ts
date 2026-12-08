@@ -13,7 +13,7 @@ import {
   unlockWithRecoveryCode,
   type VaultRecord
 } from './crypto';
-import { MemoryServer, RetryableSyncError, canonicalJson, emptySyncState, resolveConflict, syncOnce, syncWithRetry, type LocalAdapter, type LocalRecord, type SyncServer, type SyncState } from './sync';
+import { MemoryServer, RetryableSyncError, canonicalJson, emptySyncState, reconcileInterruptedSync, resolveConflict, syncOnce, syncWithRetry, type LocalAdapter, type LocalRecord, type SyncServer, type SyncState } from './sync';
 
 // Prototype ADR 0021, poort P-1. Echte Web Crypto (Node) met het echte minimum van 600.000 PBKDF2-iteraties.
 
@@ -224,6 +224,8 @@ describe('synchronisatie tussen apparaten', () => {
     const { state } = await run(phone, emptySyncState(), server);
     await phone.apply({ module: 'groei', id: 'm1', value: 'recent' });
     await expect(resolveConflict({ state, local: phone, module: 'groei', id: 'm1', choice: 'server' }))
+      .rejects.toThrow('na het tonen van het conflict gewijzigd');
+    await expect(resolveConflict({ state, local: phone, module: 'groei', id: 'm1', choice: 'local' }))
       .rejects.toThrow('na het tonen van het conflict gewijzigd');
     expect(value(phone, 'groei', 'm1')).toBe('recent');
     expect(state.conflicts).toHaveLength(1);
@@ -437,11 +439,16 @@ describe('sync-herstel', () => {
     ]);
     const delays: number[] = [];
 
-    const result = await syncWithRetry({ dek, server, local, state: emptySyncState() }, async (milliseconds) => {
+    const state = emptySyncState();
+    await expect(syncWithRetry({ dek, server, local, state }, async (milliseconds) => {
+      delays.push(milliseconds);
+    })).rejects.toThrow('Tijdelijke netwerkonderbreking');
+    const recovered = await reconcileInterruptedSync({ dek, server, local, state });
+    const result = await syncWithRetry({ dek, server, local, state: recovered }, async (milliseconds) => {
       delays.push(milliseconds);
     });
 
-    expect(delays).toEqual([250]);
+    expect(delays).toEqual([]);
     expect(result).toMatchObject({ pushed: 1, pulled: 0, newConflicts: 0 });
     expect(memory.dump()).toHaveLength(2);
     expect(memory.dump().map((item) => item.version)).toEqual([1, 1]);
