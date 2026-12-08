@@ -77,6 +77,12 @@ export interface LocalAdapter {
   list(): Promise<LocalRecord[]>;
   /** Schrijft een ontvangen record, of verwijdert het bij `value === null`. */
   apply(record: LocalRecord): Promise<void>;
+  /**
+   * Vergelijkt de actuele JSON-waarde met expectedValue volgens canonicalJson en schrijft alleen bij
+   * gelijkheid. null betekent ontbrekend/verwijderd. Vergelijking en schrijven zijn atomisch ten
+   * opzichte van alle lokale schrijvers, ook in andere tabbladen. Bij ongelijkheid geen wijziging.
+   */
+  applyIfUnchanged(record: LocalRecord, expectedValue: unknown): Promise<boolean>;
 }
 
 interface Entry {
@@ -200,7 +206,10 @@ export async function syncOnce(options: { dek: CryptoKey; server: SyncServer; lo
       continue;
     }
     if (!locallyChanged) {
-      await local.apply({ module: item.module, id: payload.id, value: serverValue });
+      const expectedValue = localRecords.get(k)?.value ?? null;
+      if (!await local.applyIfUnchanged({ module: item.module, id: payload.id, value: serverValue }, expectedValue)) {
+        throw new Error('Lokale gegevens zijn tijdens synchronisatie gewijzigd; probeer opnieuw.');
+      }
       if (serverValue === null) localRecords.delete(k);
       else localRecords.set(k, { module: item.module, id: payload.id, value: serverValue });
       pulled += 1;
@@ -296,7 +305,9 @@ export async function resolveConflict(options: { state: SyncState; local: LocalA
   const entry = state.entries[k];
   if (!entry) throw new Error('Geen syncgegevens voor dit record.');
   if (options.choice === 'server') {
-    await options.local.apply({ module: conflict.module, id: conflict.id, value: conflict.server });
+    if (!await options.local.applyIfUnchanged({ module: conflict.module, id: conflict.id, value: conflict.server }, conflict.local)) {
+      throw new Error('Lokale gegevens zijn na het tonen van het conflict gewijzigd; synchroniseer opnieuw.');
+    }
     state.entries[k] = { ...entry, version: conflict.serverVersion, hash: await contentHash(conflict.server) };
   } else {
     // Basis wordt de serverversie; omdat de lokale inhoud afwijkt, verstuurt de volgende ronde versie + 1.

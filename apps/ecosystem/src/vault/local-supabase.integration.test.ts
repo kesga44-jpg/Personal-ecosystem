@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
 import { decryptRecord, encryptRecord } from './crypto';
 import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
-import { emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
+import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
 const key = process.env.P5_LOCAL_PUBLISHABLE_KEY;
@@ -20,6 +20,13 @@ function device(initial: LocalRecord[] = []): LocalAdapter & { records: Map<stri
       const id = `${record.module}|${record.id}`;
       if (record.value === null) records.delete(id);
       else records.set(id, record);
+    },
+    async applyIfUnchanged(record, expectedValue) {
+      const id = `${record.module}|${record.id}`;
+      if (canonicalJson(records.get(id)?.value ?? null) !== canonicalJson(expectedValue)) return false;
+      if (record.value === null) records.delete(id);
+      else records.set(id, record);
+      return true;
     }
   };
 }

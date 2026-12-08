@@ -38,6 +38,13 @@ function device(initial: LocalRecord[] = []): LocalAdapter & { records: Map<stri
       const k = `${record.module}|${record.id}`;
       if (record.value === null) records.delete(k);
       else records.set(k, structuredClone(record));
+    },
+    async applyIfUnchanged(record, expectedValue) {
+      const k = `${record.module}|${record.id}`;
+      if (canonicalJson(records.get(k)?.value ?? null) !== canonicalJson(expectedValue)) return false;
+      if (record.value === null) records.delete(k);
+      else records.set(k, structuredClone(record));
+      return true;
     }
   };
 }
@@ -208,6 +215,64 @@ describe('synchronisatie tussen apparaten', () => {
     expect(after).toMatchObject({ pushed: 0, newConflicts: 0 });
     await expect(resolveConflict({ state: resolved, local: phone, module: 'voeding', id: 'v1', choice: 'server' })).rejects.toThrow('Conflict niet gevonden');
   }, 30_000);
+
+  it('weigert de serverkeuze als het lokale record na het conflict is gewijzigd', async () => {
+    const server = new MemoryServer();
+    const laptop = device([{ module: 'groei', id: 'm1', value: 'server' }]);
+    const phone = device([{ module: 'groei', id: 'm1', value: 'lokaal' }]);
+    await run(laptop, emptySyncState(), server);
+    const { state } = await run(phone, emptySyncState(), server);
+    await phone.apply({ module: 'groei', id: 'm1', value: 'recent' });
+    await expect(resolveConflict({ state, local: phone, module: 'groei', id: 'm1', choice: 'server' }))
+      .rejects.toThrow('na het tonen van het conflict gewijzigd');
+    expect(value(phone, 'groei', 'm1')).toBe('recent');
+    expect(state.conflicts).toHaveLength(1);
+  });
+
+  it('overschrijft geen lokale wijziging die tijdens het ophalen wordt gemaakt', async () => {
+    const memory = new MemoryServer();
+    const laptop = device([{ module: 'groei', id: 'm1', value: 'oud' }]);
+    const phone = device();
+    let laptopState = (await run(laptop, emptySyncState(), memory)).state;
+    const phoneState = (await run(phone, emptySyncState(), memory)).state;
+    await laptop.apply({ module: 'groei', id: 'm1', value: 'servernieuw' });
+    laptopState = (await run(laptop, laptopState, memory)).state;
+    const racingServer: SyncServer = {
+      async pull(since) {
+        const result = await memory.pull(since);
+        await phone.apply({ module: 'groei', id: 'm1', value: 'lokaalnieuw' });
+        return result;
+      },
+      put: (item, expected) => memory.put(item, expected)
+    };
+    await expect(syncOnce({ dek, local: phone, server: racingServer, state: phoneState }))
+      .rejects.toThrow('tijdens synchronisatie gewijzigd');
+    expect(value(phone, 'groei', 'm1')).toBe('lokaalnieuw');
+    const recovered = await run(phone, phoneState, memory);
+    expect(recovered.state.conflicts[0]).toMatchObject({ local: 'lokaalnieuw', server: 'servernieuw' });
+  });
+
+  it('overschrijft geen lokaal record dat tijdens het eerste ophalen wordt aangemaakt', async () => {
+    const memory = new MemoryServer();
+    const laptop = device([{ module: 'groei', id: 'm1', value: 'server' }]);
+    const phone = device();
+    await run(laptop, emptySyncState(), memory);
+    const racingServer: SyncServer = {
+      async pull(since) {
+        const result = await memory.pull(since);
+        await phone.apply({ module: 'groei', id: 'm1', value: 'nieuw lokaal' });
+        return result;
+      },
+      put: (item, expected) => memory.put(item, expected)
+    };
+    const state = emptySyncState();
+    await expect(syncOnce({ dek, local: phone, server: racingServer, state }))
+      .rejects.toThrow('tijdens synchronisatie gewijzigd');
+    expect(value(phone, 'groei', 'm1')).toBe('nieuw lokaal');
+    expect(state).toEqual(emptySyncState());
+    const recovered = await run(phone, state, memory);
+    expect(recovered.state.conflicts[0]).toMatchObject({ local: 'nieuw lokaal', server: 'server' });
+  });
 
   it('werkt een open conflict bij als de server en het apparaat opnieuw wijzigen', async () => {
     const server = new MemoryServer();
@@ -392,11 +457,14 @@ describe('sync-herstel', () => {
     const local: LocalAdapter = {
       list: () => stored.list(),
       async apply(record) {
+        await stored.apply(record);
+      },
+      async applyIfUnchanged(record, expectedValue) {
         if (failWrite) {
           failWrite = false;
           throw new Error('IndexedDB write failed.');
         }
-        await stored.apply(record);
+        return stored.applyIfUnchanged(record, expectedValue);
       }
     };
     const state = emptySyncState();
