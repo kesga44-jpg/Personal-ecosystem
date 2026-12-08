@@ -1,5 +1,7 @@
 # ADR 0030 — Account verplicht voor Personal Ecosystem
 
+**Latere correctie:** de PE-login is een afzonderlijk appaccount, niet dezelfde Auth-identiteit als Samen Thuis; zie [ADR 0032](0032-eigen-pe-account-en-project.md). De overige toegangs- en verwijdervoorwaarden blijven gelden.
+
 - **Status:** geaccepteerd (2026-11-22), na beoordeling van PR 25 (#43), met de aanvullingen van de eigenaar in § 2, § 3 en § 7 (verwerkt in PR 26)
 - **Besluit-ID:** B-33
 - **Herziet deels (pas vanaf P-6):**

@@ -3,6 +3,8 @@
 Status: **goedgekeurd 2026-11-07** met voorwaarden (zie [DECISIONS.md](DECISIONS.md) en [docs/adr/](docs/adr/)).
 Basis: [REPO_ANALYSIS.md](REPO_ANALYSIS.md).
 
+**Actuele correctie:** PE krijgt een eigen account en afzonderlijk Supabase-project; de hieronder beschreven gedeelde PE/Samen Thuis-project- en inlogaanname is historisch. De gevolgen en nog te verifiëren poorten staan in [ADR 0032](docs/adr/0032-eigen-pe-account-en-project.md). Deze correctie bewijst nog geen live isolatie.
+
 ## 1. Doelen en harde randvoorwaarden
 
 1. Samen Thuis en Coach blijven bestaan en blijven zelfstandig werken. Geen vervangende apps.

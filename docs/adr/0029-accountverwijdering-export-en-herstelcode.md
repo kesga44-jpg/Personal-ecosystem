@@ -1,5 +1,7 @@
 # ADR 0029 — Accountverwijdering, volledige export en verplichte herstelcode (amendement op ADR 0021 en ADR 0019)
 
+**Latere correctie:** PE krijgt een afzonderlijke login; zie [ADR 0032](0032-eigen-pe-account-en-project.md). De hier beschreven PE-verwijderactie verwijdert nog steeds niet de Auth-login.
+
 - **Status:** geaccepteerd (2026-11-21), na controle van PR 20 (#38)
 - **Besluit-ID:** B-32
 - **Herziet deels:**
