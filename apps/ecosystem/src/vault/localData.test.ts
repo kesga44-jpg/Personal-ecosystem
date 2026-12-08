@@ -92,7 +92,7 @@ describe('Personal Ecosystem local data deletion adapter', () => {
     expect(removeItem).not.toHaveBeenCalled();
   });
 
-  it('registers only the ten PE module databases and their encrypted counterparts', () => {
+  it('registers the PE module databases and encrypted sync journal', () => {
     expect(PERSONAL_ECOSYSTEM_DATABASE_NAMES).toEqual([
       'personal-ecosystem-hub',
       'personal-ecosystem-hub-encrypted',
@@ -113,7 +113,8 @@ describe('Personal Ecosystem local data deletion adapter', () => {
       'personal-ecosystem-groei',
       'personal-ecosystem-groei-encrypted',
       'personal-ecosystem-financien',
-      'personal-ecosystem-financien-encrypted'
+      'personal-ecosystem-financien-encrypted',
+      'personal-ecosystem-sync-encrypted'
     ]);
   });
 
