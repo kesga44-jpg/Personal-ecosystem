@@ -2,6 +2,8 @@
 
 **Status:** in ontwikkeling. Deze documentatie beschrijft alleen lokale code en synthetische testgegevens. Er zijn geen productie-endpoints, accounts, secrets of databases geconfigureerd. P-2, P-4 en P-5 blijven afzonderlijke vrijgavepoorten; deze implementatie activeert geen live login of synchronisatie.
 
+**Accountkeuze:** PE krijgt een eigen Auth-account en afzonderlijk Supabase-project. Oudere verwijzingen hieronder naar een gedeelde login gelden niet meer; de gevolgen voor P-4 en productie-isolatie blijven open. Zie [ADR 0032](../adr/0032-eigen-pe-account-en-project.md).
+
 ## PR-volgorde
 
 1. **Versleutelde opslagbasis:** `@ecosystem/storage` krijgt een adapter die alleen versleutelde enveloppen met willekeurige record-ID's naar IndexedDB schrijft. De adapter ontvangt de sleutel uitsluitend via een runtimeprovider en hergebruikt de lokale back-upvalidatie. Nog niet aangesloten op de modules.

@@ -1,6 +1,6 @@
 # Status Personal Ecosystem
 
-Stand: 30 november 2026, main na PR #99. Dit is het centrale overzicht van wat af is, wat openstaat en wat de eigenaar nog moet doen. Details staan in de ADR's ([`docs/adr/`](adr/)), het [implementatieplan](IMPLEMENTATIEPLAN_NOTION_EN_MODULES.md), de [domeinintegratie](INTEGRATIE_DOMEINEN.md) en [P-6](accounts/P-6_IMPLEMENTATIE.md). [`implementation-audit.md`](implementation-audit.md) beschrijft de MVP van 7 november en is historisch.
+Stand: account- en poortstatus bijgewerkt op 8 december 2026; overige module- en testdetails dateren van 30 november 2026. Details staan in de ADR's ([`docs/adr/`](adr/)), het [implementatieplan](IMPLEMENTATIEPLAN_NOTION_EN_MODULES.md), de [domeinintegratie](INTEGRATIE_DOMEINEN.md) en [P-6](accounts/P-6_IMPLEMENTATIE.md). [`implementation-audit.md`](implementation-audit.md) beschrijft de MVP van 7 november en is historisch.
 
 ## Wat werkt (lokaal, zonder account)
 
@@ -23,11 +23,11 @@ Eén app op één origin (ADR 0020), los te installeren als zeven apps (optie A)
 | Poort | Status |
 |---|---|
 | P-1 prototype | ✅ goedgekeurd (2026-11-21) |
-| P-2 back-up project A | ⏳ eigenaar: [stappenplan](backups/P-2_STAPPENPLAN.md) |
+| P-2 back-up PE-database | ✅ databaseback-up met automatische hersteltest; handmatig herstel met eigenaarsleutel en Storage blijven open ([stappenplan](backups/P-2_STAPPENPLAN.md)) |
 | P-3 Samen Thuis-migratie | ✅ uitgevoerd (2026-11-21) |
-| P-4 Samen Thuis ISO-17 | ⏳ wacht op toestemming eigenaar om een Samen Thuis-PR te maken |
-| P-5 schema `pe` | 🔧 migratie en lokale tests klaar ([uitvoering](accounts/P-5_UITVOERING.md)); eigenaar voert uit na P-2 |
-| P-6 account, kluis, sync | 🔧 lokaal deel klaar in de kluisbuild (zie hieronder); account, TOTP en sync na P-4 en P-5 |
+| P-4 Samen Thuis ISO-17 | ⏳ oude gedeelde-projectaanname opnieuw beoordelen; project- en tokenisolatie vóór livegang aantonen ([ADR 0032](adr/0032-eigen-pe-account-en-project.md)) |
+| P-5 schema `pe` | 🔧 schema bestaat in PE; metadata en lokale tests gecontroleerd, live isolatie nog niet aangetoond ([uitvoering](accounts/P-5_UITVOERING.md)); migratie niet herhalen |
+| P-6 account, kluis, sync | 🔧 lokale bouwstenen en testadapter; eigen PE-account gekozen, productieaansluiting en livegang nog open |
 
 Lokaal deel van P-6, alleen in de testbuild `npm run build:vault -w @ecosystem/ecosystem` (de productiebuild bevat geen kluiscode):
 
@@ -61,8 +61,8 @@ Elke PR: `npm run typecheck`, `npx vitest run`, `npm run build:all`, `npm run ch
 
 ## Wat de eigenaar nog moet doen
 
-1. P-2 uitvoeren (back-up met hersteltest).
-2. P-5 uitvoeren na P-2 (migratie in de SQL Editor, controlequery's).
-3. Toestemming geven voor de Samen Thuis-PR (P-4).
+1. Handmatige hersteltest met de eigenaarsleutel op het eigen apparaat afronden.
+2. De toepasbaarheid van P-4 en de werkelijke project- en tokenisolatie beoordelen; productieproeven vragen een afzonderlijk veiligheidsplan en toestemming.
+3. P-5-productievoorwaarden en live isolatie verder controleren; de bestaande migratie niet herhalen.
 4. Aanbevolen: branch protection op `main` met verplichte `verify`.
 5. Notion: de vier open bronacties afronden; mapping goedkeuren na de proefimport.

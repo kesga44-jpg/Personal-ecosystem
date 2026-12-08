@@ -1,6 +1,6 @@
 # P-5 — schema `pe` in project A uitvoeren
 
-**Status:** de eigenaar heeft catalogusresultaten aangeleverd waaruit blijkt dat het `pe`-schema al bestaat in het afzonderlijke PE-project `jcmmycxnzetscnexsoly`. Voer de migratie daar **niet opnieuw uit**. De controles bewijzen nog niet dat de functie-inhoud overeenkomt of dat de live API-isolatie werkt; P-5 is daarom niet afgerond.
+**Status:** het `pe`-schema bestaat al in het afzonderlijke PE-project `jcmmycxnzetscnexsoly`. Voer de migratie daar **niet opnieuw uit**. Op 2026-12-08 kwamen de hashes van de vier functie-inhouden, gecontroleerde rolrechten en de eerdere policy- en catalogusresultaten overeen met de verwachting; er waren geen expliciete kolomrechten. Dit bewijst niet de volledige productieconfiguratie of live API-isolatie; P-5 is niet afgerond.
 
 **Let op:** de historische aanduiding “project A” en verwijzingen naar een gedeeld project in dit document moeten nog architecturaal worden herzien. Verdere productie- of API-wijzigingen vereisen afzonderlijk akkoord.
 
@@ -35,11 +35,9 @@ Tegenproef: met de TOTP-regel als `permissive` of zonder de aanroepercontrole in
 
 Deze lokale integratietest controleert niet de live configuratie, functie-inhoud of isolatie in productie. De controlequery's hieronder zijn daarvoor op zichzelf ook niet voldoende.
 
-## Uitvoeren (jij, in de Supabase SQL Editor van project A)
+## Historische controlequery's
 
-1. **Back-up eerst.** Start in `ecosystem-backups` de workflow "Back-up project A" en wacht tot hij groen is (P-2).
-2. Open project A → **SQL Editor** → nieuwe query. Plak de volledige inhoud van `db/pe/001_pe_schema.sql` en klik **Run**. De migratie draait in één transactie: bij een fout wordt niets aangemaakt.
-3. **Controle** (mag via ChatGPT; er zitten geen geheimen in). Voer uit en stuur mij de uitkomst:
+De volgende oorspronkelijke controles zijn alleen-lezen, maar bewijzen op zichzelf geen live isolatie. De migratie is al aanwezig; voer deze niet opnieuw uit.
 
    ```sql
    select table_name, (select rowsecurity from pg_tables t where t.schemaname = 'pe' and t.tablename = c.table_name) as rls
@@ -64,14 +62,8 @@ Deze lokale integratietest controleert niet de live configuratie, functie-inhoud
    - `put_item` en `delete_my_data` met `security_definer = true` en `{search_path=""}`;
    - nul rijen.
 
-4. **Nog niet doen:** het schema `pe` toevoegen aan *Exposed schemas* (Settings → API). Dat gebeurt pas bij P-6, als de app er echt mee praat; tot dan is het schema niet via de API bereikbaar.
+**Nog niet doen:** het schema `pe` toevoegen aan *Exposed schemas* (Settings → API). Dat vereist een afzonderlijk goedgekeurde P-6-productiewijziging. Of het schema momenteel is blootgesteld moet apart worden gecontroleerd.
 
 ## Terugdraaien
 
-Zolang er geen echte gegevens in staan (vóór P-6):
-
-```sql
-drop schema pe cascade;
-```
-
-Dat verwijdert alleen het schema `pe` en alles daarin. Daarna kun je de migratie opnieuw uitvoeren.
+Het verwijderen van het schema is een destructieve productiewijziging en vereist een apart beoordeeld herstelplan en expliciete toestemming. Voer geen `drop schema` uit op basis van dit historische plan.

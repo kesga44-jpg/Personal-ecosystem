@@ -1,5 +1,7 @@
 # P-2 — stappenplan back-up van project A (ADR 0014)
 
+**Projectcorrectie:** de eigenaar heeft de geback-upte database geïdentificeerd als het afzonderlijke PE-project `jcmmycxnzetscnexsoly`, niet als het Samen Thuis-project `vwfuetxgapzfivydzhxc`. De historische term “project A” hieronder is daardoor dubbelzinnig. Een handmatige hersteltest met de eigenaarsleutel blijft open. Zie [ADR 0032](../adr/0032-eigen-pe-account-en-project.md).
+
 **Status:** ✅ P-2 voor de afgesproken databasefase gehaald op 2026-12-04. De privé-repo heet
 `ecosysteem-backup`; K-2 = CI-hersteltestsleutel (maandelijkse hersteltest). De eerste geslaagde run
 `backup-a-20261204T053629Z` bevat twee versleutelde bestanden en een onversleuteld SHA-256-manifest. In PostgreSQL 17
