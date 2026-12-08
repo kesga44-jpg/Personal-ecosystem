@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encryptedDatabaseName, openEncryptedLocalDatabase, type LocalDatabaseConfig } from '@ecosystem/storage';
 import { createVault, decryptRecord, encryptRecord, randomItemId } from './crypto';
 
@@ -109,6 +109,48 @@ describe('versleutelde lokale opslag', () => {
     await expect(database!.putIfAbsent('items', { id: 'stable-id', title: 'restored' })).resolves.toBe(true);
     expect(await database!.get('items', 'stable-id')).toEqual({ id: 'stable-id', title: 'restored' });
     expect(await rawItems()).toMatchObject([{ deleted: false, version: 3 }]);
+  });
+
+  it('vergelijkt en schrijft atomisch over twee databaseverbindingen, ook bij verwijderen en herstellen', async () => {
+    const other = await open();
+    try {
+      const original = { id: 'secret-id', nested: { value: 'oorspronkelijk' } };
+      await database!.put('items', original);
+      const results = await Promise.all([
+        database!.compareAndSet('items', original.id, original, { id: original.id, value: 'eerste' }),
+        other.compareAndSet('items', original.id, original, { id: original.id, value: 'tweede' })
+      ]);
+      expect(results.sort()).toEqual([false, true]);
+      const current = await database!.get('items', original.id);
+      expect(current).toBeDefined();
+      expect(await other.compareAndSet('items', original.id, original, null)).toBe(false);
+      expect(await database!.compareAndSet('items', original.id, current!, null)).toBe(true);
+      expect(await other.compareAndSet('items', original.id, null, original)).toBe(true);
+      expect(await database!.get('items', original.id)).toEqual(original);
+      expect(JSON.stringify(await rawItems())).not.toMatch(/secret-id|oorspronkelijk/);
+    } finally {
+      other.close();
+    }
+  });
+
+  it('herkent een andere record-ID na herstel met gelijk aantal records zonder broadcast', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    const first = await open();
+    const second = await open();
+    try {
+      await first.put('items', { id: 'old', value: 'old' });
+      await first.get('items', 'old');
+      const backup = await second.exportData();
+      const restored = { id: 'new', value: 'restored' };
+      backup.stores.items = [restored];
+      await second.restore(backup);
+      expect(await first.compareAndSet('items', 'new', null, { id: 'new', value: 'overwrite' })).toBe(false);
+      expect(await first.get('items', 'new')).toEqual({ id: 'new', value: 'restored' });
+    } finally {
+      first.close();
+      second.close();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('exporteert ontsleuteld alleen op expliciet verzoek en herstelt versleuteld', async () => {

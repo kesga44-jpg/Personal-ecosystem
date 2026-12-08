@@ -413,7 +413,8 @@ export async function openPlainLocalDatabase(config: LocalDatabaseConfig): Promi
 }
 
 export { encryptedDatabaseLockName, encryptedDatabaseName, openEncryptedLocalDatabase } from './encrypted';
-export type { EncryptedDatabaseOptions, EncryptedRecord, EncryptedRecordCodec, KeyProvider, StorageLock } from './encrypted';
+export type { EncryptedDatabaseOptions, EncryptedLocalDatabase, EncryptedRecord, EncryptedRecordCodec, KeyProvider, StorageLock } from './encrypted';
+export { canonicalJson } from './canonicalJson';
 export {
   centralRestoreBarrier,
   clearCentralRestoreBarrier,

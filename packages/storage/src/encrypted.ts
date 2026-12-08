@@ -1,6 +1,7 @@
 import { validateLocalExport, type DatabaseRecoverySnapshot, type LocalDatabase, type LocalDatabaseConfig, type LocalExport, type RecordValue } from './index';
 import { withDatabaseMutationLock, withDatabaseReadLock } from './coordination';
 import { createDurableReadwriteTransaction } from './durableTransaction';
+import { canonicalJson } from './canonicalJson';
 
 export interface EncryptedRecord {
   module: string;
@@ -34,6 +35,11 @@ export interface EncryptedDatabaseOptions {
   keyProvider: KeyProvider;
   codec: EncryptedRecordCodec;
   lock?: StorageLock;
+}
+
+export interface EncryptedLocalDatabase extends LocalDatabase {
+  /** null betekent ontbrekend/verwijderd; vergelijkt en schrijft onder dezelfde cross-tab locks als andere writes. */
+  compareAndSet<T extends RecordValue, U extends RecordValue>(store: string, id: string, expected: T | null, value: U | null): Promise<boolean>;
 }
 
 interface EnvelopePayload {
@@ -152,7 +158,7 @@ export function encryptedDatabaseLockName(databaseName: string): string {
 export async function openEncryptedLocalDatabase(
   config: LocalDatabaseConfig,
   options: EncryptedDatabaseOptions
-): Promise<LocalDatabase> {
+): Promise<EncryptedLocalDatabase> {
   if (typeof indexedDB === 'undefined') throw new Error('Local database storage is not available in this browser.');
   if (!config.stores.length || new Set(config.stores).size !== config.stores.length) {
     throw new Error('Versleutelde opslag vereist een unieke lijst met stores.');
@@ -193,7 +199,8 @@ export async function openEncryptedLocalDatabase(
   function indexFrom(envelopes: readonly StoredEnvelope[], decoded: readonly { record: RecordValue }[]): StoreIndex {
     const itemIds = new Map<string, string>();
     decoded.forEach((item, position) => {
-      if (!itemIds.has(item.record.id)) itemIds.set(item.record.id, envelopes[position]!.itemId);
+      if (itemIds.has(item.record.id)) throw new Error('Versleutelde lokale opslag bevat dubbele record-ID’s.');
+      itemIds.set(item.record.id, envelopes[position]!.itemId);
     });
     return { count: envelopes.length, itemIds };
   }
@@ -269,6 +276,18 @@ export async function openEncryptedLocalDatabase(
       await done.catch(() => undefined);
       throw cause;
     }
+  }
+
+  async function writeTombstone(store: string, id: string, envelope: StoredEnvelope): Promise<void> {
+    const tombstone = await options.codec.encryptRecord(
+      options.keyProvider.getKey(), config.appId, envelope.itemId, envelope.version + 1,
+      { store, id, value: null } satisfies EnvelopePayload, true
+    );
+    if (!envelopeShape(tombstone, config.appId) ||
+        tombstone.itemId !== envelope.itemId || tombstone.version !== envelope.version + 1 || !tombstone.deleted) {
+      throw new Error('De versleutelde opslagcode leverde een ongeldig verwijderrecord op.');
+    }
+    await writeEnvelope(store, tombstone);
   }
 
   async function listStore(store: string): Promise<RecordValue[]> {
@@ -374,21 +393,32 @@ export async function openEncryptedLocalDatabase(
         assertStore(store);
         const found = await find(store, id);
         if (!found || found.deleted) return;
-        const tombstone = await options.codec.encryptRecord(
-          options.keyProvider.getKey(),
-          config.appId,
-          found.envelope.itemId,
-          found.envelope.version + 1,
-          { store, id, value: null } satisfies EnvelopePayload,
-          true
-        );
-        if (!envelopeShape(tombstone, config.appId) ||
-            tombstone.itemId !== found.envelope.itemId ||
-            tombstone.version !== found.envelope.version + 1 ||
-            !tombstone.deleted) {
-          throw new Error('De versleutelde opslagcode leverde een ongeldig verwijderrecord op.');
+        await writeTombstone(store, id, found.envelope);
+      }));
+    },
+    async compareAndSet(store, id, expected, value): Promise<boolean> {
+      assertStore(store);
+      if (!id || (expected !== null && (!validRecord(expected) || expected.id !== id)) ||
+          (value !== null && (!validRecord(value) || value.id !== id))) {
+        throw new Error('Vergelijking vereist geldige records met dezelfde ID.');
+      }
+      const expectedSnapshot = expected === null ? null : jsonClone(expected);
+      const valueSnapshot = value === null ? null : jsonClone(value) as RecordValue;
+      return withDatabaseMutationLock(() => lock(encryptedDatabaseLockName(config.databaseName), async () => {
+        assertStore(store);
+        // A restore in another tab may replace every ID without changing the envelope count.
+        indexes.delete(store);
+        const found = await find(store, id);
+        const current = found && !found.deleted ? (await decode(store, found.envelope)).record : null;
+        if (canonicalJson(current) !== canonicalJson(expectedSnapshot)) return false;
+        if (valueSnapshot === null) {
+          if (found && !found.deleted) await writeTombstone(store, id, found.envelope);
+        } else {
+          const envelope = await encode(store, valueSnapshot, found?.envelope);
+          await writeEnvelope(store, envelope, !found);
+          if (!found) indexInsert(store, id, envelope.itemId);
         }
-        await writeEnvelope(store, tombstone);
+        return true;
       }));
     },
     exportData: () => withDatabaseReadLock(exportDataUnderLock),
