@@ -1,0 +1,109 @@
+// @vitest-environment node
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import { TOTP } from 'otpauth';
+import { describe, expect, it } from 'vitest';
+import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
+import { decryptRecord, encryptRecord } from './crypto';
+import { emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
+
+const url = process.env.P5_LOCAL_URL;
+const key = process.env.P5_LOCAL_PUBLISHABLE_KEY;
+
+function device(initial: LocalRecord[] = []): LocalAdapter & { records: Map<string, LocalRecord> } {
+  const records = new Map(initial.map((record) => [`${record.module}|${record.id}`, record]));
+  return {
+    records,
+    async list() { return [...records.values()]; },
+    async apply(record) {
+      const id = `${record.module}|${record.id}`;
+      if (record.value === null) records.delete(id);
+      else records.set(id, record);
+    }
+  };
+}
+
+describe('lokale Supabase syncadapter', () => {
+  it('weigert externe endpoints', () => {
+    expect(() => localSyncClient('https://example.invalid', 'x')).toThrow(/loopback/);
+    expect(() => localSyncClient('http://localhost.example.invalid', 'x')).toThrow(/loopback/);
+    expect(() => new LocalSupabaseSync(createClient('https://example.invalid', 'x'), 'synthetisch')).toThrow(/lokale synctestclient/);
+  });
+
+  it.skipIf(!url || !key)('synchroniseert alleen synthetische gegevens met lokale Auth en P-5', async () => {
+    const client = localSyncClient(url!, key!);
+    const email = `p6-${randomUUID()}@example.invalid`;
+    const password = randomBytes(32).toString('base64url');
+    const signup = await client.auth.signUp({ email, password });
+    expect(signup.error).toBeNull();
+    const id = signup.data.user!.id;
+    const server = new LocalSupabaseSync(client, id);
+    await expect(server.pull(0)).rejects.toThrow(/aal2/);
+
+    const factor = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
+    expect(factor.error).toBeNull();
+    const challenge = await client.auth.mfa.challenge({ factorId: factor.data!.id });
+    expect(challenge.error).toBeNull();
+    const code = new TOTP({ secret: factor.data!.totp.secret }).generate();
+    const verify = await client.auth.mfa.verify({ factorId: factor.data!.id, challengeId: challenge.data!.id, code });
+    expect(verify.error).toBeNull();
+    const wrapped = { iv: 'AAAAAAAAAAAAAAAA', wrapped: 'A'.repeat(64) };
+    const vault = await client.schema('pe').from('vaults').insert({
+      user_id: id, format: 1, kdf: 'PBKDF2-SHA-256', kdf_iterations: 600000,
+      password_salt: 'AAAAAAAAAAAAAAAAAAAAAA==', recovery_salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
+      wrapped_dek_password: wrapped, wrapped_dek_recovery: wrapped
+    });
+    expect(vault.error).toBeNull();
+
+    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const laptop = device([
+      { module: 'groei', id: 'synthetisch-1', value: { text: 'proef 1' } },
+      { module: 'groei', id: 'synthetisch-2', value: { text: 'proef 2' } },
+      { module: 'groei', id: 'synthetisch-3', value: { text: 'proef 3' } }
+    ]);
+    const phone = device();
+    const first = await syncOnce({ dek, server, local: laptop, state: emptySyncState() });
+    expect(first.pushed).toBe(3);
+    const pulled = await server.pull(0);
+    expect(pulled.items).toHaveLength(3);
+    expect(pulled.cursor).toBe(3);
+    expect(JSON.stringify(pulled)).not.toContain('synthetisch-');
+    const second = await syncOnce({ dek, server, local: phone, state: emptySyncState() });
+    expect(second.pulled).toBe(3);
+    expect(phone.records.get('groei|synthetisch-2')?.value).toEqual({ text: 'proef 2' });
+
+    const other = localSyncClient(url!, key!);
+    const otherSignup = await other.auth.signUp({
+      email: `p6-${randomUUID()}@example.invalid`, password: randomBytes(32).toString('base64url')
+    });
+    expect(otherSignup.error).toBeNull();
+    const otherFactor = await other.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
+    expect(otherFactor.error).toBeNull();
+    const otherChallenge = await other.auth.mfa.challenge({ factorId: otherFactor.data!.id });
+    expect(otherChallenge.error).toBeNull();
+    const otherVerify = await other.auth.mfa.verify({
+      factorId: otherFactor.data!.id,
+      challengeId: otherChallenge.data!.id,
+      code: new TOTP({ secret: otherFactor.data!.totp.secret }).generate()
+    });
+    expect(otherVerify.error).toBeNull();
+    const otherServer = new LocalSupabaseSync(other, otherSignup.data.user!.id);
+    expect(await otherServer.pull(0)).toEqual({ items: [], cursor: 0 });
+
+    const stale = pulled.items[0]!;
+    const payload = await decryptRecord(dek, stale) as { id: string };
+    const update = await encryptRecord(dek, stale.module, stale.itemId, 2, { id: payload.id, value: 'server' });
+    expect(await server.put(update, 1)).toEqual({ ok: true, seq: 4 });
+    const conflict = await server.put(update, 1);
+    expect(conflict.ok).toBe(false);
+    if (!conflict.ok) expect(conflict.current.version).toBe(2);
+    await phone.apply({ module: 'groei', id: 'synthetisch-2', value: null });
+    const deletion = await syncOnce({ dek, server, local: phone, state: second.state });
+    expect(deletion.pushed).toBe(1);
+    const tombstones = await server.pull(3);
+    expect(tombstones.items.some((record) => record.deleted)).toBe(true);
+    await expect(new LocalSupabaseSync(client, randomUUID()).pull(0)).rejects.toThrow(/andere gebruiker/);
+    expect((await client.auth.signOut({ scope: 'local' })).error).toBeNull();
+    await expect(server.pull(0)).rejects.toThrow(/testsessie/);
+  }, 30_000);
+});

@@ -53,10 +53,11 @@ try {
     .replace('port = 54321', `port = ${apiPort}`)
     .replace('port = 54322', `port = ${dbPort}`)
     .replace('shadow_port = 54320', `shadow_port = ${shadowPort}`)
+    .replace('max_rows = 1000', 'max_rows = 2')
     .replace('[db.migrations]\n# This local auth fixture intentionally has no application migrations.\nenabled = false',
       '[db.migrations]\nenabled = true');
   if (!config.includes(`project_id = "${projectId}"`) || !config.includes('[db.migrations]\nenabled = true') ||
-      !config.includes('schemas = ["public", "graphql_public", "pe"]')) {
+      !config.includes('schemas = ["public", "graphql_public", "pe"]') || !config.includes('max_rows = 2')) {
     throw new Error('De tijdelijke Supabase-configuratie kon niet veilig worden opgebouwd.');
   }
   mkdirSync(path.join(workdir, 'supabase/migrations'), { recursive: true });
@@ -75,6 +76,15 @@ try {
     env: { ...process.env, P5_LOCAL_URL: apiUrl, P5_LOCAL_PUBLISHABLE_KEY: key }
   });
   if (result.status !== 0) throw new Error('Lokale P-5-integratietest mislukt.');
+  const syncTest = run(process.execPath, [
+    path.join(root, 'node_modules/vitest/vitest.mjs'), 'run',
+    'apps/ecosystem/src/vault/local-supabase.integration.test.ts'
+  ], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, P5_LOCAL_URL: apiUrl, P5_LOCAL_PUBLISHABLE_KEY: key }
+  });
+  if (syncTest.status !== 0) throw new Error('Lokale P-6-syncintegratietest mislukt.');
 } catch (error) {
   failure = error;
 } finally {
