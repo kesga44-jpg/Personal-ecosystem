@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EncryptedItem } from './crypto';
-import { createPeTokenClient, peOnlineSessionVerifier } from './peAuth';
+import { PeAuthorizedRequests } from './peAuth';
 import type { PutResult, ServerItem, SyncServer } from './sync';
 
 function object(value: unknown): Record<string, unknown> {
@@ -28,32 +28,19 @@ export function parsePeServerItem(value: unknown, snakeCase: boolean): ServerIte
 
 /** Niet aangesloten: pas gebruiken na afzonderlijke vrijgave van projectconfiguratie en P-5. */
 export class PeSyncTransport implements SyncServer {
-  private readonly verify;
+  private readonly requests: PeAuthorizedRequests;
 
-  constructor(private readonly client: SupabaseClient, private readonly userId: string) {
-    if (!userId) throw new Error('Een PE-account is vereist voor synchronisatie.');
-    this.verify = peOnlineSessionVerifier(client);
-  }
-
-  private async checkedToken(): Promise<string> {
-    const current = await this.client.auth.getSession();
-    const token = current.data.session?.access_token;
-    if (current.error || !token) throw new Error('De PE-sessie ontbreekt.');
-    const verified = await this.verify(token);
-    if (verified.userId !== this.userId || verified.assurance !== 'aal2') {
-      throw new Error('Synchronisatie vereist de juiste PE-sessie met TOTP.');
-    }
-    return token;
+  constructor(client: SupabaseClient, userId: string) {
+    this.requests = new PeAuthorizedRequests(client, userId);
   }
 
   async pull(since: number): Promise<{ items: ServerItem[]; cursor: number }> {
     if (!Number.isSafeInteger(since) || since < 0) throw new Error('Ongeldig syncvolgnummer.');
-    const token = await this.checkedToken();
-    const scoped = createPeTokenClient(this.client, token);
+    const request = await this.requests.begin();
     const items: ServerItem[] = [];
     let cursor = since;
     for (;;) {
-      const { data, error } = await scoped.schema('pe').from('items')
+      const { data, error } = await request.client.schema('pe').from('items')
         .select('module,item_id,version,iv,ciphertext,deleted,seq')
         .gt('seq', cursor).order('seq', { ascending: true }).limit(1000);
       if (error || !Array.isArray(data)) throw new Error('Ophalen bij PE-syncserver mislukt.');
@@ -65,7 +52,7 @@ export class PeSyncTransport implements SyncServer {
         items.push(item);
       }
     }
-    if (await this.checkedToken() !== token) throw new Error('De PE-sessie is tijdens synchronisatie gewijzigd.');
+    await request.confirm();
     return { items, cursor };
   }
 
@@ -73,14 +60,17 @@ export class PeSyncTransport implements SyncServer {
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 || item.version !== expectedVersion + 1) {
       throw new Error('Ongeldige recordversie.');
     }
-    const token = await this.checkedToken();
-    const scoped = createPeTokenClient(this.client, token);
-    const { data, error } = await scoped.schema('pe').rpc('put_item', {
+    const request = await this.requests.begin();
+    const { data, error } = await request.client.schema('pe').rpc('put_item', {
       p_module: item.module, p_item_id: item.itemId, p_version: item.version,
       p_expected_version: expectedVersion, p_iv: item.iv, p_ciphertext: item.ciphertext, p_deleted: item.deleted
     });
     if (error) throw new Error('Schrijven naar PE-syncserver mislukt; de uitkomst is mogelijk onbekend.');
-    if (await this.checkedToken() !== token) throw new Error('De PE-sessie is tijdens synchronisatie gewijzigd; de schrijfuitkomst is mogelijk onbekend.');
+    try {
+      await request.confirm();
+    } catch (cause) {
+      throw new Error('De PE-sessie kon na het schrijven niet worden bevestigd; de schrijfuitkomst is mogelijk onbekend.', { cause });
+    }
     const result = object(data);
     if (result.ok === true && positive(result.seq)) return { ok: true, seq: result.seq };
     if (result.ok === false) {

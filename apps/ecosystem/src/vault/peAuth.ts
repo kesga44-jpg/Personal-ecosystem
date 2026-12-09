@@ -75,3 +75,34 @@ export function peOnlineSessionVerifier(client: SupabaseClient): OnlineSessionVe
     return { userId: user.data.user.id, assurance: claims.aal === 'aal2' ? 'aal2' : 'aal1', expiresAt: claims.exp };
   };
 }
+
+/** Zet iedere aanvraag vast op één online gecontroleerd PE-account en één exact AAL2-token. */
+export class PeAuthorizedRequests {
+  private readonly verify: OnlineSessionVerifier;
+
+  constructor(private readonly client: SupabaseClient, private readonly userId: string) {
+    if (!userId) throw new Error('Een PE-account is vereist.');
+    this.verify = peOnlineSessionVerifier(client);
+  }
+
+  private async checkedToken(): Promise<string> {
+    const current = await this.client.auth.getSession();
+    const token = current.data.session?.access_token;
+    if (current.error || !token) throw new Error('De PE-sessie ontbreekt.');
+    const verified = await this.verify(token);
+    if (verified.userId !== this.userId || verified.assurance !== 'aal2') {
+      throw new Error('Deze actie vereist de juiste PE-sessie met TOTP.');
+    }
+    return token;
+  }
+
+  async begin(): Promise<{ client: SupabaseClient; confirm(): Promise<void> }> {
+    const token = await this.checkedToken();
+    return {
+      client: createPeTokenClient(this.client, token),
+      confirm: async () => {
+        if (await this.checkedToken() !== token) throw new Error('De PE-sessie is tijdens de actie gewijzigd.');
+      }
+    };
+  }
+}
