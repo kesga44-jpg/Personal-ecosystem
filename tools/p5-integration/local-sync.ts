@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { EncryptedItem } from '../../apps/ecosystem/src/vault/crypto';
 import type { PutResult, ServerItem, SyncServer } from '../../apps/ecosystem/src/vault/sync';
+import { parsePeServerItem } from '../../apps/ecosystem/src/vault/peSyncTransport';
 
 const hosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const pageSize = 1000;
@@ -13,20 +14,6 @@ function object(value: unknown): Record<string, unknown> {
 
 function positive(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-}
-
-function serverItem(value: unknown, snakeCase: boolean): ServerItem {
-  const row = object(value);
-  const itemId = snakeCase ? row.item_id : row.itemId;
-  if (typeof row.module !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(row.module) ||
-      typeof itemId !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(itemId) ||
-      !positive(row.version) || !positive(row.seq) ||
-      typeof row.iv !== 'string' || !/^[A-Za-z0-9+/]{16}$/.test(row.iv) ||
-      typeof row.ciphertext !== 'string' || row.ciphertext.length < 1 || row.ciphertext.length > 2000000 ||
-      typeof row.deleted !== 'boolean') {
-    throw new Error('Ongeldig record van lokale P-5-server.');
-  }
-  return { module: row.module, itemId, version: row.version, seq: row.seq, iv: row.iv, ciphertext: row.ciphertext, deleted: row.deleted };
 }
 
 export function localSyncClient(url: string, key: string): SupabaseClient {
@@ -68,7 +55,7 @@ export class LocalSupabaseSync implements SyncServer {
       if (error || !Array.isArray(data)) throw new Error('Ophalen bij lokale P-5-server mislukt.');
       if (data.length === 0) break;
       for (const raw of data) {
-        const item = serverItem(raw, true);
+        const item = parsePeServerItem(raw, true);
         if (item.seq <= cursor) throw new Error('Ongeldige volgorde van lokale P-5-server.');
         cursor = item.seq;
         items.push(item);
@@ -92,7 +79,7 @@ export class LocalSupabaseSync implements SyncServer {
     const result = object(data);
     if (result.ok === true && positive(result.seq)) return { ok: true, seq: result.seq };
     if (result.ok === false) {
-      const current = serverItem(result.current, false);
+      const current = parsePeServerItem(result.current, false);
       if (current.module !== item.module || current.itemId !== item.itemId) throw new Error('Ongeldig conflict van lokale P-5-server.');
       return { ok: false, current };
     }

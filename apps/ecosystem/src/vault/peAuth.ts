@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { OnlineSessionVerifier } from './sessionAccess';
 
-const issuers = new WeakMap<SupabaseClient, string>();
+const clients = new WeakMap<SupabaseClient, { issuer: string; key: string; origin: string }>();
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function isPublicKey(key: string): boolean {
@@ -32,8 +32,18 @@ export function createPeAuthClient(url: string, publishableKey: string): Supabas
   const client = createClient(endpoint.origin, publishableKey, {
     auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false }
   });
-  issuers.set(client, `${endpoint.origin}/auth/v1`);
+  clients.set(client, { issuer: `${endpoint.origin}/auth/v1`, origin: endpoint.origin, key: publishableKey });
   return client;
+}
+
+/** Maakt een client die uitsluitend het opgegeven token gebruikt, ongeacht latere sessiewisselingen. */
+export function createPeTokenClient(client: SupabaseClient, token: string): SupabaseClient {
+  const config = clients.get(client);
+  if (!config || !token) throw new Error('Gebruik een PE-authclient met een actief token.');
+  return createClient(config.origin, config.key, {
+    accessToken: async () => token,
+    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false }
+  });
 }
 
 /**
@@ -41,8 +51,8 @@ export function createPeAuthClient(url: string, publishableKey: string): Supabas
  * De sessie mag niet zijn veranderd tijdens de twee controles.
  */
 export function peOnlineSessionVerifier(client: SupabaseClient): OnlineSessionVerifier {
-  const issuer = issuers.get(client);
-  if (!issuer) throw new Error('Gebruik uitsluitend een afzonderlijke PE-authclient.');
+  const config = clients.get(client);
+  if (!config) throw new Error('Gebruik uitsluitend een afzonderlijke PE-authclient.');
   return async (token) => {
     if (!token) throw new Error('Een actieve PE-sessie is vereist.');
     const before = await client.auth.getSession();
@@ -57,7 +67,7 @@ export function peOnlineSessionVerifier(client: SupabaseClient): OnlineSessionVe
     const after = await client.auth.getSession();
     if (after.error || after.data.session?.access_token !== token ||
         after.data.session.user.id !== user.data.user.id ||
-        claims.sub !== user.data.user.id || claims.iss !== issuer ||
+        claims.sub !== user.data.user.id || claims.iss !== config.issuer ||
         !Number.isSafeInteger(claims.exp) || claims.exp !== after.data.session.expires_at ||
         (claims.aal !== 'aal1' && claims.aal !== 'aal2')) {
       throw new Error('De PE-sessie of tokenclaims zijn ongeldig of gewijzigd.');
