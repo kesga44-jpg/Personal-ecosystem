@@ -68,7 +68,7 @@ Langste afhankelijkheidsketen tot productievrijgave (F15-06): F1-01 → F1-02 �
 | F0-04 | Branch protection op main met verplichte `verify` (aanbeveling in STATUS.md) | P1 | KEES | S | 0 | — | akkoord nodig |
 | F0-05 | STATUS.md actualiseren: testtelling ("stand na #99"), datum module-details, verwijzing naar PROJECT_STATUS.md | P2 | COPILOT | S | 1 | F0-01 | akkoord nodig |
 | F0-06 | DATA_OWNERSHIP.md bijwerken voor ADR 0032 (eigen PE-project) en verouderde Hub-/`hub.*`-/`quest.*`-rijen | P2 | COPILOT | S | 1 | F0-01 | akkoord nodig |
-| F0-07 | Flaky test onderzoeken: `apps/ecosystem/src/vault/session.test.ts:33` faalde eenmalig in een lokale run, slaagde bij herhaling | P1 | COPILOT | S | 0 | — |  |
+| F0-07 | Flaky test onderzoeken: `apps/ecosystem/src/vault/session.test.ts:33` faalde eenmalig in een lokale run, slaagde bij herhaling | P1 | COPILOT | S | 0 | — | DONE |
 | F0-08 | Opruimvoorstel voor 117 remote branches naast main (o.a. 52 `kesga44-jpg-patch-*`; squash-merges maken `--merged` onbetrouwbaar); niets verwijderen zonder akkoord | P3 | COPILOT | S | 1 | F0-01 | akkoord nodig |
 | F0-09 | Oorzaak Cloudflare-preview-buildfouten op PR-branches onderzoeken (bekend in STATUS, niet onderzocht) | P3 | COPILOT | S | 0 | — | akkoord nodig |
 | F0-10 | Releasepoortenregister (P-1..P-6, G-SPORT, A10, livegang) onderhouden in PROJECT_DEPENDENCIES.md | P0 | COPILOT | S | 1 | F0-01 |  |
@@ -100,7 +100,7 @@ Langste afhankelijkheidsketen tot productievrijgave (F15-06): F1-01 → F1-02 �
 |---|---|---|---|---|---|---|---|
 | F2-00 | Lokale IndexedDB per module + centrale back-up/herstel met controlegetal en herstelvergrendeling | P1 | COPILOT | L | 0 | — | DONE |
 | F2-01 | Versleutelde sync-bouwstenen gemerged: adapter, journal, transports, lokale Supabase-integratietest (#116, #117, #121, #123, #124) — NIET aangesloten | P1 | COPILOT | L | 0 | — | DONE |
-| F2-02 | Datamodelinventaris per module: welke stores zijn versleuteld/gesynct; ontbrekende stores; schemaversies | P1 | COPILOT | M | 0 | — |  |
+| F2-02 | Datamodelinventaris per module: welke stores zijn versleuteld/gesynct; ontbrekende stores; schemaversies | P1 | COPILOT | M | 0 | — | DONE |
 | F2-03 | Sync-adapter, journal en transport aansluiten op de app (vault-build, lokale Supabase) | P1 | COPILOT | XL | 2 | F1-02, F2-02 |  |
 | F2-04 | Zichtbare sync-status en foutafhandeling in UI (wachtend, mislukt, conflict) | P1 | COPILOT | M | 3 | F2-03 |  |
 | F2-05 | Conflictbehandeling met gebruikerskeuze (nooit stil overschrijven) en tombstone-validatie in de UI | P0 | COPILOT | L | 3 | F2-03 |  |
@@ -117,8 +117,8 @@ Langste afhankelijkheidsketen tot productievrijgave (F15-06): F1-01 → F1-02 �
 | ID | Taak | Prio | Verantw. | Cx | Wave | Afhankelijk van | Poort |
 |---|---|---|---|---|---|---|---|
 | F3-00 | Zeven installeerbare apps (optie A): eigen manifest-id, naam, kleur, startpad; één origin, één service worker, scope `/` | P1 | COPILOT | M | 0 | — | DONE |
-| F3-01 | Spike: per-app `scope` op één origin (bijv. `/groei/`), eigen service-worker-scope, installatiegedrag Chrome/Safari/Android | P1 | COPILOT | M | 0 | — |  |
-| F3-02 | Spike: aparte origins/subdomeinen + gedeelde auth/vault (ADR 0007, 0017): impact op IndexedDB, sessie, kluis, sync | P1 | COPILOT | M | 0 | — |  |
+| F3-01 | Spike: per-app `scope` op één origin (bijv. `/groei/`), eigen service-worker-scope, installatiegedrag Chrome/Safari/Android | P1 | COPILOT | M | 0 | — | DONE |
+| F3-02 | Spike: aparte origins/subdomeinen + gedeelde auth/vault (ADR 0007, 0017): impact op IndexedDB, sessie, kluis, sync | P1 | COPILOT | M | 0 | — | DONE |
 | F3-03 | Architectuurbeoordeling spikes + conceptvoorstel nieuwe ADR (ADR 0020/0005 niet wijzigen; herzien via nieuwe ADR) | P1 | CHATGPT | M | 1 | F3-01, F3-02 |  |
 | F3-04 | Architectuurbesluit zelfstandige apps (nieuwe ADR, nummer nader te bepalen) | P1 | KEES | S | 2 | F3-03 | akkoord nodig |
 | F3-05 | Appschil per applicatie: eigen entrypoint, navigatie, layout en werkruimte volgens ADR | P1 | COPILOT | XL | 3 | F3-04 | geblokkeerd |

@@ -45,8 +45,8 @@ P-6 is **niet afgerond**. Bewezen in de repository:
 |---|---|---|
 | Lokale kluis (testbuild) | PARTIAL | `vault/*`, `tests/e2e/vault-*.spec.ts`, CI |
 | `SessionAccess` (in-memory, exact aal2-token, klokbeveiliging) | DISCONNECTED | `vault/sessionAccess.ts` — geen importeur buiten `peAccount.ts`/`peAuth.ts` |
-| `PeAccount` (aanmelden, aanmaken, TOTP, `refreshSession()`) | DISCONNECTED | `vault/peAccount.ts` — alleen geïmporteerd door `PeLogin.tsx` |
-| `PeLogin` scherm | DISCONNECTED | `vault/PeLogin.tsx` — niet gebruikt door `VaultGate.tsx` of `main.tsx` |
+| `PeAccount` (aanmelden, aanmaken, TOTP, `refreshSession()`) | PARTIAL | `vault/peAccount.ts` — sinds #133 aangesloten via `AccountGate`/`VaultEntry` (opt-in); `refreshSession()` nog niet gebruikt (F1-03) |
+| `PeLogin` scherm | PARTIAL | `vault/PeLogin.tsx` — sinds #133 gebruikt door `AccountGate.tsx` in de vault-build, alleen bij ingestelde `VITE_PE_AUTH_URL`/`VITE_PE_AUTH_KEY` |
 | Sync-transport, vault-transport, versleutelde sync-adapter, sync-journal | DISCONNECTED | `peSyncTransport.ts`, `peVaultTransport.ts`, `encryptedSyncAdapter.ts`, `syncJournal.ts`: geen importeurs buiten tests; `vault/sync.ts` zegt "Niet aangesloten op de app" |
 | Sessievernieuwing in de app | DISCONNECTED | `P-6_IMPLEMENTATIE.md`: "dit is nog niet aangesloten"; `refreshSession()` wordt nergens in de UI aangeroepen |
 | Automatische vergrendeling bij sessiefout | NOT STARTED | `P-6_IMPLEMENTATIE.md`: "Automatische kluisvergrendeling en UI-aansluiting ontbreken nog" |
@@ -195,7 +195,7 @@ Statusdefinities volgens de opdracht. **COMPLETE** betekent hier: geïmplementee
 | FM-806 | Cross-app navigatie | PARTIAL | modulewisselaar, widgetlinks |
 | FM-807 | Centrale back-up/herstel | COMPLETE | `backup.ts`, `restore.ts`, E2E |
 | FM-808 | Account verplicht (ADR 0030) | DOCUMENTED | in productiebuild niet afgedwongen |
-| FM-809 | Supabase Auth-aanmelding (PeLogin/PeAccount) | DISCONNECTED | zie § 4 |
+| FM-809 | Supabase Auth-aanmelding (PeLogin/PeAccount) | PARTIAL | opt-in poort sinds #133; zie § 4 |
 | FM-810 | TOTP/MFA verplicht | DISCONNECTED | flow en lokale tests bestaan; niet in app |
 | FM-811 | Sessiebeheer en sessievernieuwing | DISCONNECTED | zie § 4 |
 | FM-812 | Lokale kluis (wachtwoord + herstelcode) | PARTIAL | alleen testbuild; getest in CI |
@@ -220,8 +220,8 @@ De telling is controleerbaar met het commando `grep -E "^\| FM-" docs/PROJECT_AU
 | Status | Aantal |
 |---|---|
 | COMPLETE | 22 |
-| PARTIAL | 39 |
-| DISCONNECTED | 4 |
+| PARTIAL | 40 |
+| DISCONNECTED | 3 |
 | DOCUMENTED | 1 |
 | NOT STARTED | 29 |
 | BLOCKED | 4 |
