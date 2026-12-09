@@ -51,9 +51,9 @@ Lokaal deel van P-6, alleen in de testbuild `npm run build:vault -w @ecosystem/e
 ## Bekende beperkingen
 
 - **Herstel en andere tabbladen.** Na een centraal herstel kan een ander tabblad heel even nog de oude herstelmarkering in `localStorage` zien (Chromium werkt die kopie per tabblad asynchroon bij). Gevolg hooguit één onterechte foutmelding bij opslaan vlak na het herstel; opnieuw proberen werkt. Gegevens lopen geen risico: tijdens het herstel houdt een vergrendeling alle schrijfacties tegen.
-- **Formulieren die niet meedoen** met bewaren bij vergrendelen: kleine of snelle formulieren (budgetten, scenario's, categorieën; ingrediëntregels, maaltijden, hoeveelheden; Kennis-logboek). Zie [P-6](accounts/P-6_IMPLEMENTATIE.md).
+- **Formulieren die niet meedoen** met bewaren bij vergrendelen: geen bekende; alle formulieren van de PE-modules bewaren niet-opgeslagen invoer als concept (zie [P-6](accounts/P-6_IMPLEMENTATIE.md)).
 - **Preview-builds van Cloudflare** falen op PR-branches en slagen op main. Niet onderzocht; geen configuratie gewijzigd.
-- **`test:p5`** (PostgreSQL-simulatie) draait lokaal, niet in CI. De afzonderlijke Supabase-integratietest `test:p5:integration` draait wel in CI en bewijst geen productie-isolatie.
+- **`test:p5`** (PostgreSQL-simulatie) draait nu ook in CI. De afzonderlijke Supabase-integratietest `test:p5:integration` draait wel in CI en bewijst geen productie-isolatie.
 
 ## Tests
 

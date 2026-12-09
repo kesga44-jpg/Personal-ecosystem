@@ -226,6 +226,19 @@ function LogForm({ data, run, sourceId = '' }: { data: Data; run: Run; sourceId?
   const [minutes, setMinutes] = useState('20');
   const [source, setSource] = useState(sourceId);
   const [formError, setFormError] = useState('');
+  const concept = useFormConcept(
+    'kennis.logboek',
+    sourceId || 'nieuw',
+    'Logboek',
+    { date, kind, minutes, source },
+    { date: todayKey(), kind: 'lezen' as LogKind, minutes: '20', source: sourceId },
+    (value) => {
+      setDate(value.date);
+      if (LOG_KINDS.includes(value.kind)) setKind(value.kind);
+      setMinutes(value.minutes);
+      setSource(value.source);
+    }
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -234,7 +247,7 @@ function LogForm({ data, run, sourceId = '' }: { data: Data; run: Run; sourceId?
       const entry: LearningLog = { id: newId(), date, kind, minutes: Number(minutes), sourceId: source || null, note: '', createdAt: nowIso() };
       validateLearningLog(entry);
       if (date > todayKey()) throw new Error('Logboek: een datum in de toekomst kan niet.');
-      await run((db) => db.put('learningLog', entry));
+      if (await run((db) => db.put('learningLog', entry))) concept.clear();
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldige invoer.');
     }
@@ -242,6 +255,7 @@ function LogForm({ data, run, sourceId = '' }: { data: Data; run: Run; sourceId?
 
   return (
     <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+      <ConceptNotice concept={concept} />
       <div className="form-grid">
         <Field label="Datum">
           <input type="date" value={date} max={todayKey()} onChange={(event) => setDate(event.target.value)} />

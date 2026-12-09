@@ -228,6 +228,19 @@ function IngredientLineForm({ recipeId, products, run }: { recipeId: string; pro
   const [unit, setUnit] = useState<Unit>('g');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState('');
+  const concept = useFormConcept(
+    'voeding.ingredient',
+    recipeId,
+    'Ingrediëntregel',
+    { productId, amount, unit, note },
+    { productId: '', amount: '', unit: 'g' as Unit, note: '' },
+    (value) => {
+      setProductId(value.productId);
+      setAmount(value.amount);
+      if (UNITS.includes(value.unit)) setUnit(value.unit);
+      setNote(value.note);
+    }
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -241,6 +254,7 @@ function IngredientLineForm({ recipeId, products, run }: { recipeId: string; pro
         setProductId('');
         setAmount('');
         setNote('');
+        concept.clear();
       }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldig ingrediënt.');
@@ -250,6 +264,7 @@ function IngredientLineForm({ recipeId, products, run }: { recipeId: string; pro
   if (!products.length) return <p className="item-subtitle">Je bibliotheek is nog leeg. Voeg eerst een product toe via <Link to="/toevoegen">Toevoegen</Link>.</p>;
   return (
     <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+      <ConceptNotice concept={concept} />
       <div className="form-grid">
         <Field label="Ingrediënt">
           <select value={productId} onChange={(event) => setProductId(event.target.value)}>
@@ -277,6 +292,18 @@ function EatenForm({ recipe, data, run }: { recipe: Recipe; data: RecipeData; ru
   const [servings, setServings] = useState('1');
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState('');
+  const concept = useFormConcept(
+    'voeding.gegeten',
+    recipe.id,
+    'Gegeten registreren',
+    { date, meal, servings },
+    { date: todayKey(), meal: 'diner' as Meal, servings: '1' },
+    (value) => {
+      setDate(value.date);
+      if (isMeal(value.meal)) setMeal(value.meal);
+      setServings(value.servings);
+    }
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -288,7 +315,10 @@ function EatenForm({ recipe, data, run }: { recipe: Recipe; data: RecipeData; ru
       const nutrition = recipeNutrition(recipe, ingredientsOf(recipe.id, data.lines), data.products);
       const entry: FoodEntry = makeRecipeEntry(recipe, nutrition, { id: newId(), date, meal, servings: count });
       validateFoodEntry(entry, todayKey());
-      if (await run((db) => db.put('entries', entry))) setSaved(`Geregistreerd: ${amountText(count)} ${count === 1 ? 'portie' : 'porties'}.`);
+      if (await run((db) => db.put('entries', entry))) {
+        concept.clear();
+        setSaved(`Geregistreerd: ${amountText(count)} ${count === 1 ? 'portie' : 'porties'}.`);
+      }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Registreren is niet gelukt.');
     }
@@ -298,6 +328,7 @@ function EatenForm({ recipe, data, run }: { recipe: Recipe; data: RecipeData; ru
     <Card title="Als gegeten registreren">
       <p className="item-subtitle">Naam en voedingswaarden worden gekopieerd. Een latere wijziging van het recept verandert deze registratie niet.</p>
       <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+        <ConceptNotice concept={concept} />
         <div className="form-grid">
           <Field label="Datum"><input type="date" value={date} max={todayKey()} onChange={(event) => setDate(event.target.value)} /></Field>
           <Field label="Maaltijd">

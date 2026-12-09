@@ -186,6 +186,23 @@ function AddMealForm({ plan, date, data, run }: { plan: NutritionPlan; date: str
   const [unit, setUnit] = useState<Unit>('g');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState('');
+  const concept = useFormConcept(
+    'voeding.maaltijd',
+    plan.id,
+    'Geplande maaltijd',
+    { slot, source, recipeId, servings, productId, amount, unit, note },
+    { slot: 'ontbijt' as Meal, source: (data.recipes.length ? 'recept' : 'los') as 'recept' | 'los', recipeId: '', servings: '1', productId: '', amount: '', unit: 'g' as Unit, note: '' },
+    (value) => {
+      if (isMeal(value.slot)) setSlot(value.slot);
+      setSource(value.source === 'los' ? 'los' : 'recept');
+      setRecipeId(value.recipeId);
+      setServings(value.servings);
+      setProductId(value.productId);
+      setAmount(value.amount);
+      if (UNITS.includes(value.unit)) setUnit(value.unit);
+      setNote(value.note);
+    }
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -214,6 +231,7 @@ function AddMealForm({ plan, date, data, run }: { plan: NutritionPlan; date: str
       if (await run((db) => db.put('plannedMeals', meal))) {
         setAmount('');
         setNote('');
+        concept.clear();
       }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldige maaltijd.');
@@ -222,6 +240,7 @@ function AddMealForm({ plan, date, data, run }: { plan: NutritionPlan; date: str
 
   return (
     <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+      <ConceptNotice concept={concept} />
       <div className="form-grid">
         <Field label="Maaltijdmoment">
           <select value={slot} onChange={(event) => isMeal(event.target.value) && setSlot(event.target.value)}>
