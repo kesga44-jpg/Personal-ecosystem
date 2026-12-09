@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WIDGET_IDS, defaultLayout, moveWidget, normalizeLayout, readLayout, toggleWidget, writeLayout } from './widgets';
+import { WIDGET_IDS, defaultLayout, moveWidget, normalizeLayout, readLayout, resetLayout, toggleWidget, writeLayout } from './widgets';
 
 describe('widgetindeling', () => {
   it('herstelt een beschadigde of verouderde indeling veilig', () => {
@@ -25,6 +25,13 @@ describe('widgetindeling', () => {
   it('bewaart de indeling per apparaat', () => {
     writeLayout(toggleWidget(defaultLayout, 'apps'));
     expect(readLayout().hidden).toEqual(['apps']);
+    localStorage.removeItem('personal-ecosystem.dashboard.layout');
+  });
+
+  it('herstelt de standaardindeling', () => {
+    writeLayout(toggleWidget(defaultLayout, 'backup'));
+    expect(resetLayout()).toEqual({ order: [...WIDGET_IDS], hidden: [] });
+    expect(readLayout()).toEqual({ order: [...WIDGET_IDS], hidden: [] });
     localStorage.removeItem('personal-ecosystem.dashboard.layout');
   });
 });

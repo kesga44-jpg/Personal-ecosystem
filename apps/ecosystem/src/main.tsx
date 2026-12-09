@@ -63,7 +63,6 @@ function useActiveModule(): ModuleId {
   const [active, setActive] = useState<ModuleId>(() => moduleForPath(window.location.pathname));
   useEffect(() => applyInstallableApp(active), [active]);
   useEffect(() => {
-    if (!VAULT_MODE) return;
     const onPopState = () => setActive(moduleForPath(window.location.pathname));
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

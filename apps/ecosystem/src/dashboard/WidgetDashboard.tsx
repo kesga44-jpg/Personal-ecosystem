@@ -11,7 +11,7 @@ import { difference, weekReview } from './review';
 import { RemindersCard } from '../reminders/RemindersCard';
 import { reminderInput } from '../reminders/input';
 import { checkHeatmap, dagboekWrittenToday, daysSince, duurWeekTotals, krachtSessionsThisWeek, greeting, habitsToday, lichaamFilledToday, localDateKey, pointsPerDay, sportWeek, topStreaks, voedingLoggedToday } from './summary';
-import { moveWidget, readLayout, toggleWidget, widgetLabels, writeLayout, type WidgetId, type WidgetLayout } from './widgets';
+import { moveWidget, readLayout, resetLayout, toggleWidget, widgetLabels, writeLayout, type WidgetId, type WidgetLayout } from './widgets';
 import { describeWeather, forecastUrl, geocodingUrl, parseForecast, parseGeocoding, readLocation, trainingAdvice, writeLocation, type WeatherLocation, type WeatherNow } from './weather';
 import { readLocalValue } from '../localValues';
 
@@ -82,12 +82,17 @@ export default function WidgetDashboard() {
   const visible = editing ? layout.order : layout.order.filter((id) => !layout.hidden.includes(id));
 
   return (
-    <div className="stack">
+    <div className="dashboard-page stack">
       <PageHeader
         eyebrow={new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)}
         title={`${greeting(now)}${name ? `, ${name}` : ''}.`}
-        description="Je dag in één oogopslag. Alles staat alleen op dit apparaat."
-        action={<Button variant="secondary" onClick={() => setEditing((value) => !value)} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>}
+        description="Je persoonlijke command center voor vandaag, je week en je voortgang."
+        action={
+          <div className="dashboard-actions">
+            {editing && <Button variant="secondary" onClick={() => update(resetLayout())}>Standaardindeling</Button>}
+            <Button variant="secondary" onClick={() => setEditing((value) => !value)} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>
+          </div>
+        }
       />
       {error && <ErrorBanner message={error} />}
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />

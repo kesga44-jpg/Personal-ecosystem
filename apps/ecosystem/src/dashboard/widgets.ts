@@ -77,3 +77,9 @@ export function writeLayout(layout: WidgetLayout): void {
     // Alleen een voorkeur; zonder opslag blijft de standaardindeling werken.
   }
 }
+
+export function resetLayout(): WidgetLayout {
+  const reset = { order: [...defaultLayout.order], hidden: [] };
+  writeLayout(reset);
+  return reset;
+}

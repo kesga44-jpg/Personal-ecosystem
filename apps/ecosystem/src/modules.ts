@@ -26,6 +26,7 @@ export const modules: readonly ModuleDefinition[] = [
 ];
 
 function isUnder(pathname: string, base: string): boolean {
+  if (base === '/') return pathname === '/';
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 

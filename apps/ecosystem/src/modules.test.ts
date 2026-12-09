@@ -18,6 +18,8 @@ describe('moduleForPath', () => {
     expect(moduleForPath('/duur/activiteit/x')).toBe('duur');
     expect(moduleForPath('/krachtig')).toBe('dashboard');
     expect(moduleForPath('/back-up')).toBe('backup');
+    expect(moduleForPath('/sporten')).toBe('dashboard');
+    expect(moduleForPath('/groei')).toBe('groei');
   });
 
   it('verwart geen paden die alleen met dezelfde letters beginnen', () => {
