@@ -31,6 +31,11 @@ jobs:
       - run: npm test
       - run: npm run test:auth
       - run: npm run test:p5:integration
+      - name: P-5 PostgreSQL-simulatie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql
+          sudo PG_BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" npm run test:p5
       - run: npm run build:all
       - run: npm run check:dist
       - run: npx playwright install --with-deps chromium
