@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
+import type { PeAccount } from './peAccount';
+
+type Account = Pick<PeAccount, 'signIn' | 'signUp' | 'factors' | 'enrollTotp' | 'verifyTotp'>;
+type Factor = Awaited<ReturnType<Account['factors']>>[number];
+type Enrollment = Awaited<ReturnType<Account['enrollTotp']>>;
+type Phase =
+  | { name: 'credentials' }
+  | { name: 'factors'; factors: Factor[] }
+  | { name: 'enrolled'; enrollment: Enrollment }
+  | { name: 'verify'; factor: Factor };
+
+/** Alleen het aanmeldscherm; de caller moet kluis en sessieverval afzonderlijk bewaken. */
+export function PeLogin({ account, onVerified }: {
+  account: Account;
+  onVerified(session: { userId: string; expiresAt: number }): void;
+}) {
+  const [phase, setPhase] = useState<Phase>({ name: 'credentials' });
+  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const alive = useRef(false);
+  const pending = useRef(false);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  async function run(action: () => Promise<void>): Promise<void> {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await action();
+    } catch (cause) {
+      if (alive.current) setError(cause instanceof Error ? cause.message : 'De accountactie is mislukt.');
+    } finally {
+      pending.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+
+  async function showFactors(): Promise<void> {
+    const factors = await account.factors();
+    if (alive.current) setPhase({ name: 'factors', factors });
+  }
+
+  async function submitCredentials(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    const credentials = { email, password };
+    setPassword('');
+    await run(async () => {
+      if (mode === 'signUp') {
+        const result = await account.signUp(credentials);
+        if (result.emailConfirmationRequired) {
+          if (alive.current) {
+            setMode('signIn');
+            setNotice('Bevestig eerst je e-mailadres en meld je daarna aan.');
+          }
+          return;
+        }
+      } else {
+        await account.signIn(credentials);
+      }
+      await showFactors();
+    });
+  }
+
+  async function submitCode(event: FormEvent, factorId: string): Promise<void> {
+    event.preventDefault();
+    const entered = code;
+    setCode('');
+    await run(async () => {
+      const session = await account.verifyTotp(factorId, entered);
+      if (alive.current) {
+        setPhase({ name: 'credentials' });
+        onVerified(session);
+      }
+    });
+  }
+
+  return (
+    <main style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
+      <PageHeader eyebrow="Personal Ecosystem" title="PE-account" description="Meld je aan met je eigen PE-account en je authenticator." />
+      <Card>
+        {phase.name === 'credentials' && (
+          <form onSubmit={(event) => void submitCredentials(event)}>
+            <Field label="E-mailadres"><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+            <Field label="Accountwachtwoord"><input type="password" autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+            <Button type="submit" disabled={busy}>{mode === 'signIn' ? 'Aanmelden' : 'Account aanmaken'}</Button>{' '}
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => { setPassword(''); setError(''); setNotice(''); setMode(mode === 'signIn' ? 'signUp' : 'signIn'); }}>
+              {mode === 'signIn' ? 'Nieuw account' : 'Ik heb al een account'}
+            </Button>
+          </form>
+        )}
+        {phase.name === 'factors' && (
+          <>
+            <h2>Authenticator</h2>
+            {phase.factors.length === 0 ? (
+              <>
+                <p>Stel eerst een authenticator in voor dit PE-account.</p>
+                <Button type="button" disabled={busy} onClick={() => void run(async () => {
+                  const enrollment = await account.enrollTotp();
+                  if (alive.current) setPhase({ name: 'enrolled', enrollment });
+                })}>Authenticator instellen</Button>
+              </>
+            ) : (
+              <>
+                <p>Kies je authenticator om verder te gaan.</p>
+                {phase.factors.map((factor) => (
+                  <p key={factor.id}><Button type="button" variant="secondary" disabled={busy} onClick={() => { setCode(''); setPhase({ name: 'verify', factor }); }}>{factor.name}</Button></p>
+                ))}
+              </>
+            )}
+          </>
+        )}
+        {(phase.name === 'enrolled' || phase.name === 'verify') && (
+          <>
+            <h2>{phase.name === 'enrolled' ? 'Authenticator instellen' : 'Authenticatorcode'}</h2>
+            {phase.name === 'enrolled' && (
+              <>
+                <p>Voer deze instelsleutel in je authenticator in. Deel hem niet en bewaar hem niet in de chat.</p>
+                <p><code aria-label="Authenticator-instelsleutel">{phase.enrollment.secret}</code></p>
+              </>
+            )}
+            <form onSubmit={(event) => void submitCode(event, phase.name === 'enrolled' ? phase.enrollment.id : phase.factor.id)}>
+              <Field label="Zescijferige code"><input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={(event) => setCode(event.target.value)} /></Field>
+              <Button type="submit" disabled={busy}>Code controleren</Button>{' '}
+              {phase.name === 'verify' && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(showFactors)}>Andere authenticator</Button>}
+            </form>
+          </>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {error && <ErrorBanner message={error} />}
+      </Card>
+    </main>
+  );
+}
