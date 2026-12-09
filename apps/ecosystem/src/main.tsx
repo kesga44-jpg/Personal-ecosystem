@@ -148,7 +148,7 @@ function RestoreRecoveryGate({ children }: { children: React.ReactNode }) {
 
 // P-6: de kluis staat alleen in builds met VITE_PE_VAULT=1 aan; productie verandert pas na vrijgave van P-6.
 const VaultGate = import.meta.env.VITE_PE_VAULT === '1'
-  ? lazy(() => import('./vault/VaultGate').then((module) => ({ default: module.VaultGate })))
+  ? lazy(() => import('./vault/VaultEntry').then((module) => ({ default: module.VaultEntry })))
   : null;
 
 createRoot(document.getElementById('root')!).render(
