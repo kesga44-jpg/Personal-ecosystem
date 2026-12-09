@@ -77,6 +77,10 @@ describe('lokale Supabase syncadapter', () => {
       const nextSession = await account.verifyTotp(factor.id, totp.generate());
       expect(nextSession.userId).toBe(firstSession.userId);
       expect(await account.requireAccess()).toEqual(nextSession);
+      const refreshedSession = await account.refreshSession();
+      expect(refreshedSession.userId).toBe(nextSession.userId);
+      expect(refreshedSession.expiresAt).toBeGreaterThanOrEqual(nextSession.expiresAt);
+      expect(await account.requireAccess()).toEqual(refreshedSession);
 
       const getUser = client.auth.getUser.bind(client.auth);
       let start!: () => void;
