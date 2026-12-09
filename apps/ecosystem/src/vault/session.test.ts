@@ -30,7 +30,9 @@ describe('VaultSession', () => {
     await expect(session.confirmRecoveryCode(setup.recoveryCode)).rejects.toThrow('Bewaar eerst');
 
     session.acknowledgeRecoveryCodeSaved('download');
-    await expect(session.confirmRecoveryCode(`${setup.recoveryCode.slice(0, -1)}0`)).rejects.toThrow('Onjuiste herstelcode');
+    // Een vaste vervanging '0' is gelijk aan de echte code als die op '0' eindigt (kans 1/32).
+    const wrongLast = setup.recoveryCode.endsWith('0') ? '1' : '0';
+    await expect(session.confirmRecoveryCode(`${setup.recoveryCode.slice(0, -1)}${wrongLast}`)).rejects.toThrow('Onjuiste herstelcode');
     expect(session.status).toBe('setting-up');
 
     await session.confirmRecoveryCode(setup.recoveryCode);
