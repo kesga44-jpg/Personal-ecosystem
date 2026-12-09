@@ -25,9 +25,17 @@ export const FORM_CONCEPT_IDS = [
   'financien.manual.notities',
   'financien.plan',
   'financien.plannotitie',
+  'financien.budget',
+  'financien.scenario',
+  'financien.categorie',
+  'financien.inkomstenbron',
   'voeding.recept',
   'voeding.product',
-  'voeding.plan'
+  'voeding.plan',
+  'voeding.maaltijd',
+  'voeding.ingredient',
+  'voeding.gegeten',
+  'kennis.logboek'
 ] as const;
 
 export type FormConceptId = (typeof FORM_CONCEPT_IDS)[number];

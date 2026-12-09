@@ -247,3 +247,27 @@ test('Voeding: een half ingevuld recept komt na vergrendelen en openen terug', a
   await expect(page.getByRole('textbox', { name: 'Bereiding Eén stap per regel' })).toHaveValue('Stap een\nStap twee');
   await expect(page.getByText('Niet-opgeslagen invoer van de vorige keer is teruggezet.')).toBeVisible();
 });
+
+test('Categorie en logboek: niet-opgeslagen invoer staat versleuteld en komt na vergrendelen en openen terug', async ({ page }) => {
+  await page.goto(`${base}/financien/instellingen`);
+  await createVault(page);
+  await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible({ timeout: 15_000 });
+  await page.getByLabel('Nieuwe categorie').fill('Synthetische Waddencategorie');
+  await page.getByRole('button', { name: 'Vergrendelen' }).click();
+  await expect(page.getByRole('heading', { name: 'Kluis openen' })).toBeVisible();
+  const raw = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(raw).toContain('personal-ecosystem.sealed.personal-ecosystem.concept.financien.categorie');
+  expect(raw).not.toContain('Waddencategorie');
+  await page.getByLabel('Kluiswachtwoord').fill(password);
+  await page.getByRole('button', { name: 'Openen', exact: true }).click();
+  await expect(page.getByLabel('Nieuwe categorie')).toHaveValue('Synthetische Waddencategorie', { timeout: 15_000 });
+
+  await page.goto(`${base}/kennis/logboek`);
+  await page.getByLabel('Kluiswachtwoord').fill(password);
+  await page.getByRole('button', { name: 'Openen', exact: true }).click();
+  await page.getByLabel('Minuten').fill('47');
+  await page.getByRole('button', { name: 'Vergrendelen' }).click();
+  await page.getByLabel('Kluiswachtwoord').fill(password);
+  await page.getByRole('button', { name: 'Openen', exact: true }).click();
+  await expect(page.getByLabel('Minuten')).toHaveValue('47', { timeout: 15_000 });
+});

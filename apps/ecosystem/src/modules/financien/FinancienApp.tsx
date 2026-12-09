@@ -563,6 +563,18 @@ function BudgetsPage({ data, run }: { data: Data; run: Run }) {
   const [amount, setAmount] = useState('');
   const [validFrom, setValidFrom] = useState(monthOf(todayKey()));
   const [formError, setFormError] = useState('');
+  const concept = useFormConcept(
+    'financien.budget',
+    'nieuw',
+    'Budget',
+    { categoryId, amount, validFrom },
+    { categoryId: '', amount: '', validFrom: monthOf(todayKey()) },
+    (value) => {
+      setCategoryId(value.categoryId);
+      setAmount(value.amount);
+      setValidFrom(value.validFrom);
+    }
+  );
   const report = budgetReport(data.transactions, data.budgets, data.categories, month);
   const outCategories = data.categories.filter((c) => c.direction === 'out' && !c.archived);
 
@@ -574,7 +586,10 @@ function BudgetsPage({ data, run }: { data: Data; run: Run }) {
       const existing = data.budgets.find((b) => b.categoryId === categoryId && b.validFrom === validFrom);
       const budget: Budget = { id: existing?.id ?? newId(), categoryId, monthlyCents: parseEuros(amount), validFrom, createdAt: existing?.createdAt ?? now, updatedAt: now };
       validateBudget(budget);
-      if (await run((db) => db.put('budgets', budget))) setAmount('');
+      if (await run((db) => db.put('budgets', budget))) {
+        setAmount('');
+        concept.clear();
+      }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldig budget.');
     }
@@ -586,6 +601,7 @@ function BudgetsPage({ data, run }: { data: Data; run: Run }) {
       <Card title="Budget instellen">
         {outCategories.length ? (
           <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+            <ConceptNotice concept={concept} />
             <div className="form-grid">
               <Field label="Categorie">
                 <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -1228,6 +1244,20 @@ function ScenarioCard({ plan, scenarios, run }: { plan: InvestmentPlan; scenario
   const [years, setYears] = useState(String(Math.max(1, plan.horizonYear - Number(todayKey().slice(0, 4)))));
   const [selected, setSelected] = useState<string>('');
   const [formError, setFormError] = useState('');
+  const scenarioBaseline = {
+    name: '',
+    returnPct: '',
+    start: '0',
+    contribution: centsToInput(plan.contributionCents),
+    years: String(Math.max(1, plan.horizonYear - Number(todayKey().slice(0, 4))))
+  };
+  const concept = useFormConcept('financien.scenario', plan.id, 'Scenario', { name, returnPct, start, contribution, years }, scenarioBaseline, (value) => {
+    setName(value.name);
+    setReturnPct(value.returnPct);
+    setStart(value.start);
+    setContribution(value.contribution);
+    setYears(value.years);
+  });
   const shown = scenarios.find((s) => s.id === selected) ?? scenarios[0];
   const projection = shown ? projectScenario(shown) : [];
 
@@ -1255,6 +1285,7 @@ function ScenarioCard({ plan, scenarios, run }: { plan: InvestmentPlan; scenario
         setSelected(scenario.id);
         setName('');
         setReturnPct('');
+        concept.clear();
       }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldig scenario.');
@@ -1265,6 +1296,7 @@ function ScenarioCard({ plan, scenarios, run }: { plan: InvestmentPlan; scenario
     <Card title="Scenarioanalyse">
       <p className="item-subtitle">Een rekenvoorbeeld met jouw eigen aannames. Geen voorspelling, geen koersen en geen werkelijke waarde.</p>
       <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
+        <ConceptNotice concept={concept} />
         <div className="form-grid">
           <Field label="Naam scenario">
             <input value={name} maxLength={200} onChange={(event) => setName(event.target.value)} placeholder="Bijvoorbeeld Voorzichtig" />
@@ -1404,6 +1436,14 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
   const [srcName, setSrcName] = useState('');
   const [srcType, setSrcType] = useState<IncomeType>('loon');
   const [formError, setFormError] = useState('');
+  const categoryConcept = useFormConcept('financien.categorie', 'nieuw', 'Categorie', { name: catName, direction: catDirection }, { name: '', direction: 'out' as Direction }, (value) => {
+    setCatName(value.name);
+    setCatDirection(value.direction === 'in' ? 'in' : 'out');
+  });
+  const sourceConcept = useFormConcept('financien.inkomstenbron', 'nieuw', 'Inkomstenbron', { name: srcName, type: srcType }, { name: '', type: 'loon' as IncomeType }, (value) => {
+    setSrcName(value.name);
+    setSrcType(value.type);
+  });
 
   async function addCategory(event: FormEvent) {
     event.preventDefault();
@@ -1413,7 +1453,10 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
       const category: Category = { id: newId(), name: catName.trim(), direction: catDirection, parentId: null, archived: false, createdAt: now, updatedAt: now };
       validateCategory(category);
       if (data.categories.some((c) => c.direction === catDirection && c.name.toLocaleLowerCase('nl-NL') === category.name.toLocaleLowerCase('nl-NL'))) throw new Error('Deze categorie bestaat al.');
-      if (await run((db) => db.put('categories', category))) setCatName('');
+      if (await run((db) => db.put('categories', category))) {
+        setCatName('');
+        categoryConcept.clear();
+      }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldige categorie.');
     }
@@ -1426,7 +1469,10 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
       const now = nowIso();
       const source: IncomeSource = { id: newId(), name: srcName.trim(), type: srcType, archived: false, createdAt: now, updatedAt: now };
       validateIncomeSource(source);
-      if (await run((db) => db.put('incomeSources', source))) setSrcName('');
+      if (await run((db) => db.put('incomeSources', source))) {
+        setSrcName('');
+        sourceConcept.clear();
+      }
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldige inkomstenbron.');
     }
@@ -1439,6 +1485,7 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
       <div className="grid grid-2">
         <Card title="Categorieën">
           <form className="stack" noValidate onSubmit={(event) => void addCategory(event)}>
+            <ConceptNotice concept={categoryConcept} />
             <div className="form-grid">
               <Field label="Nieuwe categorie">
                 <input value={catName} maxLength={200} onChange={(event) => setCatName(event.target.value)} />
@@ -1468,6 +1515,7 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
         </Card>
         <Card title="Inkomstenbronnen">
           <form className="stack" noValidate onSubmit={(event) => void addSource(event)}>
+            <ConceptNotice concept={sourceConcept} />
             <div className="form-grid">
               <Field label="Nieuwe bron">
                 <input value={srcName} maxLength={200} onChange={(event) => setSrcName(event.target.value)} />
