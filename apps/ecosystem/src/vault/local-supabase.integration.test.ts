@@ -7,6 +7,7 @@ import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integra
 import { decryptRecord, encryptRecord } from './crypto';
 import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
 import { createPeAuthClient, peOnlineSessionVerifier } from './peAuth';
+import { PeSyncTransport } from './peSyncTransport';
 import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
@@ -57,7 +58,9 @@ describe('lokale Supabase syncadapter', () => {
     expect(signup.data.session).not.toBeNull();
     const access = new SessionAccess();
     const verify = peOnlineSessionVerifier(client);
+    const transport = new PeSyncTransport(client, signup.data.user!.id);
     await expect(access.confirmOnline(signup.data.session!.access_token, verify)).rejects.toThrow('aal2');
+    await expect(transport.pull(0)).rejects.toThrow('TOTP');
     const factor = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
     expect(factor.error).toBeNull();
     const challenge = await client.auth.mfa.challenge({ factorId: factor.data!.id });
@@ -72,8 +75,47 @@ describe('lokale Supabase syncadapter', () => {
     await access.confirmOnline(token, verify);
     expect(await access.requireAccess(token)).toMatchObject({ userId: signup.data.user!.id });
     await expect(verify(signup.data.session!.access_token)).rejects.toThrow('gewijzigd');
+    const wrapped = { iv: 'AAAAAAAAAAAAAAAA', wrapped: 'A'.repeat(64) };
+    const created = await client.schema('pe').from('vaults').insert({
+      user_id: signup.data.user!.id, format: 1, kdf: 'PBKDF2-SHA-256', kdf_iterations: 600000,
+      password_salt: 'AAAAAAAAAAAAAAAAAAAAAA==', recovery_salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
+      wrapped_dek_password: wrapped, wrapped_dek_recovery: wrapped
+    });
+    expect(created.error).toBeNull();
+    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const synthetic = device([
+      { module: 'groei', id: 'local-1', value: { text: 'proef 1' } },
+      { module: 'groei', id: 'local-2', value: { text: 'proef 2' } },
+      { module: 'groei', id: 'local-3', value: { text: 'proef 3' } }
+    ]);
+    expect((await syncOnce({ dek, local: synthetic, server: transport, state: emptySyncState() })).pushed).toBe(3);
+    const pulled = await transport.pull(0);
+    expect(pulled.items).toHaveLength(3);
+    const old = pulled.items[0]!;
+    const payload = await decryptRecord(dek, old) as { id: string; value: unknown };
+    const update = await encryptRecord(dek, old.module, old.itemId, 2, payload);
+    expect((await transport.put(update, 1)).ok).toBe(true);
+    expect((await transport.put(update, 1)).ok).toBe(false);
+    await expect(new PeSyncTransport(client, randomUUID()).pull(0)).rejects.toThrow('juiste PE-sessie');
+    const other = createPeAuthClient(url!, key!);
+    const otherSignup = await other.auth.signUp({
+      email: `p6-${randomUUID()}@example.invalid`, password: randomBytes(32).toString('base64url')
+    });
+    expect(otherSignup.error).toBeNull();
+    const otherFactor = await other.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
+    expect(otherFactor.error).toBeNull();
+    const otherChallenge = await other.auth.mfa.challenge({ factorId: otherFactor.data!.id });
+    expect(otherChallenge.error).toBeNull();
+    const otherVerified = await other.auth.mfa.verify({
+      factorId: otherFactor.data!.id, challengeId: otherChallenge.data!.id,
+      code: new TOTP({ secret: otherFactor.data!.totp.secret }).generate()
+    });
+    expect(otherVerified.error).toBeNull();
+    expect(await new PeSyncTransport(other, otherSignup.data.user!.id).pull(0)).toEqual({ items: [], cursor: 0 });
+    expect((await other.auth.signOut({ scope: 'local' })).error).toBeNull();
     expect((await client.auth.signOut({ scope: 'local' })).error).toBeNull();
     access.close();
+    await expect(transport.pull(0)).rejects.toThrow('ontbreekt');
     await expect(verify(token)).rejects.toThrow('gewijzigd');
     await expect(access.requireAccess(token)).rejects.toThrow('online bevestigde');
   }, 30_000);
