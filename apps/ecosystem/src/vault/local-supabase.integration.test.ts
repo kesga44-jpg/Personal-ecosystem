@@ -2,12 +2,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { TOTP } from 'otpauth';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
-import { decryptRecord, encryptRecord } from './crypto';
+import { createVault, decryptRecord, encryptRecord, unlockWithRecoveryCode } from './crypto';
 import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
 import { createPeAuthClient, peOnlineSessionVerifier } from './peAuth';
 import { PeSyncTransport } from './peSyncTransport';
+import { PeVaultTransport } from './peVaultTransport';
 import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
@@ -59,8 +60,10 @@ describe('lokale Supabase syncadapter', () => {
     const access = new SessionAccess();
     const verify = peOnlineSessionVerifier(client);
     const transport = new PeSyncTransport(client, signup.data.user!.id);
+    const vaultTransport = new PeVaultTransport(client, signup.data.user!.id);
     await expect(access.confirmOnline(signup.data.session!.access_token, verify)).rejects.toThrow('aal2');
     await expect(transport.pull(0)).rejects.toThrow('TOTP');
+    await expect(vaultTransport.read()).rejects.toThrow('TOTP');
     const factor = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
     expect(factor.error).toBeNull();
     const challenge = await client.auth.mfa.challenge({ factorId: factor.data!.id });
@@ -75,14 +78,25 @@ describe('lokale Supabase syncadapter', () => {
     await access.confirmOnline(token, verify);
     expect(await access.requireAccess(token)).toMatchObject({ userId: signup.data.user!.id });
     await expect(verify(signup.data.session!.access_token)).rejects.toThrow('gewijzigd');
-    const wrapped = { iv: 'AAAAAAAAAAAAAAAA', wrapped: 'A'.repeat(64) };
-    const created = await client.schema('pe').from('vaults').insert({
-      user_id: signup.data.user!.id, format: 1, kdf: 'PBKDF2-SHA-256', kdf_iterations: 600000,
-      password_salt: 'AAAAAAAAAAAAAAAAAAAAAA==', recovery_salt: 'AAAAAAAAAAAAAAAAAAAAAA==',
-      wrapped_dek_password: wrapped, wrapped_dek_recovery: wrapped
+    expect(await vaultTransport.read()).toBeNull();
+    const { vault, recoveryCode, dek } = await createVault('synthetisch kluiswachtwoord');
+    const realGetUser = client.auth.getUser.bind(client.auth);
+    let checks = 0;
+    const spy = vi.spyOn(client.auth, 'getUser').mockImplementation(async (token) => {
+      checks += 1;
+      if (checks === 2) throw new Error('synthetische verbindingsfout');
+      return realGetUser(token);
     });
-    expect(created.error).toBeNull();
-    const dek = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    try {
+      await expect(vaultTransport.create(vault)).rejects.toThrow('uitkomst is mogelijk onbekend');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await vaultTransport.read()).toEqual(vault);
+    await expect(vaultTransport.create(vault)).rejects.toThrow('mogelijk onbekend');
+    const reopened = await unlockWithRecoveryCode((await vaultTransport.read())!, recoveryCode);
+    const proof = await encryptRecord(dek, 'groei', 'abcdefghijklmnopqrstuv', 1, { value: 'synthetisch' });
+    expect(await decryptRecord(reopened, proof)).toEqual({ value: 'synthetisch' });
     const synthetic = device([
       { module: 'groei', id: 'local-1', value: { text: 'proef 1' } },
       { module: 'groei', id: 'local-2', value: { text: 'proef 2' } },
@@ -112,6 +126,8 @@ describe('lokale Supabase syncadapter', () => {
     });
     expect(otherVerified.error).toBeNull();
     expect(await new PeSyncTransport(other, otherSignup.data.user!.id).pull(0)).toEqual({ items: [], cursor: 0 });
+    expect(await new PeVaultTransport(other, otherSignup.data.user!.id).read()).toBeNull();
+    await expect(new PeVaultTransport(other, signup.data.user!.id).read()).rejects.toThrow('juiste PE-sessie');
     expect((await other.auth.signOut({ scope: 'local' })).error).toBeNull();
     expect((await client.auth.signOut({ scope: 'local' })).error).toBeNull();
     access.close();
