@@ -112,6 +112,47 @@ export class PeAccount {
     });
   }
 
+  /** Refresh only while the previously verified AAL2 token is still valid. */
+  async refreshSession(): Promise<{ userId: string; expiresAt: number }> {
+    return this.run(async (generation) => {
+      const current = await this.client.auth.getSession();
+      this.assertCurrent(generation);
+      const token = current.data.session?.access_token;
+      if (current.error || !token) {
+        this.access.close();
+        throw new Error('De PE-sessie ontbreekt.');
+      }
+
+      const previous = await this.access.requireAccess(token);
+      this.assertCurrent(generation);
+      const oldClaims = await this.client.auth.getClaims(token);
+      this.assertCurrent(generation);
+      const sessionId = oldClaims.data?.claims.session_id;
+      if (oldClaims.error || typeof sessionId !== 'string' || !sessionId) {
+        this.access.close();
+        throw new Error('De PE-sessie kon niet worden gecontroleerd.');
+      }
+
+      const refreshed = await this.client.auth.refreshSession();
+      this.assertCurrent(generation);
+      const newToken = refreshed.data.session?.access_token;
+      if (refreshed.error || !newToken) throw new Error('De PE-sessie kon niet worden vernieuwd.');
+
+      await this.access.confirmOnline(newToken, async (candidate) => {
+        const verified = await this.verify(candidate);
+        this.assertCurrent(generation);
+        const newClaims = await this.client.auth.getClaims(candidate);
+        this.assertCurrent(generation);
+        if (newClaims.error || newClaims.data?.claims.session_id !== sessionId || verified.userId !== previous.userId) {
+          throw new Error('De vernieuwde PE-sessie hoort niet bij dezelfde gebruiker en sessie.');
+        }
+        return verified;
+      });
+      this.assertCurrent(generation);
+      return this.access.requireAccess(newToken);
+    });
+  }
+
   async signOut(): Promise<void> {
     this.invalidate();
     return this.run(async (generation) => {
