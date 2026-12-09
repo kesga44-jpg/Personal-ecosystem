@@ -2,6 +2,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { TOTP } from 'otpauth';
+import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
 import { createVault, decryptRecord, encryptRecord, unlockWithRecoveryCode } from './crypto';
@@ -9,6 +10,8 @@ import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
 import { createPeAuthClient, peOnlineSessionVerifier } from './peAuth';
 import { PeSyncTransport } from './peSyncTransport';
 import { PeVaultTransport } from './peVaultTransport';
+import { openEncryptedSyncAdapter } from './encryptedSyncAdapter';
+import { openSyncJournal } from './syncJournal';
 import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
@@ -134,6 +137,87 @@ describe('lokale Supabase syncadapter', () => {
     await expect(transport.pull(0)).rejects.toThrow('ontbreekt');
     await expect(verify(token)).rejects.toThrow('gewijzigd');
     await expect(access.requireAccess(token)).rejects.toThrow('online bevestigde');
+  }, 30_000);
+
+  it.skipIf(!url || !key)('herstelt een onderbroken ronde met echte lokale opslag en PE-transport', async () => {
+    const queues = new Map<string, Promise<void>>();
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: async (name: string, _options: LockOptions, operation: () => Promise<unknown>) => {
+          const previous = queues.get(name) ?? Promise.resolve();
+          let release!: () => void;
+          const current = new Promise<void>((resolve) => { release = resolve; });
+          queues.set(name, previous.then(() => current));
+          await previous;
+          try { return await operation(); } finally { release(); }
+        }
+      }
+    });
+    const client = createPeAuthClient(url!, key!);
+    let adapter: Awaited<ReturnType<typeof openEncryptedSyncAdapter>> | undefined;
+    let journal: Awaited<ReturnType<typeof openSyncJournal>> | undefined;
+    try {
+      const signup = await client.auth.signUp({
+        email: `p6-${randomUUID()}@example.invalid`, password: randomBytes(32).toString('base64url')
+      });
+      expect(signup.error).toBeNull();
+      const userId = signup.data.user!.id;
+      const factor = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
+      expect(factor.error).toBeNull();
+      const challenge = await client.auth.mfa.challenge({ factorId: factor.data!.id });
+      expect(challenge.error).toBeNull();
+      const verification = await client.auth.mfa.verify({
+        factorId: factor.data!.id, challengeId: challenge.data!.id,
+        code: new TOTP({ secret: factor.data!.totp.secret }).generate()
+      });
+      expect(verification.error).toBeNull();
+      const { vault, dek } = await createVault('synthetisch kluiswachtwoord');
+      await new PeVaultTransport(client, userId).create(vault);
+      const server = new PeSyncTransport(client, userId);
+      const config = { appId: 'groei', databaseName: 'synthetic-e2e-sync', version: 1, stores: ['items'], migrations: {} };
+      const keyProvider = { getKey: () => dek };
+      adapter = await openEncryptedSyncAdapter([config], keyProvider);
+      journal = await openSyncJournal(userId, keyProvider);
+      await journal.initialize();
+      const id = JSON.stringify(['items', 'synthetisch']);
+      const original = { module: 'groei', id, value: { id: 'synthetisch', text: 'eerste waarde' } };
+      const changed = { ...original, value: { id: 'synthetisch', text: 'nieuwe waarde' } };
+      await adapter.apply(original);
+      expect((await journal.run({ local: adapter, server })).pushed).toBe(1);
+      await adapter.apply(changed);
+      const local = adapter;
+      await expect(journal.run({
+        local,
+        server: {
+          pull: (cursor) => server.pull(cursor),
+          async put(item, expectedVersion) {
+            const result = await server.put(item, expectedVersion);
+            expect(result.ok).toBe(true);
+            await local.apply(original);
+            throw new Error('synthetisch verlies van schrijfbevestiging');
+          }
+        }
+      })).rejects.toThrow('schrijfbevestiging');
+      expect((await journal.read()).inProgress).toBe(true);
+      journal.close();
+      journal = await openSyncJournal(userId, keyProvider);
+      const recovered = await journal.recover({ local, server });
+      expect(recovered.conflicts).toMatchObject([{ module: 'groei', id, local: original.value, server: changed.value }]);
+      expect(await local.list()).toEqual([original]);
+      await journal.resolve({ local, module: 'groei', id, choice: 'local' });
+      expect((await journal.run({ local, server })).pushed).toBe(1);
+      expect((await server.pull(0)).items[0]!.version).toBe(3);
+    } finally {
+      journal?.close();
+      adapter?.close();
+      try {
+        const signedOut = await client.auth.signOut({ scope: 'local' });
+        if (signedOut.error) throw signedOut.error;
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
   }, 30_000);
 
   it.skipIf(!url || !key)('synchroniseert alleen synthetische gegevens met lokale Auth en P-5', async () => {
