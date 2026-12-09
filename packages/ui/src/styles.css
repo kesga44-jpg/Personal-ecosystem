@@ -215,6 +215,21 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: var(--text); background: var(--surface-2); border-radius: 99px; font-size: 12px; font-weight: 650; }
 .chip:hover { background: var(--accent-soft, #eaf3f1); color: var(--accent-dark, #2d675d); }
+.dashboard-page { --dashboard-gap: 18px; }
+.dashboard-page .page-header { align-items: center; padding: 4px 0 8px; }
+.dashboard-page .page-description { max-width: 520px; }
+.dashboard-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dashboard-page .widget-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--dashboard-gap); }
+.dashboard-page .widget { grid-column: span 4; min-height: 190px; background: linear-gradient(180deg, #fff 0%, #fcfdfd 100%); }
+.dashboard-page .widget:nth-child(1), .dashboard-page .widget:nth-child(2), .dashboard-page .widget:nth-child(3) { grid-column: span 4; }
+.dashboard-page .widget:has(.review-table), .dashboard-page .widget:has(.heatmap) { grid-column: span 6; }
+.dashboard-page .widget-hidden { border-style: dashed; }
+
+@media (max-width: 1050px) {
+  .dashboard-page .widget { grid-column: span 6; }
+  .dashboard-page .widget:nth-child(1), .dashboard-page .widget:nth-child(2), .dashboard-page .widget:nth-child(3) { grid-column: span 6; }
+  .dashboard-page .widget:has(.review-table), .dashboard-page .widget:has(.heatmap) { grid-column: span 6; }
+}
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .module-switcher { border-color: #35414a; }
@@ -226,6 +241,11 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
   .mobile-nav-link { min-height: 48px; font-size: 11px; }
   .mobile-nav-link span:first-child { font-size: 19px; }
   .widget-grid { gap: 14px; }
+  .dashboard-page .page-header { align-items: stretch; }
+  .dashboard-actions { width: 100%; justify-content: stretch; }
+  .dashboard-actions .button { flex: 1 1 auto; }
+  .dashboard-page .widget-grid { grid-template-columns: 1fr; gap: 14px; }
+  .dashboard-page .widget, .dashboard-page .widget:nth-child(1), .dashboard-page .widget:nth-child(2), .dashboard-page .widget:nth-child(3), .dashboard-page .widget:has(.review-table), .dashboard-page .widget:has(.heatmap) { grid-column: 1; min-height: 0; }
 }
 
 /* PR 4: dagboek — stemmingkeuze, wisselbare labels en notities */

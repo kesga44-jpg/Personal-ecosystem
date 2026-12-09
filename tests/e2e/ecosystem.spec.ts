@@ -89,10 +89,46 @@ test('modulewisselaar opent Sport en SIDEQUEST op dezelfde origin', async ({ pag
   await switcher.getByRole('link', { name: 'Sport' }).click();
   await expect(page).toHaveURL(`${base}/sport`);
   await expect(page.getByRole('heading', { level: 1, name: 'Sport, op jouw manier.' })).toBeVisible();
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'SIDEQUEST' }).click();
   await expect(page).toHaveURL(`${base}/quest`);
   await page.getByRole('navigation', { name: 'SIDEQUEST navigatie' }).getByRole('link', { name: /Gewoontes/ }).click();
   await expect(page).toHaveURL(`${base}/quest/gewoontes`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+});
+
+test('tabisolatie: directe URL, refresh, back en forward tonen alleen de actieve module', async ({ page }) => {
+  await page.goto(`${base}/kracht/training`);
+  await expect(page).toHaveURL(`${base}/kracht/training`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Kracht' })).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Duur' }).click();
+  await expect(page).toHaveURL(`${base}/duur`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${base}/kracht/training`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(`${base}/duur`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await page.reload();
+  await expect(page).toHaveURL(`${base}/duur`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+});
+
+test('mobiele modulewisselaar toont en navigeert alleen naar de actieve pagina', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/voeding`);
+  await expect(page.getByRole('navigation', { name: 'Modules' }).first()).toBeVisible();
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Dagboek' }).click();
+  await expect(page).toHaveURL(`${base}/dagboek`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await page.reload();
+  await expect(page).toHaveURL(`${base}/dagboek`);
+  await expect(page.locator('.widget-grid')).toHaveCount(0);
 });
 
 test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na herstart', async ({ page }) => {
@@ -205,6 +241,18 @@ test('widgets aanpassen: verbergen blijft bewaard', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Punten' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Streaks' })).toBeVisible();
+});
+
+test('widgets aanpassen: standaardindeling herstellen', async ({ page }) => {
+  await page.goto(base);
+  await page.getByRole('button', { name: 'Widgets aanpassen' }).click();
+  const points = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Punten' }) });
+  await points.getByRole('button', { name: 'Verbergen' }).click();
+  await page.getByRole('button', { name: 'Standaardindeling' }).click();
+  await page.getByRole('button', { name: 'Klaar' }).click();
+  await expect(page.getByRole('heading', { name: 'Punten' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Punten' })).toBeVisible();
 });
 
 test('dashboard: blokken voor Groei, Kennis, Financiën en maaltijdplanning tonen alleen tellers en zijn uit te zetten', async ({ page }) => {
