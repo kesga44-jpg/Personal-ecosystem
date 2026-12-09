@@ -17,6 +17,7 @@
     "@ecosystem/sportapp": "*",
     "@ecosystem/storage": "*",
     "@ecosystem/ui": "*",
+    "@supabase/supabase-js": "2.119.2",
     "fit-file-parser": "6.2.7",
     "leaflet": "1.9.4",
     "react": "^19.1.1",
