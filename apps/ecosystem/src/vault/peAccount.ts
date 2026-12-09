@@ -1,0 +1,123 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { peOnlineSessionVerifier } from './peAuth';
+import { SessionAccess } from './sessionAccess';
+
+type AccountCredentials = { email: string; password: string };
+type Factor = { id: string; name: string };
+
+/**
+ * Nog niet aangesloten op de app. TOTP-secrets worden uitsluitend aan de gebruiker getoond;
+ * de caller moet schermtoegang blokkeren en de kluis sluiten zodra toegang vervalt.
+ */
+export class PeAccount {
+  private readonly access = new SessionAccess();
+  private readonly verify;
+  private generation = 0;
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly client: SupabaseClient) {
+    this.verify = peOnlineSessionVerifier(client);
+  }
+
+  private run<T>(action: (generation: number) => Promise<T>): Promise<T> {
+    const generation = this.generation;
+    const operation = this.queue.then(async () => {
+      this.assertCurrent(generation);
+      return action(generation);
+    });
+    this.queue = operation.then(() => undefined, () => undefined);
+    return operation;
+  }
+
+  private assertCurrent(generation: number): void {
+    if (generation !== this.generation) throw new Error('De PE-accountsessie is intussen gewijzigd.');
+  }
+
+  private invalidate(): void {
+    this.generation += 1;
+    this.access.close();
+  }
+
+  async signUp(credentials: AccountCredentials): Promise<{ emailConfirmationRequired: boolean }> {
+    this.invalidate();
+    return this.run(async (generation) => {
+      const { data, error } = await this.client.auth.signUp(credentials);
+      this.assertCurrent(generation);
+      if (error || !data.user) throw new Error('Het PE-account kon niet worden aangemaakt.');
+      return { emailConfirmationRequired: data.session === null };
+    });
+  }
+
+  async signIn(credentials: AccountCredentials): Promise<void> {
+    this.invalidate();
+    return this.run(async (generation) => {
+      const { data, error } = await this.client.auth.signInWithPassword(credentials);
+      this.assertCurrent(generation);
+      if (error || !data.session) throw new Error('Aanmelden bij het PE-account is mislukt.');
+    });
+  }
+
+  async factors(): Promise<Factor[]> {
+    return this.run(async (generation) => {
+      const { data, error } = await this.client.auth.mfa.listFactors();
+      this.assertCurrent(generation);
+      if (error || !data) throw new Error('De TOTP-factoren konden niet worden opgehaald.');
+      return data.totp.filter((factor) => factor.status === 'verified')
+        .map((factor) => ({ id: factor.id, name: factor.friendly_name ?? 'Authenticator' }));
+    });
+  }
+
+  async enrollTotp(): Promise<{ id: string; secret: string; uri: string }> {
+    return this.run(async (generation) => {
+      const factors = await this.client.auth.mfa.listFactors();
+      this.assertCurrent(generation);
+      if (factors.error || !factors.data) throw new Error('De TOTP-factoren konden niet worden opgehaald.');
+      if (factors.data.totp.some((factor) => factor.status === 'verified')) {
+        throw new Error('Gebruik eerst een bestaande TOTP-factor.');
+      }
+      const { data, error } = await this.client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Personal Ecosystem' });
+      this.assertCurrent(generation);
+      if (error || !data?.id || !data.totp.secret || !data.totp.uri) throw new Error('TOTP instellen is mislukt.');
+      return { id: data.id, secret: data.totp.secret, uri: data.totp.uri };
+    });
+  }
+
+  async verifyTotp(factorId: string, code: string): Promise<{ userId: string; expiresAt: number }> {
+    if (!factorId || !/^\d{6}$/.test(code)) throw new Error('Vul de zescijferige TOTP-code in.');
+    return this.run(async (generation) => {
+      this.access.close();
+      const challenge = await this.client.auth.mfa.challenge({ factorId });
+      this.assertCurrent(generation);
+      if (challenge.error || !challenge.data) throw new Error('De TOTP-controle kon niet worden gestart.');
+      const verified = await this.client.auth.mfa.verify({ factorId, challengeId: challenge.data.id, code });
+      this.assertCurrent(generation);
+      if (verified.error || !verified.data?.access_token) throw new Error('De TOTP-code kon niet worden bevestigd.');
+      await this.access.confirmOnline(verified.data.access_token, this.verify);
+      this.assertCurrent(generation);
+      return this.access.requireAccess(verified.data.access_token);
+    });
+  }
+
+  async requireAccess(): Promise<{ userId: string; expiresAt: number }> {
+    return this.run(async (generation) => {
+      const session = await this.client.auth.getSession();
+      this.assertCurrent(generation);
+      if (session.error || !session.data.session) {
+        this.access.close();
+        throw new Error('De PE-sessie ontbreekt.');
+      }
+      const result = await this.access.requireAccess(session.data.session.access_token);
+      this.assertCurrent(generation);
+      return result;
+    });
+  }
+
+  async signOut(): Promise<void> {
+    this.invalidate();
+    return this.run(async (generation) => {
+      const { error } = await this.client.auth.signOut({ scope: 'local' });
+      this.assertCurrent(generation);
+      if (error) throw new Error('De PE-sessie kon niet worden beëindigd.');
+    });
+  }
+}

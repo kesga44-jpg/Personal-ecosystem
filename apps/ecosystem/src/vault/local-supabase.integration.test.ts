@@ -10,6 +10,7 @@ import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
 import { createPeAuthClient, peOnlineSessionVerifier } from './peAuth';
 import { PeSyncTransport } from './peSyncTransport';
 import { PeVaultTransport } from './peVaultTransport';
+import { PeAccount } from './peAccount';
 import { openEncryptedSyncAdapter } from './encryptedSyncAdapter';
 import { openSyncJournal } from './syncJournal';
 import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
@@ -53,6 +54,56 @@ describe('lokale Supabase syncadapter', () => {
     expect(() => createPeAuthClient('https://example.invalid', serviceKey)).toThrow('publieke');
     expect(() => peOnlineSessionVerifier(createClient('https://example.invalid', 'x'))).toThrow('PE-authclient');
   });
+
+  it.skipIf(!url || !key)('maakt een PE-account, stelt TOTP in en meldt opnieuw aan', async () => {
+    const client = createPeAuthClient(url!, key!);
+    const account = new PeAccount(client);
+    const credentials = { email: `p6-${randomUUID()}@example.invalid`, password: randomBytes(32).toString('base64url') };
+    try {
+      expect(await account.signUp(credentials)).toEqual({ emailConfirmationRequired: false });
+      await expect(account.requireAccess()).rejects.toThrow('online bevestigde');
+      expect(await account.factors()).toEqual([]);
+      const factor = await account.enrollTotp();
+      await expect(account.verifyTotp(factor.id, 'geen-code')).rejects.toThrow('zescijferige');
+      const totp = new TOTP({ secret: factor.secret });
+      const firstSession = await account.verifyTotp(factor.id, totp.generate());
+      expect(await account.requireAccess()).toEqual(firstSession);
+      await expect(account.enrollTotp()).rejects.toThrow('bestaande TOTP');
+      await account.signOut();
+      await expect(account.requireAccess()).rejects.toThrow('ontbreekt');
+      await account.signIn(credentials);
+      await expect(account.requireAccess()).rejects.toThrow('online bevestigde');
+      expect((await account.factors()).map((item) => item.id)).toContain(factor.id);
+      const nextSession = await account.verifyTotp(factor.id, totp.generate());
+      expect(nextSession.userId).toBe(firstSession.userId);
+      expect(await account.requireAccess()).toEqual(nextSession);
+
+      const getUser = client.auth.getUser.bind(client.auth);
+      let start!: () => void;
+      let finish!: () => void;
+      const entered = new Promise<void>((resolve) => { start = resolve; });
+      const blocked = new Promise<void>((resolve) => { finish = resolve; });
+      const spy = vi.spyOn(client.auth, 'getUser').mockImplementation(async (token) => {
+        start();
+        await blocked;
+        return getUser(token);
+      });
+      try {
+        const verification = account.verifyTotp(factor.id, totp.generate());
+        await entered;
+        const logout = account.signOut();
+        finish();
+        await expect(verification).rejects.toThrow('gewijzigd');
+        await logout;
+        await expect(account.requireAccess()).rejects.toThrow('ontbreekt');
+      } finally {
+        finish();
+        spy.mockRestore();
+      }
+    } finally {
+      await account.signOut();
+    }
+  }, 30_000);
 
   it.skipIf(!url || !key)('bevestigt de exacte PE-sessie en TOTP online', async () => {
     const client = createPeAuthClient(url!, key!);
