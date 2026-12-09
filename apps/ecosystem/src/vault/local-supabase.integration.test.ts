@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { LocalSupabaseSync, localSyncClient } from '../../../../tools/p5-integration/local-sync';
 import { decryptRecord, encryptRecord } from './crypto';
 import { SessionAccess, type OnlineSessionVerifier } from './sessionAccess';
+import { createPeAuthClient, peOnlineSessionVerifier } from './peAuth';
 import { canonicalJson, emptySyncState, syncOnce, type LocalAdapter, type LocalRecord } from './sync';
 
 const url = process.env.P5_LOCAL_URL;
@@ -37,6 +38,45 @@ describe('lokale Supabase syncadapter', () => {
     expect(() => localSyncClient('http://localhost.example.invalid', 'x')).toThrow(/loopback/);
     expect(() => new LocalSupabaseSync(createClient('https://example.invalid', 'x'), 'synthetisch')).toThrow(/lokale synctestclient/);
   });
+
+  it('weigert onveilige endpoints en niet-PE-authclients', () => {
+    expect(() => createPeAuthClient('http://example.invalid', 'x')).toThrow('endpoint');
+    expect(() => createPeAuthClient('http://localhost.example.invalid', 'x')).toThrow('endpoint');
+    expect(() => createPeAuthClient('https://example.invalid/path', 'x')).toThrow('endpoint');
+    expect(() => createPeAuthClient('https://example.invalid', 'sb_secret_example')).toThrow('publieke');
+    const serviceKey = `e30.${btoa(JSON.stringify({ role: 'service_role' }))}.eA`;
+    expect(() => createPeAuthClient('https://example.invalid', serviceKey)).toThrow('publieke');
+    expect(() => peOnlineSessionVerifier(createClient('https://example.invalid', 'x'))).toThrow('PE-authclient');
+  });
+
+  it.skipIf(!url || !key)('bevestigt de exacte PE-sessie en TOTP online', async () => {
+    const client = createPeAuthClient(url!, key!);
+    const credentials = { email: `p6-${randomUUID()}@example.invalid`, password: randomBytes(32).toString('base64url') };
+    const signup = await client.auth.signUp(credentials);
+    expect(signup.error).toBeNull();
+    expect(signup.data.session).not.toBeNull();
+    const access = new SessionAccess();
+    const verify = peOnlineSessionVerifier(client);
+    await expect(access.confirmOnline(signup.data.session!.access_token, verify)).rejects.toThrow('aal2');
+    const factor = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'synthetische test' });
+    expect(factor.error).toBeNull();
+    const challenge = await client.auth.mfa.challenge({ factorId: factor.data!.id });
+    expect(challenge.error).toBeNull();
+    const verified = await client.auth.mfa.verify({
+      factorId: factor.data!.id,
+      challengeId: challenge.data!.id,
+      code: new TOTP({ secret: factor.data!.totp.secret }).generate()
+    });
+    expect(verified.error).toBeNull();
+    const token = verified.data!.access_token;
+    await access.confirmOnline(token, verify);
+    expect(await access.requireAccess(token)).toMatchObject({ userId: signup.data.user!.id });
+    await expect(verify(signup.data.session!.access_token)).rejects.toThrow('gewijzigd');
+    expect((await client.auth.signOut({ scope: 'local' })).error).toBeNull();
+    access.close();
+    await expect(verify(token)).rejects.toThrow('gewijzigd');
+    await expect(access.requireAccess(token)).rejects.toThrow('online bevestigde');
+  }, 30_000);
 
   it.skipIf(!url || !key)('synchroniseert alleen synthetische gegevens met lokale Auth en P-5', async () => {
     const client = localSyncClient(url!, key!);
