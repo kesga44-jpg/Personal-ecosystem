@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 3 (ADR 0033): tien zelfstandige apps met eigen manifest en scope, PNG- en apple-touch-iconen, eigen HTML-startpagina en eigen service worker met eigen cache; een app toont alleen de link terug naar het dashboard; architectuurtest voor de grenzen tussen apps; lokaal logboek, globale foutopvang en `ErrorBoundary`; geheugen-testadapter met contracttest voor `LocalDatabase`; `AppShell`-statusbalk, `DataTable` en `Toast` in `packages/ui`.
 - P-6 lokaal: `PeAccount.refreshSession()` vernieuwt een nog geldig, eerder bevestigd `aal2`-token en accepteert het nieuwe token pas na online controle van dezelfde gebruiker, sessie en assurance. Getest tegen een tijdelijke lokale Supabase-stack met synthetische accounts; nog niet aangesloten op de app of productie.
 - P-6 lokaal, openstaande invoer (ADR 0031 § 3): ook budgetten, categorieën, inkomstenbronnen, scenario's (Financiën), geplande maaltijden, ingrediëntregels en *Gegeten registreren* (Voeding) en het Kennis-logboek bewaren niet-opgeslagen invoer bij vergrendelen als concept. Alle formulieren doen nu mee.
 - CI: `npm run test:p5` (PostgreSQL-simulatie van het schema `pe`) draait nu mee in de workflow `ci`.

@@ -19,7 +19,7 @@ Alle apps draaien op de Worker `pe-hub` (één origin), elk met eigen entrypoint
 | SIDEQUEST | `/quest` | `quest` · `personal-ecosystem-sidequest` | Doelen en gewoontes komen uit Groei (K-A) |
 | Lichaam & Dagboek | `/lichaam` | `lichaam`, `dagboek` · `-lichaam`, `-dagboek` | |
 
-Afwijking van de huidige zeven installatie-identiteiten: Kennis, Kracht en Duur worden eigen apps, conform het masterplan. **Te bevestigen door Kees**; het alternatief is de huidige zeven te houden (Groei & Kennis en Sport met Kracht/Duur gebundeld).
+Afwijking van de huidige zeven installatie-identiteiten: Kennis, Kracht en Duur worden eigen apps, conform het masterplan. Bevestigd door Kees: tien apps.
 
 ## 2. Origin, URL en deployment
 
