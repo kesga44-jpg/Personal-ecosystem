@@ -101,6 +101,8 @@ personal-ecosystem/              (nieuwe repo; deze documentatie staat in de roo
 
 ### 3.4 Hosting en origins
 
+> **Sinds [ADR 0033](docs/adr/0033-zelfstandige-apps-op-een-origin.md)** draait Personal Ecosystem als tien zelfstandige apps op één origin: elk met eigen scope (`/groei/`), startpagina, manifest, service worker en cache. Gegevens blijven per app gescheiden door conventie en architectuurtests; padscope isoleert IndexedDB niet. Zie [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md).
+
 Apps die op dezelfde origin draaien (bijv. `gebruiker.github.io/app1` en `/app2`) delen `localStorage`, cookies-scope en service-worker-scope. Een kwetsbaarheid in de ene app raakt dan de tokens van de andere.
 
 **Besluit (B-5, ADR 0005):** elke nieuwe app krijgt een **eigen origin** via een apart Cloudflare Pages-project:

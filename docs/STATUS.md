@@ -4,7 +4,7 @@ Stand: account- en poortstatus bijgewerkt op 8 december 2026; overige module- en
 
 ## Wat werkt (lokaal, zonder account)
 
-Eén app op één origin (ADR 0020), los te installeren als zeven apps (optie A): Personal Ecosystem (dashboard), Groei & Kennis, Financiën, Voeding, Sport (met Kracht en Duur), SIDEQUEST en Lichaam & Dagboek. Alle gegevens staan in IndexedDB op het apparaat.
+Eén origin met tien zelfstandige apps, elk met eigen manifest, scope, startpagina (`/groei/`, `/quest/`, …), service worker en cache ([ADR 0033](adr/0033-zelfstandige-apps-op-een-origin.md), herziet ADR 0020 § 1): Personal Ecosystem (dashboard), Groei, Kennis & Ontwikkeling, Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek. Alle gegevens staan in IndexedDB op het apparaat.
 
 | Module | Inhoud |
 |---|---|
@@ -17,6 +17,18 @@ Eén app op één origin (ADR 0020), los te installeren als zeven apps (optie A)
 | SIDEQUEST | Quests en beloningen; doelen en gewoontes komen uit Groei (K-A) |
 | Lichaam, Dagboek | Metingen en profiel; dagboek met stemming en zoeken |
 | Back-up | Centrale export van alle modules met controlegetal; herstel met terugval als een module faalt |
+
+## Voortgang masterplan (herbouw)
+
+| Fase | Status |
+|---|---|
+| 0 Projectaudit | ✅ geaccepteerd |
+| 1 Architectuur | ✅ geaccepteerd (ADR 0033, [architectuur](PROJECT_ARCHITECTURE.md)) |
+| 2 Ontwerp | ✅ geaccepteerd ([ontwerp](PROJECT_DESIGN.md), [wireframes](design/index.html)) |
+| 3 Technische basis | 🔧 in uitvoering: tien apps met eigen manifest, scope, HTML, iconen en service worker; architectuurtest; foutafhandeling en logboek; opslagcontract met testadapter; gedeelde UI-componenten. Open: verificatie op iOS en Safari en acceptatie door de eigenaar |
+| 4–7 | Niet gestart |
+
+Bekende beperking: `/dagboek` valt onder Lichaam & Dagboek maar buiten de scope `/lichaam/`; de eigen service worker beheert die pagina pas na een besluit over het pad.
 
 ## Accounts en versleuteling (poorten ADR 0021)
 

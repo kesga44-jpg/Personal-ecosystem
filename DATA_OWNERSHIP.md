@@ -9,7 +9,7 @@ Twee soorten eigendom:
 
 ### Huidige implementatie in deze monorepo
 
-Na [ADR 0020](docs/adr/0020-een-app-met-modules.md) draaien alle modules in één app op één origin. Elke module schrijft alleen in de eigen database.
+Na [ADR 0020](docs/adr/0020-een-app-met-modules.md) draaien alle modules in één app op één origin. Elke module schrijft alleen in de eigen database. Sinds [ADR 0033](docs/adr/0033-zelfstandige-apps-op-een-origin.md) zijn de modules tien zelfstandige apps op één origin; dat verandert het eigenaarschap niet, en de architectuurtest bewaakt de importgrenzen.
 
 | Module | Lokale bron van waarheid | Wat andere modules mogen lezen (leescontract) |
 |---|---|---|

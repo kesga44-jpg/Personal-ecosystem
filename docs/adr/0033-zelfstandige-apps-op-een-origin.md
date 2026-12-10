@@ -1,6 +1,6 @@
 # ADR 0033 — Zelfstandige apps op één origin (per-app pad, scope en entrypoint)
 
-- **Status:** voorgesteld (2026-12-10); wordt geaccepteerd na schriftelijke goedkeuring door Kees (fase-1-poort)
+- **Status:** geaccepteerd (2026-12-10; goedgekeurd door Kees als fase-1-poort, gemerged in #136)
 - **Besluit-ID:** B-33
 - **Herziet:** [ADR 0020](0020-een-app-met-modules.md) § 1 (één installeerbare app met modules). ADR 0020 § 2–5 (gegevens per module, back-up, privacy, overgang) blijven gelden.
 - **Past aan:** [ADR 0023](0023-modulestructuur-groei-kennis-financien-voetbal-reizen.md) § 1 ("geen tweede app"): er komen geen extra services of Workers, wel zelfstandige apps binnen `apps/ecosystem`.

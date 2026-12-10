@@ -28,7 +28,7 @@ De schema's `hub`, `sport`, `quest` en eventuele buckets zijn alleen ontworpen; 
 
 ## Per app
 
-> **Sinds [ADR 0020](docs/adr/0020-een-app-met-modules.md) (2026-11-16)** worden Hub, Sportapp en SIDEQUEST modules van één app `ecosystem` op één origin. Voeding en lichaamsmetingen verhuizen van de Sportapp naar eigen modules. De paden `apps/hub`, `apps/sportapp` en `apps/sidequest` blijven bestaan tot de overgang in ADR 0020 § 5 is afgerond.
+> **Sinds [ADR 0020](docs/adr/0020-een-app-met-modules.md) (2026-11-16)** worden Hub, Sportapp en SIDEQUEST modules van één app `ecosystem` op één origin. Voeding en lichaamsmetingen verhuizen van de Sportapp naar eigen modules. **Sinds [ADR 0033](docs/adr/0033-zelfstandige-apps-op-een-origin.md)** zijn er tien zelfstandige apps op die ene origin (dashboard, Groei, Kennis, Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST, Lichaam & Dagboek), elk met eigen scope, startpagina en service worker; de modulegrenzen uit dit register blijven gelden. De paden `apps/hub`, `apps/sportapp` en `apps/sidequest` blijven bestaan tot de overgang in ADR 0020 § 5 is afgerond.
 
 ### Samen Thuis (`samen-thuis`)
 
