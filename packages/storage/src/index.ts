@@ -92,7 +92,7 @@ export async function runStorageAction(
   return true;
 }
 
-function assertRecoverySnapshot(config: LocalDatabaseConfig, snapshot: DatabaseRecoverySnapshot, encrypted: boolean): void {
+export function assertRecoverySnapshot(config: LocalDatabaseConfig, snapshot: DatabaseRecoverySnapshot, encrypted: boolean): void {
   const expectedStores = [...config.stores].sort();
   const actualStores = Object.keys(snapshot.stores ?? {}).sort();
   if (
