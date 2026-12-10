@@ -30,3 +30,9 @@ Geen productie-, Cloudflare- of Supabase-wijzigingen. Geen echte Notion-gegevens
 ## Volgorde
 
 5.1 → 5.2 → 5.3 (metingen en reparaties), daarna 5.4 → 5.5 → 5.7 → 5.8, dan 5.6 en 5.9, tot slot 5.10.
+
+## Voortgang
+
+| Pakket | Stand |
+|---|---|
+| 5.1–5.3 | Gemeten met `tests/e2e/quality.spec.ts`: 20 schermen (alle tien apps en hun hoofdbestemmingen) op mobiel, tablet en desktop zonder horizontaal scrollen en zonder paginafouten (60 controles), plus axe (WCAG 2 A/AA) zonder ernstige of kritieke overtredingen (20 controles). Axe vond kleurcontrast in de actieve navigatie, labels en gedempte tekst; die zijn in de gedeelde stijl (`packages/ui`) hersteld. Toetsenbord- en focuscontrole van formulieren en lichtere axe-niveaus (moderate, minor) volgen nog. |

@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 5 (kwaliteit): e2e-controle `quality.spec.ts` (responsive en axe-toegankelijkheid voor alle apps); kleurcontrast van actieve navigatie, eyebrow, beschrijvingen en gedempte tekst verbeterd; nieuwe dev-afhankelijkheid `@axe-core/playwright`.
+
 - Fase 4 (Export): per app exporteren op de Back-up-pagina (één bestand per module, gevalideerd); herstellen gaat via bestaande Herstellen en vervangt alleen die module.
 - Fase 4 (Lichaam & Dagboek): één app met Vandaag, Metingen, Dagboek, Profiel; Dagboek staat nu op `/lichaam/dagboek` (oud adres `/dagboek` stuurt door) en valt binnen de scope van Lichaam; het dashboard toont geen aparte Dagboek-tegel meer.
 - Fase 4 (Duur Analyse): hoofdnavigatie Trainingen, Import, Analyse; nieuw scherm met minuten en kilometers per week en totalen per sport.
