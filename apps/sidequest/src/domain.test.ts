@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  availablePoints,
+  pointsSpent,
+  redeemReward,
+  validateReward,
+  type Reward,
   advanceQuest,
   defaultSportLink,
   sportPointDays,
@@ -272,3 +277,28 @@ describe('koppeling Sport → SIDEQUEST', () => {
   });
 });
 
+
+describe('beloningen', () => {
+  const reward: Reward = { id: 'r1', title: 'Film kijken', cost: 50, createdAt: '2026-12-01T10:00:00.000Z', redemptions: [] };
+
+  it('wisselt in tegen de prijs en houdt het moment vast', () => {
+    const next = redeemReward(reward, 80, 'x1', '2026-12-02T10:00:00.000Z');
+    expect(next.redemptions).toEqual([{ id: 'x1', at: '2026-12-02T10:00:00.000Z', cost: 50 }]);
+    expect(pointsSpent([next])).toBe(50);
+    expect(availablePoints(80, [next])).toBe(30);
+  });
+
+  it('weigert inwisselen zonder genoeg punten en een ongeldige prijs', () => {
+    expect(() => redeemReward(reward, 49, 'x1')).toThrow('genoeg punten');
+    expect(() => validateReward({ title: ' ', cost: 5 })).toThrow();
+    expect(() => validateReward({ title: 'Iets', cost: 0 })).toThrow();
+    expect(() => validateReward({ title: 'Iets', cost: 1.5 })).toThrow();
+  });
+
+  it('accepteert oude back-ups zonder beloningen en weigert ongeldige beloningen', () => {
+    const stores = { goals: [], habits: [], habitChecks: [], quests: [] };
+    expect(() => validateSidequestBackup({ stores })).not.toThrow();
+    expect(() => validateSidequestBackup({ stores: { ...stores, rewards: [reward] } })).not.toThrow();
+    expect(() => validateSidequestBackup({ stores: { ...stores, rewards: [{ ...reward, cost: -1 }] } })).toThrow('beloningen');
+  });
+});

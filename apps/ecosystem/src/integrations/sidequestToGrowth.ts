@@ -108,7 +108,7 @@ function asGrowthCheck(input: unknown): GrowthHabitCheck {
 
 function requireSidequestExport(input: unknown): SidequestExport {
   if (!isRecord(input) || input.format !== 'personal-ecosystem-local-data' || input.appId !== 'sidequest' ||
-      ![1, 2].includes(input.schemaVersion as number) || !isRecord(input.stores)) {
+      ![1, 2, 3].includes(input.schemaVersion as number) || !isRecord(input.stores)) {
     throw new Error('De SIDEQUEST-back-up heeft geen geldig formaat.');
   }
   for (const store of ['goals', 'habits', 'habitChecks'] as const) {
