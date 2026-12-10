@@ -71,11 +71,19 @@ const navigation = [
   { to: '/transacties', label: 'Transacties', icon: '⇅' },
   { to: '/budgetten', label: 'Budgetten', icon: '◫' },
   { to: '/spaarpotten', label: 'Spaarpotten', icon: '◎' },
-  { to: '/rapportage', label: 'Rapportage', icon: '▤' },
-  { to: '/money-manual', label: 'Money Manual', icon: '✎' },
-  { to: '/beleggingsplan', label: 'Investment Plan', icon: '↗' },
-  { to: '/instellingen', label: 'Categorieën', icon: '⚙' }
+  { to: '/beleggingsplan', label: 'Plan', icon: '↗' }
 ];
+
+/** Rapportage, Money Manual en Categorieën staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit het Overzicht. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/rapportage">▤ Rapportage</Link>
+      <Link className="chip" to="/money-manual">✎ Money Manual</Link>
+      <Link className="chip" to="/instellingen">⚙ Categorieën</Link>
+    </div>
+  );
+}
 
 const UNAVAILABLE = 'Niet meer beschikbaar';
 const SECTION_LABEL: Record<ManualSectionId, string> = {
@@ -261,6 +269,7 @@ function OverviewPage({ data }: { data: Data }) {
         description="Persoonlijke inkomsten, uitgaven, budgetten, spaarpotten, het Money Manual en je Investment Plan. Huishoudfinanciën en vermogensbeheer staan in Samen Thuis."
         action={<Link className="button button-primary" to="/transacties?nieuw=1">＋ Transactie</Link>}
       />
+      <SecondaryLinks />
       <div className="grid grid-4">
         <Metric label="Inkomsten deze maand" value={formatEuros(t.inCents)} note={formatMonth(month)} />
         <Metric label="Uitgaven deze maand" value={formatEuros(t.outCents)} note={`${monthly.filter((x) => x.kind === 'planned').length} gepland, telt niet mee`} />
