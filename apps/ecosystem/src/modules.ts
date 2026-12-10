@@ -38,8 +38,13 @@ export function moduleForPath(pathname: string): ModuleId {
   return 'dashboard';
 }
 
+/**
+ * Zelfstandige apps (ADR 0033): het dashboard is het startpunt en toont alle apps; een andere app toont
+ * alleen de weg terug naar het dashboard, zodat hij niet als tabblad van één generieke app aanvoelt.
+ */
 export function moduleLinksFor(active: ModuleId): ModuleLink[] {
-  return modules.map((module) => ({
+  const visible = active === 'dashboard' || active === 'backup' ? modules : modules.filter((module) => module.id === 'dashboard');
+  return visible.map((module) => ({
     href: module.path,
     label: module.label,
     icon: module.icon,
