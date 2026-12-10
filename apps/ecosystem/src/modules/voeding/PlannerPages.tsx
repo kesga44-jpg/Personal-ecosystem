@@ -571,3 +571,33 @@ export function ShoppingPage({ data }: { data: PlannerData }) {
     </div>
   );
 }
+
+/** Overzicht van de afgeleide boodschappenlijsten, één per eigen plan; er wordt niets opgeslagen (K-D). */
+export function ShoppingOverviewPage({ data }: { data: PlannerData }) {
+  const plans = [...data.plans].sort((a, b) => b.from.localeCompare(a.from));
+  return (
+    <div className="stack">
+      <PageHeader eyebrow="Voeding" title="Boodschappen" description="Afgeleid uit je eigen planning en elke keer opnieuw berekend. Het gedeelde weekmenu en opgeslagen boodschappenlijsten staan in Samen Thuis." />
+      <Card>
+        {plans.length ? (
+          <div className="list">
+            {plans.map((plan) => {
+              const meals = mealsOfPlan(plan.id, data.meals);
+              const items = shoppingList(meals, data);
+              return (
+                <div className="list-item" key={plan.id}>
+                  <div>
+                    <p className="item-title"><Link to={`/planning/${plan.id}/boodschappen`}>{plan.name}</Link></p>
+                    <p className="item-subtitle">{formatDay(plan.from)} t/m {formatDay(plan.to)} · {items.length} {items.length === 1 ? 'ingrediënt' : 'ingrediënten'} voor {meals.length} {meals.length === 1 ? 'maaltijd' : 'maaltijden'}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState title="Nog geen plannen">Maak eerst een plan onder Plannen; de boodschappenlijst volgt daaruit. <Link to="/planning?nieuw=1">Plan maken</Link></EmptyState>
+        )}
+      </Card>
+    </div>
+  );
+}

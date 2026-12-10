@@ -36,6 +36,7 @@ for (const [path, text] of [
   ['/voeding/recepten', 'Recepten'],
   ['/voeding/recepten/nieuw', 'Nieuw recept'],
   ['/voeding/producten', 'Ingrediënten'],
+  ['/voeding/boodschappen', 'Boodschappen'],
   ['/kracht', 'Krachttraining'],
   ['/kracht/schemas', 'Schema’s'],
   ['/kracht/oefeningen', 'Oefeningen'],
@@ -965,6 +966,20 @@ test('Voeding: ingrediënt aanvullen, recept met berekende waarden, registreren 
   await page.getByRole('combobox', { name: /^Label/ }).selectOption('snel');
   await expect(page.getByRole('link', { name: 'Overnight oats' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Voeding: Boodschappen toont per plan de afgeleide lijst en een lege toestand zonder plannen', async ({ page }) => {
+  await page.goto(`${base}/voeding/boodschappen`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Boodschappen' })).toBeVisible();
+  await expect(page.getByText('Nog geen plannen')).toBeVisible();
+  await page.getByRole('link', { name: 'Plan maken' }).click();
+  await page.getByLabel('Naam van het plan').fill('Testweek');
+  await page.getByRole('button', { name: 'Plan opslaan' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Testweek' })).toBeVisible();
+  await page.goto(`${base}/voeding/boodschappen`);
+  await expect(page.locator('.list-item').filter({ hasText: 'Testweek' })).toContainText('0 ingrediënten voor 0 maaltijden');
+  await page.getByRole('link', { name: 'Testweek' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Boodschappenlijst' })).toBeVisible();
 });
 
 test('Voeding: persoonlijke planning met recept en losse ingrediënten, dag herhalen, gegeten registreren en afgeleide boodschappenlijst', async ({ page }) => {
