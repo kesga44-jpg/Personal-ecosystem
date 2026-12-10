@@ -59,6 +59,23 @@ export const MAX_QUEST_STEPS = 30;
 
 export const HABIT_POINTS_PER_CHECK = 5;
 
+/** Een zelfgekozen beloning met een prijs in punten. Inwisselen kost punten; het level blijft op verdiende punten gebaseerd. */
+export interface Redemption {
+  id: string;
+  at: string;
+  cost: number;
+}
+
+export interface Reward {
+  id: string;
+  title: string;
+  cost: number;
+  createdAt: string;
+  redemptions: Redemption[];
+}
+
+export const MAX_REWARD_COST = 100_000;
+
 /** Punten per dag met minstens één training uit Sport, Kracht of Duur, als de koppeling aan staat (PR 11). */
 export const SPORT_POINTS_PER_DAY = 10;
 
@@ -119,6 +136,32 @@ export function validateSidequestBackup(input: unknown): void {
         !(link.since === null || validDate(link.since)) || (link.enabled && link.since === null)
       ) {
         throw new Error('SIDEQUEST-back-up bevat ongeldige instellingen.');
+      }
+    }
+  }
+
+  // Sinds schema 3; oudere back-ups hebben geen beloningen.
+  const rewards = stores.rewards;
+  if (rewards !== undefined) {
+    if (!Array.isArray(rewards)) throw new Error('SIDEQUEST-back-up bevat ongeldige beloningen.');
+    for (const value of rewards) {
+      const reward = value as Partial<Reward> | null;
+      if (
+        !reward || typeof reward !== 'object' || typeof reward.id !== 'string' || !reward.id ||
+        !validTimestamp(reward.createdAt) || !Array.isArray(reward.redemptions)
+      ) throw new Error('SIDEQUEST-back-up bevat ongeldige beloningen.');
+      try {
+        validateReward({ title: reward.title as string, cost: reward.cost as number });
+      } catch {
+        throw new Error('SIDEQUEST-back-up bevat ongeldige beloningen.');
+      }
+      const ids = new Set<string>();
+      for (const redemption of reward.redemptions) {
+        if (
+          !redemption || typeof redemption !== 'object' || typeof redemption.id !== 'string' || !redemption.id || ids.has(redemption.id) ||
+          !validTimestamp(redemption.at) || !Number.isInteger(redemption.cost) || redemption.cost < 1 || redemption.cost > MAX_REWARD_COST
+        ) throw new Error('SIDEQUEST-back-up bevat ongeldige beloningen.');
+        ids.add(redemption.id);
       }
     }
   }
@@ -379,6 +422,26 @@ export function calculatePoints(checks: HabitCheck[], quests: Quest[], sportDays
     0
   );
   return habitPoints + questPoints;
+}
+
+export function pointsSpent(rewards: Reward[]): number {
+  return rewards.reduce((sum, reward) => sum + reward.redemptions.reduce((inner, redemption) => inner + redemption.cost, 0), 0);
+}
+
+/** Verdiende punten min ingewisselde punten; kan negatief zijn als verdiende punten later wegvallen (bijv. koppeling uit). */
+export function availablePoints(earned: number, rewards: Reward[]): number {
+  return earned - pointsSpent(rewards);
+}
+
+export function validateReward(reward: Pick<Reward, 'title' | 'cost'>): void {
+  if (typeof reward.title !== 'string' || !reward.title.trim() || reward.title.length > 100 || !Number.isInteger(reward.cost) || reward.cost < 1 || reward.cost > MAX_REWARD_COST) {
+    throw new Error('Controleer de beloning: naam (max. 100 tekens) en een prijs van 1 tot 100.000 punten.');
+  }
+}
+
+export function redeemReward(reward: Reward, available: number, id: string, now = new Date().toISOString()): Reward {
+  if (available < reward.cost) throw new Error('Je hebt nog niet genoeg punten voor deze beloning.');
+  return { ...reward, redemptions: [...reward.redemptions, { id, at: now, cost: reward.cost }] };
 }
 
 export function validateProgress(progress: number, target: number): void {

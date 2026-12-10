@@ -50,8 +50,8 @@ import { activityCalendar, badges, levelInfo, levelThreshold, pointsPerWeek, sid
 export const databaseConfig = {
   appId: 'sidequest',
   databaseName: 'personal-ecosystem-sidequest',
-  version: 2,
-  stores: ['goals', 'habits', 'habitChecks', 'quests', 'settings'],
+  version: 3,
+  stores: ['goals', 'habits', 'habitChecks', 'quests', 'settings', 'rewards'],
   migrations: {
     1: (database: IDBDatabase) => {
       database.createObjectStore('goals', { keyPath: 'id' });
@@ -62,11 +62,16 @@ export const databaseConfig = {
     // PR 11: instellingen (koppeling met Sport).
     2: (database: IDBDatabase) => {
       database.createObjectStore('settings', { keyPath: 'id' });
+    },
+    // Fase 4: beloningen met inwisselmomenten.
+    3: (database: IDBDatabase) => {
+      database.createObjectStore('rewards', { keyPath: 'id' });
     }
   },
   // Back-ups van schema 1 blijven herstelbaar: zonder instellingen staat de koppeling uit.
   exportUpgrades: {
-    2: (stores: Record<string, { id: string }[]>) => ({ ...stores, settings: [] })
+    2: (stores: Record<string, { id: string }[]>) => ({ ...stores, settings: [] }),
+    3: (stores: Record<string, { id: string }[]>) => ({ ...stores, rewards: [] })
   }
 } as const;
 
