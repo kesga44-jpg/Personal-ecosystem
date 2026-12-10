@@ -2,7 +2,7 @@
 
 Status: **voorstel, wacht op visuele en functionele goedkeuring door Kees**. Uitgangspunten: [ADR 0033](adr/0033-zelfstandige-apps-op-een-origin.md), [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) (tien apps). Tokens en componenten zijn afgeleid van de bestaande code (`packages/ui/src/styles.css`, `index.tsx`, `installableApps.ts`) zodat bestaande schermen behouden kunnen blijven.
 
-Dit document legt vast wat ontworpen is in woorden, tokens en schermlijsten. Beeldontwerpen (wireframes per scherm) worden als aparte bijlage in `docs/design/` aangeleverd en door Kees beoordeeld; zonder die beelden is fase 2 niet gesloten.
+Dit document legt vast wat ontworpen is in woorden, tokens en schermlijsten. Wireframes staan in [`docs/design/`](design/index.html) (HTML per app, responsive) met screenshots voor mobiel (390 px), tablet (820 px) en desktop (1280 px) in `docs/design/screenshots/`. Ze tonen per app de schil, navigatie, startscherm, formulier met validatie, bevestiging en de lege/laad/fout/succes-toestanden, met synthetische gegevens. Het zijn structuurontwerpen, geen definitieve beeldkwaliteit; Kees beoordeelt ze.
 
 ## 1. Ontwerpprincipes
 
@@ -132,12 +132,12 @@ De exacte schermen volgen de bestaande modules; geen scherm verdwijnt, alleen de
 | Criterium | Stand |
 |---|---|
 | Dashboardontwerp compleet | Principes, schermlijst, tegels: beschreven; wireframe: **open** |
-| Eigen ontwerp en navigatie per app | Beschreven (§ 4–6); wireframes: **open** |
-| Alle belangrijke schermen en interacties | Lijst en stromen beschreven; wireframes en stroomdiagrammen: **open** |
+| Eigen ontwerp en navigatie per app | Beschreven (§ 4–6); wireframes `docs/design/<app>.html` voor alle tien apps |
+| Alle belangrijke schermen en interacties | Startscherm, formulier en bevestiging per app als wireframe; overige detailschermen volgen de bestaande modules; stroomdiagrammen **open** |
 | Responsive gedrag | Vastgelegd (§ 9) |
 | Lege/laad/fout/succes | Vastgelegd (§ 8) |
 | Design tokens en componenten | Vastgelegd (§ 2–3); implementatie in fase 3 |
-| Geen placeholderschermen | Te controleren op wireframes |
+| Geen placeholderschermen | Door Kees te controleren op de wireframes |
 | Goedkeuring Kees | **open** |
 
-Fase 2 wordt pas gesloten als de wireframes in `docs/design/` zijn goedgekeurd.
+Fase 2 wordt pas gesloten na goedkeuring van de wireframes en dit document door Kees.
