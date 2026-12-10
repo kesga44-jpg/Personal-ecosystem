@@ -50,3 +50,15 @@ test('elke app heeft een eigen startpagina met het eigen manifest in de HTML, oo
     expect(html, route).toContain(`<title>${name.replace('&', '&amp;')}</title>`);
   }
 });
+
+test('elke app heeft een eigen service worker met eigen scope en cache-id', async ({ request }) => {
+  for (const [route, appId] of routes) {
+    if (route === '/' || route === '/back-up' || route === '/dagboek') continue;
+    const response = await request.get(`${base}${route}/sw.js`);
+    expect(response.status(), route).toBe(200);
+    const source = await response.text();
+    expect(source, route).toContain(`pe-${appId}`);
+    expect(source, route).toContain(`${route}/index.html`);
+  }
+  expect((await request.get(`${base}/sw.js`)).status()).toBe(200);
+});

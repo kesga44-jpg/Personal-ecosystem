@@ -86,7 +86,7 @@ test('het dashboard opent Sport en SIDEQUEST als eigen apps; een app toont allee
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(base);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Sport' }).click();
-  await expect(page).toHaveURL(`${base}/sport`);
+  await expect(page).toHaveURL(/\/sport\/?$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sport, op jouw manier.' })).toBeVisible();
   await expect(page.locator('.widget-grid')).toHaveCount(0);
   const switcher = page.getByRole('navigation', { name: 'Modules' }).first();
@@ -94,7 +94,7 @@ test('het dashboard opent Sport en SIDEQUEST als eigen apps; een app toont allee
   await switcher.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL(`${base}/`);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'SIDEQUEST' }).click();
-  await expect(page).toHaveURL(`${base}/quest`);
+  await expect(page).toHaveURL(/\/quest\/?$/);
   await page.getByRole('navigation', { name: 'SIDEQUEST navigatie' }).getByRole('link', { name: /Gewoontes/ }).click();
   await expect(page).toHaveURL(`${base}/quest/gewoontes`);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
@@ -212,7 +212,7 @@ test('dashboardwidget opent Sport in hetzelfde tabblad', async ({ page }) => {
   await expect(link).toHaveAttribute('href', '/sport');
   await expect(link).not.toHaveAttribute('target', '_blank');
   await link.click();
-  await expect(page).toHaveURL(`${base}/sport`);
+  await expect(page).toHaveURL(/\/sport\/?$/);
 });
 
 test('widgetdashboard toont samenvattingen uit Sport en SIDEQUEST', async ({ page }) => {
@@ -1695,6 +1695,21 @@ test('centrale back-up: exporteren, herstellen en writes uit een andere tab blok
   await page.goto(`${base}/sport/activiteiten`);
   await expect(page.getByText('42 min').first()).toBeVisible();
   await expect(page.getByText('19 min')).toBeVisible();
+});
+
+test('een zelfstandige app start offline met eigen service worker en scope', async ({ page, context }) => {
+  await page.goto(`${base}/kracht/`);
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(scope).toBe(`${base}/kracht/`);
+  await page.reload();
+  await page.evaluate(async () => {
+    if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+  });
+  await context.setOffline(true);
+  await page.goto(`${base}/kracht/`);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifests/kracht.webmanifest');
+  await expect(page.locator('#root')).not.toBeEmpty();
+  await context.setOffline(false);
 });
 
 test('Personal Ecosystem start offline na het eerste bezoek', async ({ page, context }) => {

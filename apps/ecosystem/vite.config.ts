@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { rejectSharpModules } from '../../packages/build-check/no-sharp';
-import { appHtml, appIconSvg, iconPath, installableApps, manifestPath, webManifest } from './src/installableApps';
+import { appHtml, appIconSvg, appScope, iconPath, installableApps, manifestPath, webManifest } from './src/installableApps';
 
 /** Eén manifest en icoon per installeerbare app (optie A); dev-server en build gebruiken dezelfde bron. */
 function installableAppManifests(): Plugin {
@@ -40,6 +40,39 @@ function installableAppManifests(): Plugin {
   };
 }
 
+/** Eigen service worker per app (workbox) met eigen scope, cache-id en HTML-terugval; het dashboard houdt de standaard `/sw.js`. */
+function perAppServiceWorkers(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'pe-per-app-service-workers',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    async closeBundle() {
+      const { generateSW } = await import('workbox-build');
+      writeFileSync(resolve(outDir, 'sw-skip-waiting.js'), "self.addEventListener('message', (event) => { if (event.data?.type === 'SKIP_WAITING') self.skipWaiting(); });\n");
+      for (const app of installableApps) {
+        if (app.startPath === '/') continue;
+        await generateSW({
+          globDirectory: outDir,
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+          globIgnores: ['**/sw.js', '*/sw.js', '**/workbox-*.js', ...installableApps.filter((other) => other.id !== app.id && other.startPath !== '/').map((other) => `${other.startPath.slice(1)}/index.html`)],
+          swDest: resolve(outDir, app.startPath.slice(1), 'sw.js'),
+          modifyURLPrefix: { '': '/' },
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cacheId: `pe-${app.id}`,
+          navigateFallback: `${appScope(app)}index.html`,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: false,
+          importScripts: ['/sw-skip-waiting.js']
+        });
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: '/',
   // P-6-kluis alleen in de testbuild (`--mode vault`); productie blijft ongewijzigd tot P-6 is vrijgegeven.
@@ -48,7 +81,9 @@ export default defineConfig(({ mode }) => ({
     rejectSharpModules(),
     react(),
     installableAppManifests(),
+    perAppServiceWorkers(),
     VitePWA({
+      injectRegister: false,
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
       // Manifesten per installeerbare app komen uit installableAppManifests(); main.tsx kiest per route.
