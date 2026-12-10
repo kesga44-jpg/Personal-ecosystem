@@ -25,7 +25,7 @@ Eén origin met tien zelfstandige apps, elk met eigen manifest, scope, startpagi
 | 0 Projectaudit | ✅ geaccepteerd |
 | 1 Architectuur | ✅ geaccepteerd (ADR 0033, [architectuur](PROJECT_ARCHITECTURE.md)) |
 | 2 Ontwerp | ✅ geaccepteerd ([ontwerp](PROJECT_DESIGN.md), [wireframes](design/index.html)) |
-| 3 Technische basis | 🔧 in uitvoering: tien apps met eigen manifest, scope, HTML, iconen en service worker; architectuurtest; foutafhandeling en logboek; opslagcontract met testadapter; gedeelde UI-componenten. Open: verificatie op iOS en Safari en acceptatie door de eigenaar |
+| 3 Technische basis | 🔧 in uitvoering: tien apps met eigen manifest, scope, HTML, iconen en service worker; architectuurtest; foutafhandeling en logboek; opslagcontract met testadapter; gedeelde UI-componenten. Open: verificatie op iOS en Safari ([checklist](PROJECT_VERIFICATIE_FASE3.md), [bewijsdossier](PROJECT_FASE3_BEWIJS.md)) en acceptatie door de eigenaar |
 | 4–7 | Niet gestart |
 
 Bekende beperking: `/dagboek` valt onder Lichaam & Dagboek maar buiten de scope `/lichaam/`; de eigen service worker beheert die pagina pas na een besluit over het pad.
