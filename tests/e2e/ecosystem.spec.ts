@@ -1409,7 +1409,7 @@ test('Duur: training zelf invoeren, fout tonen, aanpassen en verwijderen', async
 test('SIDEQUEST: drie hoofdbestemmingen; Doelen, Gewoontes en Instellingen via het Overzicht', async ({ page }) => {
   await page.goto(`${base}/quest/`);
   const nav = page.getByRole('navigation', { name: 'SIDEQUEST navigatie' });
-  for (const label of ['Overzicht', 'Quests', 'Voortgang']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Overzicht', 'Quests', 'Beloningen', 'Voortgang']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
   for (const label of ['Doelen', 'Gewoontes', 'Instellingen']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
   await page.getByRole('link', { name: '⚙ Instellingen' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
@@ -1477,6 +1477,43 @@ test('SIDEQUEST: quest met categorie, deadline en benoemde stappen afvinken, bew
   await page.goto(`${base}/quest`);
   await expect(page.getByText('30 punten', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('SIDEQUEST: beloning toevoegen en inwisselen kost punten en kan niet zonder genoeg punten', async ({ page }, testInfo) => {
+  const backup = {
+    format: 'personal-ecosystem-local-data',
+    appId: 'sidequest',
+    schemaVersion: 3,
+    exportedAt: '2026-11-10T08:00:00.000Z',
+    stores: {
+      goals: [], habits: [], habitChecks: [], rewards: [], settings: [],
+      quests: [{ id: 'q1', title: 'Klaar', description: '', target: 1, progress: 1, rewardPoints: 60, status: 'completed', completedAt: '2026-11-02T08:00:00.000Z', createdAt: '2026-11-01T08:00:00.000Z' }]
+    }
+  };
+  const path = testInfo.outputPath('sidequest-v3.json');
+  await writeFile(path, JSON.stringify(backup));
+  await page.goto(`${base}/back-up`);
+  await page.getByLabel('Back-upbestand (JSON)').setInputFiles(path);
+  await page.getByRole('button', { name: 'Herstel deze module' }).click();
+  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+
+  await page.goto(`${base}/quest/beloningen`);
+  await expect(page.getByText('60 punten beschikbaar')).toBeVisible();
+  await page.getByLabel('Beloning', { exact: true }).fill('Dure beloning');
+  await page.getByLabel('Prijs in punten').fill('100');
+  await page.getByRole('button', { name: 'Beloning opslaan' }).click();
+  await page.getByLabel('Beloning', { exact: true }).fill('Film kijken');
+  await page.getByLabel('Prijs in punten').fill('50');
+  await page.getByRole('button', { name: 'Beloning opslaan' }).click();
+  const dear = page.locator('.list-row').filter({ hasText: 'Dure beloning' });
+  const film = page.locator('.list-row').filter({ hasText: 'Film kijken' });
+  await expect(dear.getByRole('button', { name: 'Wissel in' })).toBeDisabled();
+  await film.getByRole('button', { name: 'Wissel in' }).click();
+  await expect(page.getByText('10 punten beschikbaar')).toBeVisible();
+  await expect(page.getByText('Film kijken (−50)')).toBeVisible();
+  await expect(film.getByRole('button', { name: 'Verwijder Film kijken' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('10 punten beschikbaar')).toBeVisible();
 });
 
 test('SIDEQUEST: voortgang toont level, badges, statistieken en kalender uit eigen gegevens', async ({ page }) => {
@@ -1628,7 +1665,7 @@ test('een SIDEQUEST-back-up van schema 1 (oud adres) is nog te herstellen', asyn
   await page.goto(`${base}/quest/quests`);
   await expect(page.getByText('Quest van het oude adres')).toBeVisible();
   await page.goto(`${base}/quest/instellingen`);
-  await expect(page.getByText('SIDEQUEST · schema v2')).toBeVisible();
+  await expect(page.getByText('SIDEQUEST · schema v3')).toBeVisible();
   await expect(page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Koppeling met Sport' }) }).getByRole('checkbox')).not.toBeChecked();
 });
 

@@ -37,13 +37,17 @@ import {
   sortActiveQuests,
   toggleQuestStep,
   validateQuest,
+  availablePoints,
+  redeemReward,
+  validateReward,
   validateSidequestBackup,
   validateProgress,
   type Goal,
   type Habit,
   type HabitCheck,
   type Quest,
-  type QuestStep
+  type QuestStep,
+  type Reward
 } from './domain';
 import { activityCalendar, badges, levelInfo, levelThreshold, pointsPerWeek, sidequestStats, type CalendarDay } from './progress';
 
@@ -78,6 +82,7 @@ export const databaseConfig = {
 const navigation = [
   { to: '/', label: 'Overzicht', icon: '⌂' },
   { to: '/quests', label: 'Quests', icon: '✦' },
+  { to: '/beloningen', label: 'Beloningen', icon: '🎁' },
   { to: '/voortgang', label: 'Voortgang', icon: '★' }
 ];
 
@@ -132,6 +137,7 @@ function App({ basename = '/', moduleLinks = [], trainingDays, onMigrateToGrowth
   const [habits, setHabits] = useState<Habit[]>([]);
   const [checks, setChecks] = useState<HabitCheck[]>([]);
   const [quests, setQuests] = useState<Quest[]>([]);
+  const [rewards, setRewards] = useState<Reward[]>([]);
   const [sportLink, setSportLink] = useState<SportLink>(defaultSportLink);
   const [activeGoalCount, setActiveGoalCount] = useState(0);
   const [goalAreas, setGoalAreas] = useState<string[]>([]);
@@ -148,8 +154,9 @@ function App({ basename = '/', moduleLinks = [], trainingDays, onMigrateToGrowth
   }
 
   async function refresh(db: LocalDatabase) {
-    const [nextQuests, nextLink, growth] = await Promise.all([
+    const [nextQuests, nextRewards, nextLink, growth] = await Promise.all([
       db.list<Quest>('quests'),
+      db.list<Reward>('rewards'),
       db.get<SportLink>('settings', 'sport-link'),
       growthIntegration?.load(db)
     ]);
@@ -163,6 +170,7 @@ function App({ basename = '/', moduleLinks = [], trainingDays, onMigrateToGrowth
     setGoals(nextGoals.sort((a, b) => a.targetDate.localeCompare(b.targetDate)));
     setHabits(nextHabits.sort((a, b) => a.title.localeCompare(b.title)));
     setChecks(nextChecks.sort((a, b) => b.date.localeCompare(a.date)));
+    setRewards(nextRewards.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     setQuests(nextQuests.map(normalizeQuest).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
   }
 
@@ -253,6 +261,22 @@ function App({ basename = '/', moduleLinks = [], trainingDays, onMigrateToGrowth
                 onSave={(quest) => runStorageAction((db) => db.put('quests', quest))}
                 onProgress={(quest) => queueQuestChange((current) => advanceQuest(current), quest)}
                 onToggleStep={(quest, stepId) => queueQuestChange((current) => toggleQuestStep(current, stepId), quest)}
+                error={error}
+              />
+            }
+          />
+          <Route
+            path="/beloningen"
+            element={
+              <RewardsPage
+                rewards={rewards}
+                earned={calculatePoints(checks, quests, sportDays)}
+                onSave={(reward) => runStorageAction((db) => db.put('rewards', reward))}
+                onRedeem={(reward, available) => runStorageAction(async (db) => {
+                  const latest = (await db.get<Reward>('rewards', reward.id)) ?? reward;
+                  await db.put('rewards', redeemReward(latest, available, newId()));
+                })}
+                onDelete={(reward) => runStorageAction((db) => db.remove('rewards', reward.id))}
                 error={error}
               />
             }
@@ -969,6 +993,93 @@ function ActivityCalendar({ weeks }: { weeks: CalendarDay[][] }) {
       </div>
       <figcaption className="calendar-legend" aria-hidden="true">Minder <span className="heat heat-0" /><span className="heat heat-1" /><span className="heat heat-2" /><span className="heat heat-3" /><span className="heat heat-4" /> Meer</figcaption>
     </figure>
+  );
+}
+
+function RewardsPage({
+  rewards,
+  earned,
+  onSave,
+  onRedeem,
+  onDelete,
+  error
+}: {
+  rewards: Reward[];
+  earned: number;
+  onSave: (reward: Reward) => Promise<boolean>;
+  onRedeem: (reward: Reward, available: number) => Promise<boolean>;
+  onDelete: (reward: Reward) => Promise<boolean>;
+  error: string;
+}) {
+  const [title, setTitle] = useState('');
+  const [cost, setCost] = useState('50');
+  const [formError, setFormError] = useState('');
+  const available = availablePoints(earned, rewards);
+  const history = rewards
+    .flatMap((reward) => reward.redemptions.map((redemption) => ({ ...redemption, title: reward.title })))
+    .sort((a, b) => b.at.localeCompare(a.at));
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const draft = { title: title.trim(), cost: Number(cost) };
+      validateReward(draft);
+      if (await onSave({ id: newId(), ...draft, createdAt: new Date().toISOString(), redemptions: [] })) {
+        setTitle('');
+        setFormError('');
+      }
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'Controleer de beloning.');
+    }
+  }
+
+  return (
+    <div className="stack">
+      {error && <ErrorBanner message={error} />}
+      <PageHeader title="Beloningen" description="Wissel verdiende punten in voor een beloning die je zelf bedenkt." />
+      <Card title="Beschikbare punten">
+        <p><strong>{available}</strong> punten beschikbaar ({earned} verdiend, {earned - available} besteed)</p>
+      </Card>
+      <Card title="Nieuwe beloning">
+        <form onSubmit={(event) => void submit(event)}>
+          <div className="form-grid">
+            <Field label="Beloning"><input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} required /></Field>
+            <Field label="Prijs in punten"><input type="number" min="1" step="1" value={cost} onChange={(event) => setCost(event.target.value)} required /></Field>
+          </div>
+          {formError && <ErrorBanner message={formError} />}
+          <div className="form-actions"><Button type="submit">Beloning opslaan</Button></div>
+        </form>
+      </Card>
+      <Card title="Mijn beloningen">
+        {rewards.length ? (
+          <div className="list">
+            {rewards.map((reward) => (
+              <div className="list-row" key={reward.id}>
+                <div>
+                  <strong>{reward.title}</strong>
+                  <p className="muted">{reward.cost} punten · {reward.redemptions.length}× ingewisseld</p>
+                </div>
+                <div className="row-actions">
+                  <Button disabled={available < reward.cost} onClick={() => void onRedeem(reward, available)}>Wissel in</Button>
+                  {reward.redemptions.length === 0 && (
+                    <ConfirmAction label={`Verwijder ${reward.title}`} confirmMessage={`Beloning "${reward.title}" verwijderen?`} onConfirm={() => void onDelete(reward)}>Verwijder</ConfirmAction>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="Nog geen beloningen">Bedenk iets wat je motiveert, zoals een avondje uit of een nieuw boek.</EmptyState>
+        )}
+      </Card>
+      <Card title="Ingewisseld">
+        {history.length ? (
+          <ul className="plain-list">
+            {history.map((item) => <li key={item.id}>{formatDate(item.at.slice(0, 10))}: {item.title} (−{item.cost})</li>)}
+          </ul>
+        ) : <p className="muted">Nog niets ingewisseld.</p>}
+      </Card>
+    </div>
   );
 }
 
