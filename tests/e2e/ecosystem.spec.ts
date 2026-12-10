@@ -633,6 +633,21 @@ test('rapportage exporteert alleen de geselecteerde werkelijke transacties', asy
   expect(csv).not.toContain('Niet geselecteerd');
 });
 
+test('Financiën: vijf hoofdbestemmingen; Rapportage, Money Manual en Categorieën via het Overzicht', async ({ page }) => {
+  await page.goto(`${base}/financien/`);
+  const nav = page.getByRole('navigation', { name: /Financiën|hoofd/i }).first();
+  for (const label of ['Overzicht', 'Transacties', 'Budgetten', 'Spaarpotten', 'Plan']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Rapportage', 'Money Manual', 'Categorieën']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '▤ Rapportage' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Rapportage' })).toBeVisible();
+  await page.goto(`${base}/financien/`);
+  await page.getByRole('link', { name: '✎ Money Manual' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Money Manual' })).toBeVisible();
+  await page.goto(`${base}/financien/`);
+  await page.getByRole('link', { name: '⚙ Categorieën' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Categorieën' })).toBeVisible();
+});
+
 test('Financiën: categorie, budget, spaarpot, transacties, Money Manual en Investment Plan; blijft bewaard na herladen', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${base}/financien/instellingen`);
