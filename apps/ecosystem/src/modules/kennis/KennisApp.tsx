@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
 import { openLocalDatabase, runStorageAction as performStorageAction, type LocalDatabase } from '@ecosystem/storage';
 import { AppFrame, BarChart, Button, Card, ConfirmAction, EmptyState, ErrorBanner, Field, LoadingState, PageHeader, StatusPill, type ModuleLink } from '@ecosystem/ui';
@@ -46,15 +46,23 @@ import {
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
-  { to: '/', label: 'Overzicht', icon: '⌂' },
   { to: '/bibliotheek', label: 'Bibliotheek', icon: '❒' },
   { to: '/highlights', label: 'Highlights', icon: '❝' },
   { to: '/inzichten', label: 'Inzichten', icon: '✶' },
-  { to: '/studie', label: 'Studieprogramma', icon: '⑤' },
-  { to: '/logboek', label: 'Logboek', icon: '⏱' },
-  { to: '/analyse', label: 'Analyse', icon: '▦' },
-  { to: '/makers', label: 'Makers', icon: '☺' }
+  { to: '/studie', label: 'Programma', icon: '⑤' },
+  { to: '/logboek', label: 'Logboek', icon: '⏱' }
 ];
+
+/** Overzicht, Analyse en Makers staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit de Bibliotheek. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/overzicht">⌂ Overzicht</Link>
+      <Link className="chip" to="/analyse">▦ Analyse</Link>
+      <Link className="chip" to="/makers">☺ Makers</Link>
+    </div>
+  );
+}
 
 const UNAVAILABLE = 'Niet meer beschikbaar';
 const categoryLabel: Record<Category, string> = { algemeen: 'Algemeen', voetbal: 'Voetbal' };
@@ -169,7 +177,8 @@ function KennisRoutes({ links }: { links: ModuleLink[] }) {
         <>
           {error && <ErrorBanner message={error} />}
           <Routes>
-            <Route path="/" element={<OverviewPage data={data} run={run} />} />
+            <Route path="/" element={<Navigate replace to="/bibliotheek" />} />
+            <Route path="/overzicht" element={<OverviewPage data={data} run={run} />} />
             <Route path="/bibliotheek" element={<LibraryPage data={data} run={run} />} />
             <Route path="/bibliotheek/:id" element={<SourcePage data={data} run={run} />} />
             <Route path="/highlights" element={<HighlightsPage data={data} run={run} />} />
@@ -178,7 +187,7 @@ function KennisRoutes({ links }: { links: ModuleLink[] }) {
             <Route path="/logboek" element={<LogPage data={data} run={run} />} />
             <Route path="/analyse" element={<AnalysisPage data={data} />} />
             <Route path="/makers" element={<CreatorsPage data={data} run={run} />} />
-            <Route path="*" element={<OverviewPage data={data} run={run} />} />
+            <Route path="*" element={<Navigate replace to="/bibliotheek" />} />
           </Routes>
         </>
       )}
@@ -512,6 +521,7 @@ function LibraryPage({ data, run }: { data: Data; run: Run }) {
   return (
     <div className="stack">
       <PageHeader eyebrow="Kennis & Ontwikkeling" title="Bibliotheek" description="Boeken, podcasts, cursussen, artikelen en meer." action={params.get('nieuw') !== '1' && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Bron</Button>} />
+      <SecondaryLinks />
       {params.get('nieuw') === '1' && <SourceEditor data={data} run={run} onDone={(id) => (id ? navigate(`/bibliotheek/${id}`) : setParams({}))} />}
       <Card>
         <div className="form-grid">

@@ -53,7 +53,8 @@ for (const [path, text] of [
   ['/groei/vaardigheden', 'Vaardigheden'],
   ['/groei/evaluaties', 'Evaluaties'],
   ['/groei/systeem', 'Groeisysteem'],
-  ['/kennis', 'Wat leer je nu?'],
+  ['/kennis', 'Bibliotheek'],
+  ['/kennis/overzicht', 'Wat leer je nu?'],
   ['/kennis/bibliotheek', 'Bibliotheek'],
   ['/kennis/highlights', 'Highlights'],
   ['/kennis/inzichten', 'Inzichten'],
@@ -711,6 +712,20 @@ test('Financiën: categorie, budget, spaarpot, transacties, Money Manual en Inve
   await expect(page.getByRole('progressbar', { name: 'Voortgang Buffer' })).toHaveAttribute('value', '10');
   await expect(page.getByRole('link', { name: 'Lange termijn' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Kennis: vijf hoofdbestemmingen, start in de Bibliotheek; Overzicht, Analyse en Makers via de Bibliotheek', async ({ page }) => {
+  await page.goto(`${base}/kennis/`);
+  await expect(page).toHaveURL(/\/kennis\/bibliotheek$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Bibliotheek' })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: /Kennis|hoofd/i }).first();
+  for (const label of ['Bibliotheek', 'Highlights', 'Inzichten', 'Programma', 'Logboek']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Overzicht', 'Analyse', 'Makers']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '▦ Analyse' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Analyse' })).toBeVisible();
+  await page.goto(`${base}/kennis/bibliotheek`);
+  await page.getByRole('link', { name: '☺ Makers' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Makers' })).toBeVisible();
 });
 
 test('Kennis: bron met doel, highlight, inzicht, actie in Groei, studieprogramma en logboek', async ({ page }) => {
