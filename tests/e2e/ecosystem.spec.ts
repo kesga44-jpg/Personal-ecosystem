@@ -46,7 +46,7 @@ for (const [path, text] of [
   ['/duur/instellingen', 'Instellingen'],
   ['/dagboek', 'Hoe was je dag?'],
   ['/dagboek/schrijven', 'Schrijven'],
-  ['/groei', 'Waar groei je naartoe?'],
+  ['/groei', 'Vandaag'],
   ['/groei/doelen', 'Doelen'],
   ['/groei/acties', 'Acties'],
   ['/groei/gewoontes', 'Gewoontes'],
@@ -403,6 +403,20 @@ test('Dagboek: stemming verplicht, notitie opslaan, zoeken en dashboard ziet all
   await expect(widget).not.toContainText('fietstocht');
   await expect(widget).not.toContainText('🙂');
   expect(errors).toEqual([]);
+});
+
+test('Groei: vijf hoofdbestemmingen; Acties en Groeisysteem bereikbaar vanuit Vandaag en Doelen', async ({ page }) => {
+  await page.goto(`${base}/groei/`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: /Groei|hoofd/i }).first();
+  for (const label of ['Vandaag', 'Doelen', 'Gewoontes', 'Vaardigheden', 'Evaluaties']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Acties' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Groeisysteem' })).toHaveCount(0);
+  await page.getByRole('link', { name: '☑ Alle acties' }).click();
+  await expect(page).toHaveURL(/\/groei\/acties$/);
+  await page.goto(`${base}/groei/doelen`);
+  await page.getByRole('link', { name: '∞ Groeisysteem' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Groeisysteem' })).toBeVisible();
 });
 
 test('Groei: doel met subdoel, actie, gewoonte, vaardigheid en 10/10; blijft bewaard na herladen', async ({ page }) => {
