@@ -59,4 +59,10 @@ describe('architectuur: grenzen tussen apps (ADR 0033 § 4–5)', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('productiecode gebruikt de geheugen-testadapter niet', () => {
+    const roots = [resolve(__dirname, '..'), resolve(__dirname, '../../../packages')];
+    const offenders = roots.flatMap((root) => sourceFiles(root)).filter((file) => importsOf(file).some((spec) => spec.includes('storage/testing')));
+    expect(offenders).toEqual([]);
+  });
 });
