@@ -92,7 +92,9 @@ Hoofdnavigatie: Overzicht, Training, Schema's, Oefeningen, Records (pagina Voort
 
 Hoofdnavigatie: Trainingen (overzicht met laatste trainingen) en Import. Toevoegen, Geschiedenis en Instellingen staan als snelkoppelingen onder Trainingen.
 
-Open punten Sport, Kracht en Duur: het ontwerp noemt voor Duur een aparte Analyse; die bestaat nu alleen in het trainingsdetail en de instellingen. Wireframes per scherm en beoordeling door Kees op een echt apparaat.
+Duur Analyse (gebouwd): nieuw scherm `/duur/analyse` met minuten en kilometers per week (12 weken) en totalen per sport; hartslagzones blijven per training. Gedekt door een domeintest en een e2e-test.
+
+Open punten Sport, Kracht en Duur: wireframes per scherm en beoordeling door Kees op een echt apparaat.
 
 ## SIDEQUEST
 

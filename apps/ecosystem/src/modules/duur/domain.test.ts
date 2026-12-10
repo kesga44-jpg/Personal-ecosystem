@@ -9,6 +9,7 @@ import {
   formatPace,
   haversine,
   heartRateZones,
+  sportTotals,
   kmSplits,
   movingTime,
   speedSeries,
@@ -154,5 +155,17 @@ describe('overzichten', () => {
     const list = [workout, { ...workout, date: '2026-11-17', distanceM: 2500, durationSec: 900 }, { ...workout, date: '2026-11-09' }];
     expect(weekTotals(list, '2026-11-17')).toEqual({ sessions: 2, km: 7.5, minutes: 45 });
     expect(weeklyVolume(list, '2026-11-17', 2).map((week) => [week.week, week.km, week.sessions])).toEqual([['2026-11-09', 5, 1], ['2026-11-16', 7.5, 2]]);
+  });
+});
+
+describe('sportTotals', () => {
+  it('telt per sport, sorteert op tijd en slaat lege sporten over', () => {
+    const result = sportTotals([
+      { sport: 'fietsen', distanceM: 20000, durationSec: 3600, avgHr: 130 },
+      { sport: 'hardlopen', distanceM: 5000, durationSec: 1500, avgHr: 150 },
+      { sport: 'hardlopen', distanceM: null, durationSec: 600, avgHr: null }
+    ]);
+    expect(result.map((item) => item.sport)).toEqual(['fietsen', 'hardlopen']);
+    expect(result[1]).toEqual({ sport: 'hardlopen', sessions: 2, km: 5, minutes: 35, avgHr: 150 });
   });
 });

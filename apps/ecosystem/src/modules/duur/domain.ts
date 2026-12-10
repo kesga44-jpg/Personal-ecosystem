@@ -434,3 +434,18 @@ export function weekTotals(workouts: Pick<Workout, 'date' | 'distanceM' | 'durat
     minutes: Math.round(inWeek.reduce((sum, workout) => sum + workout.durationSec, 0) / 60)
   };
 }
+
+/** Totalen per sport over alle trainingen, meeste tijd eerst; sporten zonder trainingen ontbreken. */
+export function sportTotals(workouts: Pick<Workout, 'sport' | 'distanceM' | 'durationSec' | 'avgHr'>[]): { sport: Sport; sessions: number; km: number; minutes: number; avgHr: number | null }[] {
+  return SPORTS.map((sport) => {
+    const items = workouts.filter((workout) => workout.sport === sport);
+    const hrs = items.map((workout) => workout.avgHr).filter((hr): hr is number => hr !== null && hr > 0);
+    return {
+      sport,
+      sessions: items.length,
+      km: Math.round(items.reduce((sum, workout) => sum + (workout.distanceM ?? 0), 0) / 100) / 10,
+      minutes: Math.round(items.reduce((sum, workout) => sum + workout.durationSec, 0) / 60),
+      avgHr: hrs.length ? Math.round(hrs.reduce((sum, hr) => sum + hr, 0) / hrs.length) : null
+    };
+  }).filter((item) => item.sessions > 0).sort((a, b) => b.minutes - a.minutes);
+}

@@ -29,6 +29,7 @@ import {
   kmSplits,
   localDateKey,
   speedSeries,
+  sportTotals,
   sportLabels,
   summarize,
   validateSettings,
@@ -52,7 +53,8 @@ import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
   { to: '/', label: 'Trainingen', icon: '⌂' },
-  { to: '/importeren', label: 'Import', icon: '⇧' }
+  { to: '/importeren', label: 'Import', icon: '⇧' },
+  { to: '/analyse', label: 'Analyse', icon: '▤' }
 ];
 
 /** Toevoegen, Geschiedenis en Instellingen staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit Trainingen. */
@@ -163,6 +165,7 @@ function DuurRoutes({ links }: { links: ModuleLink[] }) {
               />
             }
           />
+          <Route path="/analyse" element={<AnalysePage workouts={workouts} error={error} />} />
           <Route path="/toevoegen" element={<ManualPage error={error} onSave={(workout) => run((db) => db.put('workouts', workout))} />} />
           <Route path="/geschiedenis" element={<HistoryPage workouts={workouts} />} />
           <Route
@@ -252,6 +255,46 @@ function OverviewPage({ workouts, error }: { workouts: Workout[]; error: string 
           <EmptyState title="Nog geen trainingen">Importeer een FIT-, TCX- of GPX-bestand van je horloge of fietscomputer, of voer een training zelf in.</EmptyState>
         )}
       </Card>
+    </div>
+  );
+}
+
+function AnalysePage({ workouts, error }: { workouts: Workout[]; error: string }) {
+  const today = todayKey();
+  const weeks = weeklyVolume(workouts, today, 12);
+  const totals = sportTotals(workouts);
+  return (
+    <div className="stack">
+      {error && <ErrorBanner message={error} />}
+      <PageHeader eyebrow="Duur" title="Analyse" description="Overzicht van al je duurtrainingen. Hartslagzones zie je per training." />
+      {workouts.length ? (
+        <>
+          <Card title="Minuten per week">
+            <BarChart title="Minuten per week, laatste 12 weken" points={weeks.map((item) => ({ label: item.label, value: item.minutes }))} unit="min" />
+            <p className="widget-foot">Week begint op maandag.</p>
+          </Card>
+          <Card title="Kilometers per week">
+            <BarChart title="Kilometers per week, laatste 12 weken" points={weeks.map((item) => ({ label: item.label, value: item.km }))} unit="km" />
+          </Card>
+          <Card title="Per sport">
+            <div className="list">
+              {totals.map((item) => (
+                <div className="list-row" key={item.sport}>
+                  <div>
+                    <strong>{sportLabels[item.sport]}</strong>
+                    <p className="muted">
+                      {item.sessions} {item.sessions === 1 ? 'training' : 'trainingen'} · {nl(item.km)} km · {formatDuration(item.minutes * 60)}
+                      {item.avgHr ? ` · gem. hartslag ${item.avgHr}` : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </>
+      ) : (
+        <EmptyState title="Nog niets te analyseren">Importeer of voer een training in om je analyse te zien.</EmptyState>
+      )}
     </div>
   );
 }
