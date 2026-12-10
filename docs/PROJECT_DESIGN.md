@@ -57,12 +57,12 @@ Toe te voegen in fase 3 (ontwerp hier vastgelegd):
 | Financiën | `/financien` | `#2f7d32` | € | bestaand |
 | Voeding | `/voeding` | `#c2571a` | V | bestaand |
 | Sport | `/sport` | `#1d6fb8` | S | bestaand |
-| Kracht | `/kracht` | `#8a4b12` | ▲ | **nieuw voorstel** |
-| Duur | `/duur` | `#0b7a8f` | 〰 | **nieuw voorstel** |
+| Kracht | `/kracht` | `#8a4b12` | Kr | **nieuw voorstel** |
+| Duur | `/duur` | `#0b7a8f` | D | **nieuw voorstel** |
 | SIDEQUEST | `/quest` | `#a3329b` | ✦ | bestaand |
 | Lichaam & Dagboek | `/lichaam` | `#b3364b` | L | bestaand |
 
-Voorgestelde nieuwe kleuren moeten ≥ 4,5:1 contrast halen met witte tekst; dit wordt in fase 3 met een test afgedwongen. Iconen: SVG plus PNG (192/512, maskable) voor installatie.
+Voorgestelde nieuwe kleuren moeten ≥ 4,5:1 contrast halen met witte tekst; dit wordt in fase 3 met een test afgedwongen. Iconen: SVG plus PNG (192/512 en maskable 512), gegenereerd met `npm run icons`; glyphs zijn letters zodat ze niet van systeemlettertypes afhangen.
 
 ## 5. Navigatie en schil
 

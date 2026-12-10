@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appIconSvg, installableAppFor, installableApps, manifestPath, webManifest } from './installableApps';
@@ -41,6 +41,8 @@ describe('zelfstandige apps (ADR 0033)', () => {
       expect(manifest.start_url.startsWith(manifest.scope)).toBe(true);
       expect(manifest.display).toBe('standalone');
       expect(manifest.icons[0]!.src).toBe(`/icons/${app.id}.svg`);
+      expect(manifest.icons.map((icon) => icon.src)).toEqual([`/icons/${app.id}.svg`, `/icons/${app.id}-192.png`, `/icons/${app.id}-512.png`, `/icons/${app.id}-maskable-512.png`]);
+      for (const icon of manifest.icons.filter((item) => item.src.endsWith('.png'))) expect(existsSync(resolve(__dirname, '../public', icon.src.slice(1))), icon.src).toBe(true);
       expect(appIconSvg(app)).toMatch(/^<svg [^>]*viewBox="0 0 64 64"/);
       expect(manifestPath(app)).toBe(`/manifests/${app.id}.webmanifest`);
     }
