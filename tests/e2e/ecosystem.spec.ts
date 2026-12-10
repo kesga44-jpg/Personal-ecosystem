@@ -1175,6 +1175,20 @@ test('Lichaam & Dagboek: één app met vier hoofdbestemmingen over twee modules'
   await expect(page.getByRole('link', { name: 'Dagboek', exact: true })).toHaveCount(1);
 });
 
+test('Back-up: één app exporteren en dat bestand herstelt alleen die app', async ({ page }, testInfo) => {
+  await page.goto(`${base}/back-up`);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporteer Sport' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^personal-ecosystem-sport-\d{4}-\d{2}-\d{2}\.json$/);
+  const exportPath = testInfo.outputPath('sport.json');
+  await download.saveAs(exportPath);
+  const exported = JSON.parse(await readFile(exportPath, 'utf8')) as { format: string; appId: string };
+  expect(exported).toMatchObject({ format: 'personal-ecosystem-local-data', appId: 'sport' });
+  await page.getByLabel('Back-upbestand (JSON)').setInputFiles(exportPath);
+  await expect(page.getByText('Bestand is in orde.')).toBeVisible();
+  await expect(page.getByText('Herstel vervangt de huidige gegevens van:')).toContainText('Sport');
+  await expect(page.getByText('Herstel vervangt de huidige gegevens van:')).not.toContainText('Groei');
+});
+
 test('het oude adres /dagboek/archief stuurt door naar Lichaam & Dagboek', async ({ page }) => {
   await page.goto(`${base}/dagboek/archief`);
   await expect(page).toHaveURL(`${base}/lichaam/dagboek/archief`);

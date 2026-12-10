@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LocalExport } from '@ecosystem/storage';
-import { BACKUP_FORMAT, canonicalJson, createBackup, planRestore, sha256Hex, validateCompleteExports, type BackupModuleId } from './backup';
+import { BACKUP_FORMAT, canonicalJson, createBackup, moduleExportFileName, planRestore, sha256Hex, validateCompleteExports, type BackupModuleId } from './backup';
 
 function localExport(appId: string, stores: Record<string, { id: string }[]>): LocalExport {
   return { format: 'personal-ecosystem-local-data', appId, schemaVersion: 1, exportedAt: '2026-11-16T10:00:00.000Z', stores };
@@ -177,5 +177,11 @@ describe('planRestore', () => {
 
   it('weigert een losse back-up van een onbekende app', async () => {
     await expect(planRestore(localExport('coach', {}), accept())).rejects.toThrow('onbekende app');
+  });
+});
+
+describe('moduleExportFileName', () => {
+  it('noemt het bestand naar de module en de dag', () => {
+    expect(moduleExportFileName('groei', new Date('2026-12-10T10:00:00Z'))).toBe('personal-ecosystem-groei-2026-12-10.json');
   });
 });

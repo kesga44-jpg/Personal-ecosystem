@@ -140,6 +140,11 @@ export function backupFileName(now = new Date()): string {
   return `personal-ecosystem-backup-${now.toISOString().slice(0, 10)}.json`;
 }
 
+/** Export van één app-module; hetzelfde formaat als de losse back-ups, dus herstelbaar via Back-up. */
+export function moduleExportFileName(id: BackupModuleId, now = new Date()): string {
+  return 'personal-ecosystem-' + id + '-' + now.toISOString().slice(0, 10) + '.json';
+}
+
 /**
  * Controleert een back-upbestand volledig vóórdat er iets wordt geschreven.
  * Accepteert de centrale back-up én de losse back-ups van de oude Hub, Sportapp en SIDEQUEST.
