@@ -968,6 +968,18 @@ test('Voeding: ingrediënt aanvullen, recept met berekende waarden, registreren 
   expect(errors).toEqual([]);
 });
 
+test('Voeding: vijf hoofdbestemmingen; Ingrediënten en Instellingen via Vandaag', async ({ page }) => {
+  await page.goto(`${base}/voeding/`);
+  const nav = page.getByRole('navigation', { name: /Voeding|hoofd/i }).first();
+  for (const label of ['Vandaag', 'Dagboek', 'Recepten', 'Plannen', 'Boodschappen']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Ingrediënten', 'Instellingen', 'Toevoegen', 'Planning']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '☰ Ingrediënten' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ingrediënten' })).toBeVisible();
+  await page.goto(`${base}/voeding/`);
+  await page.getByRole('link', { name: '⚙ Instellingen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
+});
+
 test('Voeding: Boodschappen toont per plan de afgeleide lijst en een lege toestand zonder plannen', async ({ page }) => {
   await page.goto(`${base}/voeding/boodschappen`);
   await expect(page.getByRole('heading', { level: 1, name: 'Boodschappen' })).toBeVisible();

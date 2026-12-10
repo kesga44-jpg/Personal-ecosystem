@@ -56,11 +56,10 @@ import type { NutritionPlan, PlannedMeal } from './planner';
 
 const navigation = [
   { to: '/', label: 'Vandaag', icon: '⌂' },
-  { to: '/toevoegen', label: 'Toevoegen', icon: '＋' },
-  { to: '/planning', label: 'Planning', icon: '▦' },
+  { to: '/toevoegen', label: 'Dagboek', icon: '＋' },
   { to: '/recepten', label: 'Recepten', icon: '❦' },
-  { to: '/producten', label: 'Ingrediënten', icon: '☰' },
-  { to: '/instellingen', label: 'Instellingen', icon: '⚙' }
+  { to: '/planning', label: 'Plannen', icon: '▦' },
+  { to: '/boodschappen', label: 'Boodschappen', icon: '☰' }
 ];
 
 const emptySettings: FoodSettings = { id: 'settings', kcalTarget: null, proteinTarget: null };
@@ -229,6 +228,7 @@ function DayPage({ entries, settings, error, onDelete }: { entries: FoodEntry[];
         description="Je registraties blijven op dit apparaat."
         action={<Button onClick={() => navigate(`/toevoegen${date === today ? '' : `?datum=${date}`}`)}>＋ Toevoegen</Button>}
       />
+      <SecondaryLinks />
       <div className="grid grid-4">
         <Card className="metric">
           <p className="metric-label">Energie</p>
@@ -625,6 +625,16 @@ function SettingsPage({ settings, error, onSave }: { settings: FoodSettings; err
           Productgegevens: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, beschikbaar onder de Open Database License (ODbL). Waarden kunnen onvolledig zijn; controleer bij twijfel het etiket.
         </p>
       </Card>
+    </div>
+  );
+}
+
+/** Ingrediënten en Instellingen staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit Vandaag. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/producten">☰ Ingrediënten</Link>
+      <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
     </div>
   );
 }
