@@ -82,4 +82,4 @@ Open punten Voeding: de pagina onder Dagboek heet nog "Toevoegen" (h1); wirefram
 
 ## Overige apps
 
- Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
