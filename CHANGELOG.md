@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 4 (Sport, Kracht, Duur): hoofdnavigatie volgens het ontwerp (Sport: Overzicht, Activiteiten, Planning; Kracht: Overzicht, Training, Schema's, Oefeningen, Records; Duur: Trainingen, Import); overige schermen bereikbaar via snelkoppelingen.
 - Fase 4 (Voeding): vijf hoofdbestemmingen volgens het ontwerp (Vandaag, Dagboek, Recepten, Plannen, Boodschappen); nieuw Boodschappen-overzicht met afgeleide lijsten per plan (niets opgeslagen, K-D); Ingrediënten en Instellingen bereikbaar vanuit Vandaag.
 - Fase 4 (Financiën): vijf hoofdbestemmingen volgens het ontwerp (Overzicht, Transacties, Budgetten, Spaarpotten, Plan); Rapportage, Money Manual en Categorieën bereikbaar vanuit het Overzicht.
 - Fase 4 (Kennis): vijf hoofdbestemmingen volgens het ontwerp (Bibliotheek, Highlights, Inzichten, Programma, Logboek) met de Bibliotheek als startscherm; Overzicht (`/kennis/overzicht`), Analyse en Makers bereikbaar vanuit de Bibliotheek.
