@@ -1157,6 +1157,18 @@ test('Voeding: onbekende barcode leidt naar zelf invoeren, en een fout wordt dui
   await expect(page.getByRole('alert')).toContainText('even druk');
 });
 
+test('Kracht: vijf hoofdbestemmingen; Geschiedenis via het Overzicht', async ({ page }) => {
+  await page.goto(`${base}/kracht/`);
+  const nav = page.getByRole('navigation', { name: /Kracht|hoofd/i }).first();
+  for (const label of ['Overzicht', 'Training', 'Schema’s', 'Oefeningen', 'Records']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Voortgang', 'Geschiedenis']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Records' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Voortgang' })).toBeVisible();
+  await page.goto(`${base}/kracht/`);
+  await page.getByRole('link', { name: '◷ Geschiedenis' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Geschiedenis' })).toBeVisible();
+});
+
 test('Kracht: schema met Darebee-link, training met sets, record en dashboard ziet alleen het aantal', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${base}/kracht/schemas/nieuw`);

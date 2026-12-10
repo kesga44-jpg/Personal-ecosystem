@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BrowserRouter, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
 import { openLocalDatabase, runStorageAction as performStorageAction, type LocalDatabase } from '@ecosystem/storage';
 import {
@@ -51,9 +51,17 @@ const navigation = [
   { to: '/training', label: 'Training', icon: '▶' },
   { to: '/schemas', label: 'Schema’s', icon: '☰' },
   { to: '/oefeningen', label: 'Oefeningen', icon: '◇' },
-  { to: '/voortgang', label: 'Voortgang', icon: '↗' },
-  { to: '/geschiedenis', label: 'Geschiedenis', icon: '◷' }
+  { to: '/voortgang', label: 'Records', icon: '↗' }
 ];
+
+/** Geschiedenis staat niet in de hoofdnavigatie (ontwerp § 6) maar blijft bereikbaar vanuit het Overzicht. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/geschiedenis">◷ Geschiedenis</Link>
+    </div>
+  );
+}
 
 function todayKey(): string {
   const date = new Date();
@@ -188,6 +196,7 @@ function OverviewPage({ templates, sessions, error }: { templates: Template[]; s
         description="Schema’s, sets en records. Alles blijft op dit apparaat."
         action={<Button onClick={() => navigate('/training')}>{hasDraft ? '▶ Verder met training' : '▶ Lege training'}</Button>}
       />
+      <SecondaryLinks />
       <div className="grid grid-3">
         <Metric label="Deze week" value={`${sessionsThisWeek(sessions, today)}`} note={sessionsThisWeek(sessions, today) === 1 ? 'training' : 'trainingen'} />
         <Metric label="Volume deze week" value={`${nl(thisWeek.volume, 0)} kg`} note="herhalingen × gewicht" />
