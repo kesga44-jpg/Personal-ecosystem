@@ -69,12 +69,12 @@ _Architectuurcontrole, documentatie, releasepoorten, projectstructuur_
   - Testvereisten: Review
   - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
 
-- [ ] **F0-07** — Flaky test onderzoeken: `apps/ecosystem/src/vault/session.test.ts:33` faalde eenmalig in een lokale run, slaagde bij herhaling
-  - Fase: 0 · App: Platform · Prio: P1 · Status: OPEN · Verantw.: COPILOT · Complexiteit: S
+- [x] **F0-07** — Flaky test onderzoeken: `apps/ecosystem/src/vault/session.test.ts:33` faalde eenmalig in een lokale run, slaagde bij herhaling
+  - Fase: 0 · App: Platform · Prio: P1 · Status: DONE · Verantw.: COPILOT · Complexiteit: S
   - Afhankelijk van: —
   - Acceptatie: Oorzaak aangetoond en opgelost of gedocumenteerd; 20 opeenvolgende runs groen
   - Testvereisten: Unit (herhaald), CI
-  - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
+  - Bewijs: PR: #130 · Commit: main@6a854be · Testresultaat: oorzaak = foute herstelcode kon (kans 1/32) gelijk zijn aan de echte; fix gemerged; 20 opeenvolgende runs van session.test.ts groen (lokaal), CI op main groen · Bestanden: apps/ecosystem/src/vault/session.test.ts · Goedkeuring: gemerged en geaccepteerd door KEES
 
 - [ ] **F0-08** — Opruimvoorstel voor 117 remote branches naast main (o.a. 52 `kesga44-jpg-patch-*`; squash-merges maken `--merged` onbetrouwbaar); niets verwijderen zonder akkoord
   - Fase: 0 · App: Platform · Prio: P3 · Status: GOEDKEURING NODIG · Verantw.: COPILOT · Complexiteit: S
@@ -122,7 +122,7 @@ _Auth, TOTP, sessie, kluis, recovery, vergrendeling, P-6 afronden_
   - Afhankelijk van: F1-01
   - Acceptatie: ADR 0030 § 2: zonder login+TOTP+kluis alleen inlogscherm; geen module/dashboard/import bereikbaar; synthetische gegevens
   - Testvereisten: Unit, E2E (lokale Supabase), `test:auth`
-  - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
+  - Bewijs: PR: #133 · Commit: main@6a854be · Testresultaat: tsc, vitest, E2E vault-gate/vault-encrypted 15/15, build:vault (lokaal); niet getest tegen echte Supabase · Bestanden: apps/ecosystem/src/vault/{AccountGate,VaultEntry,accountConfig}.ts(x), main.tsx · Goedkeuring: gemerged door KEES · Opmerkingen: GEDEELTELIJK, niet afgevinkt: poort is opt-in (VITE_PE_AUTH_URL/KEY); fail-closed (ADR 0030 § 2) en E2E met lokale Supabase ontbreken; CSP-aanpassing vraagt akkoord (F1-14)
 
 - [ ] **F1-03** — Sessievernieuwing aansluiten: `refreshSession()` vóór tokenverloop; bij weigering kluis sluiten en sign-out doorgeven
   - Fase: 1 · App: Account · Prio: P0 · Status: OPEN · Verantw.: COPILOT · Complexiteit: M
@@ -239,12 +239,12 @@ _IndexedDB, datamodel, sync, conflicten, back-up, herstel_
   - Testvereisten: Unit + integratie (CI)
   - Bewijs: alleen bouwstenen; aansluiting is F2-03. vault/encryptedSyncAdapter.ts, syncJournal.ts, peSyncTransport.ts, peVaultTransport.ts; `test:p5:integration` (CI) · Commit: main@1a9a659 · Goedkeuring: gemerged door KEES
 
-- [ ] **F2-02** — Datamodelinventaris per module: welke stores zijn versleuteld/gesynct; ontbrekende stores; schemaversies
-  - Fase: 2 · App: Opslag · Prio: P1 · Status: OPEN · Verantw.: COPILOT · Complexiteit: M
+- [x] **F2-02** — Datamodelinventaris per module: welke stores zijn versleuteld/gesynct; ontbrekende stores; schemaversies
+  - Fase: 2 · App: Opslag · Prio: P1 · Status: DONE · Verantw.: COPILOT · Complexiteit: M
   - Afhankelijk van: —
   - Acceptatie: Tabel per module/store (versleuteld, gesynct); ontbrekend = nieuwe taak
   - Testvereisten: Review (CHATGPT)
-  - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
+  - Bewijs: PR: #131 · Commit: main@6a854be · Testresultaat: n.v.t. (documentatie; afgeleid uit code, geen runtime-meting) · Bestanden: docs/PROJECT_DATAMODEL_INVENTORY.md · Goedkeuring: gemerged en geaccepteerd door KEES · Opmerkingen: hiaten D-01..D-06 zijn vervolgwerk; CHATGPT-review nog niet uitgevoerd
 
 - [ ] **F2-03** — Sync-adapter, journal en transport aansluiten op de app (vault-build, lokale Supabase)
   - Fase: 2 · App: Opslag · Prio: P1 · Status: OPEN · Verantw.: COPILOT · Complexiteit: XL
@@ -330,19 +330,19 @@ _App-routing, identiteit, navigatie, manifesten, service workers, isolatie_
   - Testvereisten: Unit + E2E (CI)
   - Bewijs: apps/ecosystem/src/installableApps.ts; tests/e2e/installable-apps.spec.ts; CI-run 48315674484. Let op: geen eigen scope of isolatie (zie G-A1) · Commit: main@1a9a659 · Goedkeuring: gemerged door KEES
 
-- [ ] **F3-01** — Spike: per-app `scope` op één origin (bijv. `/groei/`), eigen service-worker-scope, installatiegedrag Chrome/Safari/Android
-  - Fase: 3 · App: Platform · Prio: P1 · Status: OPEN · Verantw.: COPILOT · Complexiteit: M
+- [x] **F3-01** — Spike: per-app `scope` op één origin (bijv. `/groei/`), eigen service-worker-scope, installatiegedrag Chrome/Safari/Android
+  - Fase: 3 · App: Platform · Prio: P1 · Status: DONE · Verantw.: COPILOT · Complexiteit: M
   - Afhankelijk van: —
   - Acceptatie: Rapport met bewijs per platform en beperkingen (iOS: NEEDS VERIFICATION op apparaat)
   - Testvereisten: Browser (Chromium), handmatig
-  - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
+  - Bewijs: PR: #132 · Commit: main@6a854be · Testresultaat: n.v.t. · Bestanden: docs/PROJECT_SPIKES_STANDALONE_PWA.md · Goedkeuring: gemerged en geaccepteerd door KEES · Opmerkingen: uitsluitend bureauonderzoek; geen Chromium-/apparaattest (iOS blijft NEEDS VERIFICATION)
 
-- [ ] **F3-02** — Spike: aparte origins/subdomeinen + gedeelde auth/vault (ADR 0007, 0017): impact op IndexedDB, sessie, kluis, sync
-  - Fase: 3 · App: Platform · Prio: P1 · Status: OPEN · Verantw.: COPILOT · Complexiteit: M
+- [x] **F3-02** — Spike: aparte origins/subdomeinen + gedeelde auth/vault (ADR 0007, 0017): impact op IndexedDB, sessie, kluis, sync
+  - Fase: 3 · App: Platform · Prio: P1 · Status: DONE · Verantw.: COPILOT · Complexiteit: M
   - Afhankelijk van: —
   - Acceptatie: Rapport met varianten, risico's, kosten; geen productiewijziging
   - Testvereisten: Analyse
-  - Bewijs: PR: — · Commit: — · Testresultaat: — · Bestanden: — · Goedkeuring: — · Opmerkingen: —
+  - Bewijs: PR: #132 · Commit: main@6a854be · Testresultaat: n.v.t. · Bestanden: docs/PROJECT_SPIKES_STANDALONE_PWA.md · Goedkeuring: gemerged en geaccepteerd door KEES · Opmerkingen: bureauonderzoek; besluit vraagt nieuwe ADR (F3-03)
 
 - [ ] **F3-03** — Architectuurbeoordeling spikes + conceptvoorstel nieuwe ADR (ADR 0020/0005 niet wijzigen; herzien via nieuwe ADR)
   - Fase: 3 · App: Platform · Prio: P1 · Status: OPEN · Verantw.: CHATGPT · Complexiteit: M

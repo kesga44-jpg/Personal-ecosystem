@@ -10,18 +10,18 @@ Percentage = afgeronde taken ÷ totaal aantal taken in de checklist. Controle: `
 
 | Totaal | Afgerond | Open (klaar of wachtend) | Goedkeuring nodig | Geblokkeerd | Voortgang |
 |---|---|---|---|---|---|
-| 145 | 13 | 103 | 15 | 14 | 9.0% |
+| 145 | 17 | 99 | 15 | 14 | 11.7% |
 
-Uitsplitsing open taken: **21 direct startbaar** (alle afhankelijkheden afgerond, geen poort), **82 wachten** op een afhankelijkheid. "Goedkeuring nodig" = alle afhankelijkheden klaar maar eerst akkoord van KEES nodig; "geblokkeerd" = expliciete poort/besluit ontbreekt.
+Uitsplitsing open taken: **18 direct startbaar** (alle afhankelijkheden afgerond, geen poort), **81 wachten** op een afhankelijkheid. "Goedkeuring nodig" = alle afhankelijkheden klaar maar eerst akkoord van KEES nodig; "geblokkeerd" = expliciete poort/besluit ontbreekt.
 
 ## Voortgang per fase
 
 | Fase | Naam | Totaal | Afgerond | Open | Goedkeuring nodig | Geblokkeerd | Voortgang |
 |---|---|---|---|---|---|---|---|
-| 0 | Projectfundament | 11 | 1 | 7 | 3 | 0 | 9.1% |
+| 0 | Projectfundament | 11 | 2 | 6 | 3 | 0 | 18.2% |
 | 1 | Account en beveiliging | 16 | 2 | 8 | 2 | 4 | 12.5% |
-| 2 | Local-first en synchronisatie | 13 | 2 | 9 | 1 | 1 | 15.4% |
-| 3 | Zelfstandige applicatiearchitectuur | 14 | 1 | 9 | 0 | 4 | 7.1% |
+| 2 | Local-first en synchronisatie | 13 | 3 | 8 | 1 | 1 | 23.1% |
+| 3 | Zelfstandige applicatiearchitectuur | 14 | 3 | 7 | 0 | 4 | 21.4% |
 | 4 | Personal Ecosystem Home | 10 | 1 | 8 | 1 | 0 | 10.0% |
 | 5 | Personal Growth | 11 | 1 | 9 | 1 | 0 | 9.1% |
 | 6 | Knowledge & Development | 8 | 1 | 7 | 0 | 0 | 12.5% |
@@ -137,11 +137,8 @@ Uitsplitsing open taken: **21 direct startbaar** (alle afhankelijkheden afgerond
 Direct startbaar (alle afhankelijkheden klaar, geen poort), hoogste prioriteit eerst:
 
 - F1-02 · P0 · COPILOT — PeLogin/PeAccount aansluiten op VaultGate in de vault-build: aanmelden → TOTP (aal2) → kluis openen
-- F0-07 · P1 · COPILOT — Flaky test onderzoeken: `apps/ecosystem/src/vault/session.test.ts:33` faalde eenmalig in een lokale run, slaagde bij herhaling
-- F2-02 · P1 · COPILOT — Datamodelinventaris per module: welke stores zijn versleuteld/gesynct; ontbrekende stores; schemaversies
 - F2-09 · P1 · COPILOT — Generiek IndexedDB-migratieraamwerk met upgrade-fixtures voor nieuwe modules/schema's
-- F3-01 · P1 · COPILOT — Spike: per-app `scope` op één origin (bijv. `/groei/`), eigen service-worker-scope, installatiegedrag Chrome/Safari/Android
-- F3-02 · P1 · COPILOT — Spike: aparte origins/subdomeinen + gedeelde auth/vault (ADR 0007, 0017): impact op IndexedDB, sessie, kluis, sync
+- F3-03 · P1 · CHATGPT — Architectuurbeoordeling spikes + conceptvoorstel nieuwe ADR (ADR 0020/0005 niet wijzigen; herzien via nieuwe ADR)
 - F5-01 · P1 · CHATGPT — Growth System-regels en 10/10-systematiek letterlijk verifiëren tegen brondocumenten en ADR 0027; behoud ongewijzigd
 - F7-08 · P1 · COPILOT — Scheidingsguard Samen Thuis: persoonlijk versus huishoudfinanciën (bestaande `separation.test.ts` uitbreiden)
 - F8-06 · P1 · COPILOT — Meal Planner-guard: tijdelijk afgeleid lijstje, geen boodschappenhistorie; weekmenu blijft Samen Thuis
