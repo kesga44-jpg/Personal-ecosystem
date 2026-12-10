@@ -73,11 +73,19 @@ export const databaseConfig = {
 const navigation = [
   { to: '/', label: 'Overzicht', icon: '⌂' },
   { to: '/activiteiten', label: 'Activiteiten', icon: '↗' },
-  { to: '/trainingen', label: 'Trainingen', icon: '◉' },
-  { to: '/planning', label: 'Planning', icon: '▦' },
-  { to: '/coach', label: 'Coach', icon: '✦' },
-  { to: '/instellingen', label: 'Instellingen', icon: '⚙' }
+  { to: '/planning', label: 'Planning', icon: '▦' }
 ];
+
+/** Trainingen, Coach en Instellingen staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit het Overzicht. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/trainingen">◉ Trainingen</Link>
+      <Link className="chip" to="/coach">✦ Coach</Link>
+      <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
+    </div>
+  );
+}
 
 const activityDiscipline: Record<SportType, CoachLog['discipline']> = { run: 'running', strength: 'strength', walk: 'cardio', bike: 'cardio', swim: 'cardio', other: undefined };
 
@@ -287,6 +295,7 @@ function Dashboard({
         description="Houd activiteiten en trainingen bij. Je gegevens blijven op dit apparaat."
         action={<Button onClick={() => navigate('/activiteiten')}>＋ Activiteit toevoegen</Button>}
       />
+      <SecondaryLinks />
       <div className="grid grid-4">
         <Metric label="Activiteiten" value={stats.count.toString()} note={`${monthCount} deze maand`} />
         <Metric label="Afstand totaal" value={`${stats.distanceKm.toFixed(1)} km`} note="Alle vastgelegde activiteiten" />
