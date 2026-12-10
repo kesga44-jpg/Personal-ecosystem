@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 5 (herstelbaarheid en offline): e2e-tests voor back-up en herstel over meerdere apps en voor offline starten van elke zelfstandige app.
+
 - Fase 5 (kwaliteit): e2e-controle `quality.spec.ts` (responsive en axe-toegankelijkheid voor alle apps); kleurcontrast van actieve navigatie, eyebrow, beschrijvingen en gedempte tekst verbeterd; nieuwe dev-afhankelijkheid `@axe-core/playwright`.
 
 - Fase 4 (Export): per app exporteren op de Back-up-pagina (één bestand per module, gevalideerd); herstellen gaat via bestaande Herstellen en vervangt alleen die module.

@@ -1829,6 +1829,43 @@ for (const width of [375, 768, 1280]) {
   });
 }
 
+test('herstelbaarheid: back-up over meerdere apps; herstel zet latere wijzigingen terug en laat de gegevens intact', async ({ page }, testInfo) => {
+  await page.goto(`${base}/duur/toevoegen`);
+  await page.getByPlaceholder('45:00').fill('30:00');
+  await page.getByLabel('Afstand (km)').fill('5');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page).toHaveURL(/\/duur\/activiteit\//);
+  await page.goto(`${base}/quest/beloningen`);
+  await page.getByLabel('Beloning', { exact: true }).fill('Boek kopen');
+  await page.getByRole('button', { name: 'Beloning opslaan' }).click();
+  await expect(page.getByText('Boek kopen').first()).toBeVisible();
+
+  await page.goto(`${base}/back-up`);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download back-up' }).click()]);
+  const exportPath = testInfo.outputPath('multi-backup.json');
+  await download.saveAs(exportPath);
+
+  await page.goto(`${base}/duur/toevoegen`);
+  await page.getByPlaceholder('45:00').fill('20:00');
+  await page.getByLabel('Afstand (km)').fill('3');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page).toHaveURL(/\/duur\/activiteit\//);
+  await page.goto(`${base}/duur/analyse`);
+  await expect(page.getByText('2 trainingen · 8 km')).toBeVisible();
+
+  await page.goto(`${base}/back-up`);
+  await page.getByLabel('Back-upbestand (JSON)').setInputFiles(exportPath);
+  await expect(page.getByText('Bestand is in orde.')).toBeVisible();
+  await page.getByRole('button', { name: 'Herstel deze modules' }).click();
+  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+
+  await page.goto(`${base}/duur/analyse`);
+  await expect(page.getByText('1 training · 5 km')).toBeVisible();
+  await expect(page.getByText('2 trainingen')).toHaveCount(0);
+  await page.goto(`${base}/quest/beloningen`);
+  await expect(page.getByText('Boek kopen').first()).toBeVisible();
+});
+
 test('centrale back-up: exporteren, herstellen en writes uit een andere tab blokkeren', async ({ page }, testInfo) => {
   await page.goto(`${base}/sport/activiteiten`);
   await page.getByRole('button', { name: '＋ Toevoegen' }).click();
@@ -1931,6 +1968,26 @@ test('een zelfstandige app start offline met eigen service worker en scope', asy
   await expect(page.locator('#root')).not.toBeEmpty();
   await context.setOffline(false);
 });
+
+for (const [path, scope, manifest] of [
+  ['/', '/', 'personal-ecosystem'], ['/groei/', '/groei/', 'groei'], ['/kennis/', '/kennis/', 'kennis'],
+  ['/financien/', '/financien/', 'financien'], ['/voeding/', '/voeding/', 'voeding'], ['/sport/', '/sport/', 'sport'],
+  ['/duur/', '/duur/', 'duur'], ['/quest/', '/quest/', 'sidequest'], ['/lichaam/', '/lichaam/', 'lichaam-dagboek']
+] as const) {
+  test(`kwaliteit offline: ${path} heeft een eigen service worker en start offline`, async ({ page, context }) => {
+    await page.goto(`${base}${path}`);
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(`${base}${scope}`);
+    await page.reload();
+    await page.evaluate(async () => {
+      if (!navigator.serviceWorker.controller) await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    });
+    await context.setOffline(true);
+    await page.goto(`${base}${path}`);
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/manifests/${manifest}.webmanifest`);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await context.setOffline(false);
+  });
+}
 
 test('Personal Ecosystem start offline na het eerste bezoek', async ({ page, context }) => {
   await page.goto(base);
