@@ -94,6 +94,12 @@ Hoofdnavigatie: Trainingen (overzicht met laatste trainingen) en Import. Toevoeg
 
 Open punten Sport, Kracht en Duur: het ontwerp noemt voor Duur een aparte Analyse; die bestaat nu alleen in het trainingsdetail en de instellingen. Wireframes per scherm en beoordeling door Kees op een echt apparaat.
 
+## SIDEQUEST
+
+Hoofdnavigatie: Overzicht, Quests, Voortgang. Doelen, Gewoontes en Instellingen staan als snelkoppelingen onder het Overzicht. Getest met een e2e-test voor de navigatie en de bestaande SIDEQUEST-tests.
+
+Open punten: het ontwerp noemt een eigen scherm Beloningen met inwisselen; nu bestaan alleen punten per quest, geen beloningen om in te wisselen. Dat is nieuwe functionaliteit en vraagt een besluit van Kees. Het Overzicht blijft in de navigatie als startscherm (ontwerp: Actieve quests).
+
 ## Overige apps
 
-SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+Lichaam & Dagboek volgt in een eigen stack.
