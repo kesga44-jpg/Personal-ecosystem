@@ -24,12 +24,15 @@ export function AppFrame({
   appMark,
   navigation,
   moduleLinks = [],
+  statusSlot,
   children
 }: PropsWithChildren<{
   appName: string;
   appMark: string;
   navigation: NavigationItem[];
   moduleLinks?: ModuleLink[];
+  /** Slotbalk onderaan de zijbalk, bv. kluis- of syncstatus (fase 6). */
+  statusSlot?: ReactNode;
 }>) {
   return (
     <div className="app-frame">
@@ -52,7 +55,7 @@ export function AppFrame({
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-foot">Persoonlijk. Lokaal. Van jou.</div>
+        <div className="sidebar-foot">{statusSlot ?? 'Persoonlijk. Lokaal. Van jou.'}</div>
       </aside>
       <main className="main-content">
         <header className="mobile-header">
@@ -73,6 +76,9 @@ export function AppFrame({
     </div>
   );
 }
+
+/** Ontwerpnaam uit docs/PROJECT_DESIGN.md § 3: de applicatieschil van elke zelfstandige app. */
+export const AppShell = AppFrame;
 
 function ModuleSwitcher({ links, compact = false }: { links: ModuleLink[]; compact?: boolean }) {
   return (
@@ -177,6 +183,74 @@ export function ErrorBanner({ message }: { message: string }) {
     <div className="error-banner" role="alert">
       <strong>Er ging iets mis</strong>
       <span>{message}</span>
+    </div>
+  );
+}
+
+export interface DataColumn<T> {
+  key: string;
+  header: string;
+  render: (row: T) => ReactNode;
+  /** Waarde om op te sorteren; zonder deze waarde is de kolom niet sorteerbaar. */
+  sortValue?: (row: T) => string | number;
+}
+
+/** Sorteerbare tabel; op smalle schermen toont de CSS elke rij als kaart met de kolomkop als label. */
+export function DataTable<T>({ caption, columns, rows, rowKey, empty = 'Nog geen gegevens.' }: {
+  caption: string;
+  columns: DataColumn<T>[];
+  rows: T[];
+  rowKey: (row: T) => string;
+  empty?: string;
+}) {
+  const [sort, setSort] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>(null);
+  const column = columns.find((candidate) => candidate.key === sort?.key);
+  const sorted = column?.sortValue && sort
+    ? [...rows].sort((a, b) => {
+        const left = column.sortValue!(a);
+        const right = column.sortValue!(b);
+        const order = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right), 'nl');
+        return sort.direction === 'ascending' ? order : -order;
+      })
+    : rows;
+  if (rows.length === 0) return <EmptyState title={caption}>{empty}</EmptyState>;
+  return (
+    <table className="data-table">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          {columns.map((item) => (
+            <th key={item.key} scope="col" aria-sort={sort?.key === item.key ? sort.direction : item.sortValue ? 'none' : undefined}>
+              {item.sortValue ? (
+                <button type="button" className="data-table-sort" onClick={() => setSort({ key: item.key, direction: sort?.key === item.key && sort.direction === 'ascending' ? 'descending' : 'ascending' })}>
+                  {item.header}
+                </button>
+              ) : item.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((row) => (
+          <tr key={rowKey(row)}>
+            {columns.map((item) => <td key={item.key} data-label={item.header}>{item.render(row)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Niet-blokkerende melding die na 5 seconden verdwijnt (docs/PROJECT_DESIGN.md § 3). */
+export function Toast({ message, onDismiss, durationMs = 5000 }: { message: string; onDismiss: () => void; durationMs?: number }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onDismiss, durationMs);
+    return () => window.clearTimeout(timer);
+  }, [message, durationMs, onDismiss]);
+  return (
+    <div className="toast" role="status" aria-live="polite">
+      <span>{message}</span>
+      <button type="button" className="toast-close" aria-label="Melding sluiten" onClick={onDismiss}>×</button>
     </div>
   );
 }
