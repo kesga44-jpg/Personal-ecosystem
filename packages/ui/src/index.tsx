@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode, type PropsWithChildren } from 'react';
+import { Component, useEffect, useState, type ButtonHTMLAttributes, type ReactNode, type PropsWithChildren } from 'react';
 import { NavLink } from 'react-router-dom';
 
 export interface NavigationItem {
@@ -179,6 +179,35 @@ export function ErrorBanner({ message }: { message: string }) {
       <span>{message}</span>
     </div>
   );
+}
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  /** Krijgt de fout zodat de app die kan vastleggen (bv. in het lokale logboek). */
+  onError?: (error: Error) => void;
+}
+
+/** Vangt renderfouten in een app op, zodat één kapotte module niet het hele scherm leegmaakt. */
+export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error) {
+    this.props.onError?.(error);
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="error-boundary">
+        <ErrorBanner message="Dit onderdeel kon niet worden getoond. Je gegevens op dit apparaat zijn niet gewijzigd." />
+        <Button type="button" onClick={() => this.setState({ failed: false })}>Opnieuw proberen</Button>
+      </main>
+    );
+  }
 }
 
 export function LoadingState({ label = 'Gegevens laden…' }: { label?: string }) {
