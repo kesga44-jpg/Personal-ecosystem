@@ -46,6 +46,18 @@ export type PngIconKind = '192' | '512' | 'maskable-512';
 /** PNG-iconen (nodig voor installatie op Chrome en iOS); gegenereerd met `npm run icons`, vast ingecheckt. */
 export const pngIconPath = (app: InstallableApp, kind: PngIconKind) => `/icons/${app.id}-${kind}.png`;
 
+/** Eigen startpagina per app: manifest, themakleur, icoon en titel staan al in de HTML (ook zonder uitgevoerde JavaScript, bv. bij installatie op iOS). */
+export function appHtml(template: string, app: InstallableApp): string {
+  const swap = (html: string, pattern: RegExp, replacement: string) => {
+    if (!pattern.test(html)) throw new Error(`Sjabloon mist ${pattern}`);
+    return html.replace(pattern, replacement);
+  };
+  let html = swap(template, /(<link rel="manifest" href=")[^"]*(")/, `$1${manifestPath(app)}$2`);
+  html = swap(html, /(<meta name="theme-color" content=")[^"]*(")/, `$1${app.color}$2`);
+  html = swap(html, /(<link rel="apple-touch-icon" href=")[^"]*(")/, `$1${pngIconPath(app, '192')}$2`);
+  return swap(html, /<title>[^<]*<\/title>/, `<title>${app.name.replace('&', '&amp;')}</title>`);
+}
+
 export function webManifest(app: InstallableApp): Record<string, unknown> {
   return {
     id: appScope(app),

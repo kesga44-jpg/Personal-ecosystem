@@ -39,3 +39,14 @@ test('de apps wisselen alleen van manifest, niet van origin (dezelfde opslag en 
   expect(manifests.size).toBe(2);
   expect(await page.evaluate(() => window.location.origin)).toBe(base);
 });
+
+test('elke app heeft een eigen startpagina met het eigen manifest in de HTML, ook zonder JavaScript', async ({ request }) => {
+  for (const [route, appId, name] of routes) {
+    if (route === '/' || route === '/back-up' || route === '/dagboek') continue;
+    const response = await request.get(`${base}${route}/`);
+    expect(response.status(), route).toBe(200);
+    const html = await response.text();
+    expect(html, route).toContain(`<link rel="manifest" href="/manifests/${appId}.webmanifest" />`);
+    expect(html, route).toContain(`<title>${name.replace('&', '&amp;')}</title>`);
+  }
+});

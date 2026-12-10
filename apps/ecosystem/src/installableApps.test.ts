@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appIconSvg, installableAppFor, installableApps, manifestPath, webManifest } from './installableApps';
+import { appHtml, appIconSvg, installableAppFor, installableApps, manifestPath, webManifest } from './installableApps';
 import { modules } from './modules';
 
 describe('zelfstandige apps (ADR 0033)', () => {
@@ -45,6 +45,17 @@ describe('zelfstandige apps (ADR 0033)', () => {
       for (const icon of manifest.icons.filter((item) => item.src.endsWith('.png'))) expect(existsSync(resolve(__dirname, '../public', icon.src.slice(1))), icon.src).toBe(true);
       expect(appIconSvg(app)).toMatch(/^<svg [^>]*viewBox="0 0 64 64"/);
       expect(manifestPath(app)).toBe(`/manifests/${app.id}.webmanifest`);
+    }
+  });
+
+  it('elke app krijgt een eigen HTML met het eigen manifest, themakleur, icoon en titel', () => {
+    const template = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    for (const app of installableApps) {
+      const html = appHtml(template, app);
+      expect(html).toContain(`<link rel="manifest" href="${manifestPath(app)}" />`);
+      expect(html).toContain(`<meta name="theme-color" content="${app.color}" />`);
+      expect(html).toContain(`href="/icons/${app.id}-192.png"`);
+      expect(html).toContain(`<title>${app.name.replace('&', '&amp;')}</title>`);
     }
   });
 
