@@ -106,6 +106,12 @@ Hoofdnavigatie: Vandaag, Metingen (eerder Geschiedenis), Dagboek, Profiel (eerde
 
 Open punten: Metingen toont nu de geschiedenis; een metingentrend en zoeken over beide delen volgen niet uit dit werk. Wireframes per scherm en beoordeling door Kees op een echt apparaat.
 
+## Export en import per app
+
+Op `/back-up` staat naast de volledige back-up een kaart Per app exporteren: één knop per module (Dashboard, Sport, SIDEQUEST, Lichaam, Dagboek, Voeding, Kracht, Duur, Groei incl. Kennis, Financiën). Het bestand heeft het bestaande formaat `personal-ecosystem-local-data` en wordt vóór het downloaden gevalideerd. Importeren gaat via Herstellen: dat accepteert zo'n bestand al, controleert het volledig en vervangt alleen die module. Geen nieuwe gegevensstromen; geen Samen Thuis of Coach.
+
+Open punten: de export staat centraal op `/back-up` en niet binnen elke app zelf (zou een cross-appkoppeling in elke app vragen); Notion-import blijft wachten op P-6 en akkoord.
+
 ## Overige werk in Fase 4
 
-Koppelingen en import/export per domein volgen in eigen stacks.
+Koppelingen tussen apps volgen alleen na een eigen voorstel.
