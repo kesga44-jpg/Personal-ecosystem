@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { BarChart, Button, Card, EmptyState, ErrorBanner, Field, Heatmap, LineChart, PageHeader, ProgressRing, StatusPill } from '@ecosystem/ui';
 import { calculatePoints, sportPointDays } from '@ecosystem/sidequest/domain';
 import { trainingDaysFrom } from '../integrations/trainingDays';
@@ -14,6 +14,7 @@ import { checkHeatmap, dagboekWrittenToday, daysSince, duurWeekTotals, krachtSes
 import { moveWidget, readLayout, resetLayout, toggleWidget, widgetLabels, writeLayout, type WidgetId, type WidgetLayout } from './widgets';
 import { describeWeather, forecastUrl, geocodingUrl, parseForecast, parseGeocoding, readLocation, trainingAdvice, writeLocation, type WeatherLocation, type WeatherNow } from './weather';
 import { readLocalValue } from '../localValues';
+import { appTiles } from './appTiles';
 
 const externalApps = [
   { title: 'Samen Thuis', url: 'https://kesga44-jpg.github.io/Samen-thuis/' },
@@ -375,17 +376,23 @@ function BackupWidget({ now }: { now: Date }) {
 
 function AppsWidget({ shortcuts }: { shortcuts: Shortcut[] }) {
   return (
-    <div className="chip-row">
-      <a className="chip" href="/sport/">↗ Sport</a>
-      <a className="chip" href="/kracht/">▲ Kracht</a>
-      <a className="chip" href="/duur/">〰 Duur</a>
-      <a className="chip" href="/quest/">✦ SIDEQUEST</a>
-      <a className="chip" href="/lichaam/">♥ Lichaam</a>
-      <a className="chip" href="/voeding/">◔ Voeding</a>
-      <a className="chip" href="/dagboek">✎ Dagboek</a>
-      {externalApps.map((app) => <a key={app.url} className="chip" href={app.url} target="_blank" rel="noopener noreferrer">{app.title} ↗</a>)}
-      {shortcuts.slice(0, 6).map((shortcut) => <a key={shortcut.id} className="chip" href={shortcut.url} target="_blank" rel="noopener noreferrer">{shortcut.title} ↗</a>)}
-    </div>
+    <>
+      <ul className="app-tiles">
+        {appTiles().map((tile) => (
+          <li key={tile.id}>
+            <a className="app-tile" href={tile.href} style={{ '--tile-color': tile.color } as CSSProperties}>
+              <span className="app-tile-glyph" aria-hidden="true">{tile.glyph}</span>
+              <span className="app-tile-name">{tile.name}</span>
+              <span className="app-tile-desc">{tile.description}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="chip-row">
+        {externalApps.map((app) => <a key={app.url} className="chip" href={app.url} target="_blank" rel="noopener noreferrer">{app.title} ↗</a>)}
+        {shortcuts.slice(0, 6).map((shortcut) => <a key={shortcut.id} className="chip" href={shortcut.url} target="_blank" rel="noopener noreferrer">{shortcut.title} ↗</a>)}
+      </div>
+    </>
   );
 }
 

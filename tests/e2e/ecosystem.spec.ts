@@ -208,11 +208,21 @@ test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na he
 
 test('dashboardwidget opent Sport in hetzelfde tabblad', async ({ page }) => {
   await page.goto(base);
-  const link = page.getByRole('link', { name: '↗ Sport' });
+  const link = page.locator('a.app-tile[href="/sport/"]');
   await expect(link).toHaveAttribute('href', '/sport/');
   await expect(link).not.toHaveAttribute('target', '_blank');
   await link.click();
   await expect(page).toHaveURL(/\/sport\/?$/);
+});
+
+test('dashboard toont een tegel per zelfstandige app, elk in de eigen scope', async ({ page }) => {
+  await page.goto(base);
+  const tiles = page.locator('a.app-tile');
+  await expect(tiles).toHaveCount(9);
+  const hrefs = await tiles.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  expect(hrefs).toEqual(expect.arrayContaining(['/groei/', '/kennis/', '/financien/', '/voeding/', '/sport/', '/kracht/', '/duur/', '/quest/', '/lichaam/']));
+  await page.locator('a.app-tile[href="/groei/"]').click();
+  await expect(page).toHaveURL(/\/groei\/$/);
 });
 
 test('widgetdashboard toont samenvattingen uit Sport en SIDEQUEST', async ({ page }) => {
