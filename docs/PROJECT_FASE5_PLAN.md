@@ -1,0 +1,32 @@
+# Fase 5 — integrale kwaliteitscontrole: plan (concept, ter goedkeuring door Kees)
+
+Resultaat volgens het masterplan: aantoonbaar stabiele en herstelbare applicaties. Dit plan wijzigt geen functionaliteit; de fase levert metingen, bevindingen en kleine reparaties. Nieuwe wensen horen niet in deze fase. Fase 4 is gesloten ([acceptatiedossier](PROJECT_FASE4_ACCEPTATIE.md)).
+
+## Werkpakketten (elk een eigen PR of stack)
+
+| # | Pakket | Controle | Bewijs |
+|---|---|---|---|
+| 5.1 | Navigatie en adressen | Per app: start, hoofdnavigatie, diepe links, oude adressen en terug naar het dashboard | e2e-test per app |
+| 5.2 | Responsive | Mobiel, tablet en desktop voor alle tien apps: geen horizontaal scrollen, bereikbare navigatie en knoppen | e2e met drie viewports + screenshotlijst |
+| 5.3 | Toegankelijkheid | Automatische controle (axe) per startscherm; toetsenbord en focus op formulieren | rapport + gerepareerde bevindingen |
+| 5.4 | Herstelbaarheid | Per app: export, wissen, herstellen en vergelijken; oude schemaversies (SIDEQUEST v1–v3 e.d.); mislukte herstelactie laat data intact | e2e + unit |
+| 5.5 | Offline en installeren | Elke app offline starten na eerste bezoek; manifest, scope en service worker per app; cachegrootte | e2e + meting |
+| 5.6 | Prestaties | Bundelgrootte per app, laadtijd, opslag per service worker (open punt Fase 3) | meetrapport met drempels |
+| 5.7 | Kluis en vergrendelen | Versleutelde opslag over alle apps heen; geen gegevens zichtbaar na vergrendelen | bestaande vault-tests uitbreiden |
+| 5.8 | Gegevensgrenzen | Geen Samen Thuis- of Coach-gegevens; K-B en K-D; dashboard toont alleen totalen | scheidingstests |
+| 5.9 | Opruimen Fase 4-restpunten | Kop "Toevoegen" in Voeding; kleine UX-bevindingen uit 5.1–5.3 | PR per onderwerp |
+| 5.10 | Acceptatiedossier | Meting op `main`, bevindingenlijst, open punten | voor acceptatie door Kees |
+
+## Door Kees uit te voeren
+
+- Beoordeling op een echt apparaat (iOS/Safari-checklist in [PROJECT_VERIFICATIE_FASE3.md](PROJECT_VERIFICATIE_FASE3.md)).
+- Na iedere merge de GitHub Actions op `main` controleren.
+- Besluit over de open punten uit Fase 4 (wireframes, Metingen-trend, export per app binnen de app).
+
+## Grenzen
+
+Geen productie-, Cloudflare- of Supabase-wijzigingen. Geen echte Notion-gegevens; alleen synthetische testdata. Geen wijziging aan Samen Thuis of Coach.
+
+## Volgorde
+
+5.1 → 5.2 → 5.3 (metingen en reparaties), daarna 5.4 → 5.5 → 5.7 → 5.8, dan 5.6 en 5.9, tot slot 5.10.
