@@ -28,3 +28,4 @@ export function downloadJson(fileName: string, value: unknown): void {
 export * from './links';
 export * from './importOrigin';
 export * from './contracts';
+export * from './logger';

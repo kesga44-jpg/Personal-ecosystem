@@ -2,15 +2,19 @@ import { StrictMode, Suspense, lazy, useEffect, useState, type ComponentType } f
 import { createRoot } from 'react-dom/client';
 import '@ecosystem/ui/styles.css';
 import '@ecosystem/hub/theme.css';
-import { LoadingState, type ModuleLink } from '@ecosystem/ui';
+import { captureGlobalErrors, createLogger } from '@ecosystem/core';
+import { ErrorBoundary, LoadingState, type ModuleLink } from '@ecosystem/ui';
 import { moduleForPath, moduleLinksFor, type ModuleId } from './modules';
 import { installableAppFor, manifestPath, pngIconPath } from './installableApps';
 import { registerAppServiceWorker } from './serviceWorker';
 import { REMINDERS_CHANGED } from './reminders/events';
 import { CENTRAL_RESTORE_CHANNEL, CENTRAL_RESTORE_TAB_ID, recoverCentralRestoreAtStartup } from './restore';
 
+const log = createLogger('ecosystem');
+captureGlobalErrors(window, log);
+
 // Eén service worker per app, met eigen scope en cache (ADR 0033); alleen in productiebuilds.
-if (import.meta.env.PROD) void registerAppServiceWorker(moduleForPath(window.location.pathname)).catch(() => undefined);
+if (import.meta.env.PROD) void registerAppServiceWorker(moduleForPath(window.location.pathname)).catch((cause: unknown) => log.warn('Service worker niet geregistreerd', { cause }));
 
 // Elke module wordt pas geladen als je hem opent (ADR 0020, G-4).
 const loaders: Record<ModuleId, () => Promise<{ default: ComponentType<{ links: ModuleLink[] }> }>> = {
@@ -150,9 +154,11 @@ const VaultGate = import.meta.env.VITE_PE_VAULT === '1'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RestoreRecoveryGate>
-      <Suspense fallback={<LoadingState />}>
-        {VaultGate ? <VaultGate><Shell /></VaultGate> : <Shell />}
-      </Suspense>
+      <ErrorBoundary onError={(error) => log.error('Renderfout', error)}>
+        <Suspense fallback={<LoadingState />}>
+          {VaultGate ? <VaultGate><Shell /></VaultGate> : <Shell />}
+        </Suspense>
+      </ErrorBoundary>
     </RestoreRecoveryGate>
   </StrictMode>
 );
