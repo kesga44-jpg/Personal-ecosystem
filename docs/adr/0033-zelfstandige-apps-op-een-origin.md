@@ -38,3 +38,7 @@
 - Documenten bij te werken na acceptatie: `APP_REGISTRY.md`, `ARCHITECTURE.md`, `DATA_OWNERSHIP.md`, `docs/STATUS.md`, `docs/PROJECT_ARCHITECTURE.md`.
 - Bestaande geïnstalleerde apps: `id` en `start_url` blijven gelijk; wijziging van `scope` kan op iOS niet zonder herinstallatie werken (te verifiëren).
 - CSP en `_headers` blijven ongewijzigd; geen productieconfiguratie wordt gewijzigd zonder akkoord.
+
+## Aanvulling Fase 4: Dagboek binnen Lichaam & Dagboek
+
+Op verzoek van Kees (optie 1) staat Dagboek op `/lichaam/dagboek` in plaats van `/dagboek`. Zo valt de hele app binnen één scope (`/lichaam/`) met één service worker en manifest. De modules `lichaam` en `dagboek` en hun databases blijven gescheiden; `/dagboek` stuurt door naar het nieuwe adres.
