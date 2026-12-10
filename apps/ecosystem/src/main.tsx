@@ -5,7 +5,7 @@ import '@ecosystem/ui/styles.css';
 import '@ecosystem/hub/theme.css';
 import { LoadingState, type ModuleLink } from '@ecosystem/ui';
 import { moduleForPath, moduleLinksFor, type ModuleId } from './modules';
-import { installableAppFor, iconPath, manifestPath } from './installableApps';
+import { installableAppFor, manifestPath, pngIconPath } from './installableApps';
 import { REMINDERS_CHANGED } from './reminders/events';
 import { CENTRAL_RESTORE_CHANNEL, CENTRAL_RESTORE_TAB_ID, recoverCentralRestoreAtStartup } from './restore';
 
@@ -38,6 +38,7 @@ function applyInstallableApp(module: ModuleId): void {
   const app = installableAppFor(module);
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', manifestPath(app));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', app.color);
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', pngIconPath(app, '192'));
 }
 
 applyInstallableApp(moduleForPath(window.location.pathname));

@@ -19,6 +19,7 @@
     "build:sidequest": "npm run build -w @ecosystem/sidequest",
     "build:ecosystem": "npm run build -w @ecosystem/ecosystem",
     "build:all": "npm run build:hub && npm run build:sportapp && npm run build:sidequest && npm run build:ecosystem",
+    "icons": "node tools/app-icons/generate.mjs",
     "check:dist": "node packages/build-check/check-dist.ts",
     "test": "vitest run",
     "test:auth": "node tools/p6-auth/run.mjs",
