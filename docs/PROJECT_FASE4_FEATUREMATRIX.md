@@ -63,6 +63,23 @@ Hoofdnavigatie volgens ontwerp § 6: Overzicht · Transacties · Budgetten · Sp
 
 Open punten Financiën: wireframes per scherm en beoordeling door Kees op een echt apparaat.
 
+## Voeding (`/voeding/`)
+
+Hoofdnavigatie volgens ontwerp § 6: Vandaag · Dagboek · Recepten · Plannen · Boodschappen. Persoonlijke voeding (K-D): het gedeelde weekmenu en opgeslagen boodschappenlijsten blijven in Samen Thuis; de lijsten hier zijn afgeleid en worden niet opgeslagen.
+
+| Scherm | Route | Status |
+|---|---|---|
+| Vandaag (voedingswaarden, doelen, registraties) | `/` | gebouwd en getest |
+| Dagboek (eten toevoegen, zoeken, barcode, zelf invoeren) | `/toevoegen` | aangepast: nav-label Dagboek |
+| Recepten, receptdetail, nieuw recept | `/recepten`, `/recepten/:id`, `/recepten/nieuw` | gebouwd en getest |
+| Plannen, plandetail, automatisch plannen | `/planning`, `/planning/:id`, `/planning/automatisch` | aangepast: nav-label Plannen |
+| Boodschappen: overzicht per plan | `/boodschappen` | nieuw (Fase 4) |
+| Boodschappenlijst per plan | `/planning/:id/boodschappen` | gebouwd en getest |
+| Ingrediënten | `/producten`, `/producten/:id` | aangepast: via Vandaag |
+| Instellingen | `/instellingen` | aangepast: via Vandaag |
+
+Open punten Voeding: de pagina onder Dagboek heet nog "Toevoegen" (h1); wireframes per scherm; beoordeling door Kees op een echt apparaat.
+
 ## Overige apps
 
-Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.

@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 4 (Voeding): vijf hoofdbestemmingen volgens het ontwerp (Vandaag, Dagboek, Recepten, Plannen, Boodschappen); nieuw Boodschappen-overzicht met afgeleide lijsten per plan (niets opgeslagen, K-D); Ingrediënten en Instellingen bereikbaar vanuit Vandaag.
 - Fase 4 (Financiën): vijf hoofdbestemmingen volgens het ontwerp (Overzicht, Transacties, Budgetten, Spaarpotten, Plan); Rapportage, Money Manual en Categorieën bereikbaar vanuit het Overzicht.
 - Fase 4 (Kennis): vijf hoofdbestemmingen volgens het ontwerp (Bibliotheek, Highlights, Inzichten, Programma, Logboek) met de Bibliotheek als startscherm; Overzicht (`/kennis/overzicht`), Analyse en Makers bereikbaar vanuit de Bibliotheek.
 - Fase 4 (Groei): vijf hoofdbestemmingen volgens het ontwerp (Vandaag, Doelen, Gewoontes, Vaardigheden, Evaluaties); Overzicht heet nu Vandaag; Acties en Groeisysteem bereikbaar vanuit Vandaag en Doelen. Featurematrix in `docs/PROJECT_FASE4_FEATUREMATRIX.md`.
