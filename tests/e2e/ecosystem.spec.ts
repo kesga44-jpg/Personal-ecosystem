@@ -209,7 +209,7 @@ test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na he
 test('dashboardwidget opent Sport in hetzelfde tabblad', async ({ page }) => {
   await page.goto(base);
   const link = page.getByRole('link', { name: '↗ Sport' });
-  await expect(link).toHaveAttribute('href', '/sport');
+  await expect(link).toHaveAttribute('href', '/sport/');
   await expect(link).not.toHaveAttribute('target', '_blank');
   await link.click();
   await expect(page).toHaveURL(/\/sport\/?$/);

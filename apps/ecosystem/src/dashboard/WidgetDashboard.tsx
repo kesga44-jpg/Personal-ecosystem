@@ -151,7 +151,7 @@ function SportWeekWidget({ activities, today }: { activities: Activity[]; today:
     <>
       <p className="widget-stat">{week.totalMinutes}<small>min · {week.count} activiteiten · {week.totalKm.toLocaleString('nl-NL')} km</small></p>
       <BarChart title="Beweegminuten per dag, laatste 7 dagen" points={week.points} unit="min" />
-      <p className="widget-foot"><a href="/sport">Naar Sport →</a></p>
+      <p className="widget-foot"><a href="/sport/">Naar Sport →</a></p>
     </>
   );
 }
@@ -226,7 +226,7 @@ function LichaamWidget({ filled }: { filled: boolean }) {
       <p className="item-subtitle">Gewicht, slaap, hartslag en herstel. Het dashboard toont alleen óf je iets hebt ingevuld, niet wat.</p>
       <div className="chip-row">
         <a className="chip" href="/lichaam/invoeren">{filled ? '✎ Aanvullen' : '＋ Meting invoeren'}</a>
-        <a className="chip" href="/lichaam">Trends bekijken</a>
+        <a className="chip" href="/lichaam/">Trends bekijken</a>
       </div>
     </>
   );
@@ -240,7 +240,7 @@ function DuurWidget({ totals }: { totals: { sessions: number; km: number; minute
       <p className="item-subtitle">Routes en hartslag blijven in Duur. Het dashboard ziet alleen de totalen van deze week.</p>
       <div className="chip-row">
         <a className="chip" href="/duur/importeren">⇧ Importeren</a>
-        <a className="chip" href="/duur">Overzicht</a>
+        <a className="chip" href="/duur/">Overzicht</a>
       </div>
     </>
   );
@@ -266,7 +266,7 @@ function VoedingWidget({ logged }: { logged: boolean }) {
       <p className="item-subtitle">Wat je eet blijft in Voeding. Het dashboard ziet alleen óf je vandaag iets hebt geregistreerd.</p>
       <div className="chip-row">
         <a className="chip" href="/voeding/toevoegen">＋ Toevoegen</a>
-        <a className="chip" href="/voeding">Vandaag bekijken</a>
+        <a className="chip" href="/voeding/">Vandaag bekijken</a>
       </div>
     </>
   );
@@ -332,7 +332,7 @@ function FinancienWidget({ summary }: { summary: DashboardData['financien'] }) {
         <StatusPill>{plural(summary.activePlans, 'actief beleggingsplan', 'actieve beleggingsplannen')}</StatusPill>
       </div>
       <p className="item-subtitle">Alleen totalen; geen omschrijvingen of tegenpartijen. Verberg dit blok als anderen je scherm zien.</p>
-      <div className="chip-row"><a className="chip" href="/financien/transacties?nieuw=1">＋ Transactie</a><a className="chip" href="/financien">Overzicht</a></div>
+      <div className="chip-row"><a className="chip" href="/financien/transacties?nieuw=1">＋ Transactie</a><a className="chip" href="/financien/">Overzicht</a></div>
     </>
   );
 }
@@ -376,12 +376,12 @@ function BackupWidget({ now }: { now: Date }) {
 function AppsWidget({ shortcuts }: { shortcuts: Shortcut[] }) {
   return (
     <div className="chip-row">
-      <a className="chip" href="/sport">↗ Sport</a>
-      <a className="chip" href="/kracht">▲ Kracht</a>
-      <a className="chip" href="/duur">〰 Duur</a>
-      <a className="chip" href="/quest">✦ SIDEQUEST</a>
-      <a className="chip" href="/lichaam">♥ Lichaam</a>
-      <a className="chip" href="/voeding">◔ Voeding</a>
+      <a className="chip" href="/sport/">↗ Sport</a>
+      <a className="chip" href="/kracht/">▲ Kracht</a>
+      <a className="chip" href="/duur/">〰 Duur</a>
+      <a className="chip" href="/quest/">✦ SIDEQUEST</a>
+      <a className="chip" href="/lichaam/">♥ Lichaam</a>
+      <a className="chip" href="/voeding/">◔ Voeding</a>
       <a className="chip" href="/dagboek">✎ Dagboek</a>
       {externalApps.map((app) => <a key={app.url} className="chip" href={app.url} target="_blank" rel="noopener noreferrer">{app.title} ↗</a>)}
       {shortcuts.slice(0, 6).map((shortcut) => <a key={shortcut.id} className="chip" href={shortcut.url} target="_blank" rel="noopener noreferrer">{shortcut.title} ↗</a>)}
