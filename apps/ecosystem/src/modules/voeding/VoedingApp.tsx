@@ -49,7 +49,7 @@ import { Scanner, scannerAvailable } from './Scanner';
 import { databaseConfig } from './storage';
 import { IngredientPage, NewRecipePage, RecipeDetailPage, RecipesPage, type RecipeData } from './RecipePages';
 import type { Ingredient, Recipe, RecipeIngredient } from './recipes';
-import { PlanPage, PlansPage, ShoppingPage, type PlannerData } from './PlannerPages';
+import { PlanPage, PlansPage, ShoppingOverviewPage, ShoppingPage, type PlannerData } from './PlannerPages';
 import { AutoPlanPage } from './AutoPlanPage';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 import type { NutritionPlan, PlannedMeal } from './planner';
@@ -184,6 +184,7 @@ function VoedingRoutes({ links }: { links: ModuleLink[] }) {
           <Route path="/planning/automatisch" element={<>{error && <ErrorBanner message={error} />}<AutoPlanPage data={plannerData} settings={settings} run={run} /></>} />
           <Route path="/planning/:id" element={<>{error && <ErrorBanner message={error} />}<PlanPage data={plannerData} run={run} database={database} /></>} />
           <Route path="/planning/:id/boodschappen" element={<ShoppingPage data={plannerData} />} />
+          <Route path="/boodschappen" element={<ShoppingOverviewPage data={plannerData} />} />
           <Route path="/recepten" element={<>{error && <ErrorBanner message={error} />}<RecipesPage data={recipeData} /></>} />
           <Route path="/recepten/nieuw" element={<>{error && <ErrorBanner message={error} />}<NewRecipePage run={run} /></>} />
           <Route path="/recepten/:id" element={<>{error && <ErrorBanner message={error} />}<RecipeDetailPage data={recipeData} run={run} /></>} />
