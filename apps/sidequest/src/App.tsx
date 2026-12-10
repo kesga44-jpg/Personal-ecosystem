@@ -72,12 +72,20 @@ export const databaseConfig = {
 
 const navigation = [
   { to: '/', label: 'Overzicht', icon: '⌂' },
-  { to: '/doelen', label: 'Doelen', icon: '◎' },
-  { to: '/gewoontes', label: 'Gewoontes', icon: '↻' },
   { to: '/quests', label: 'Quests', icon: '✦' },
-  { to: '/voortgang', label: 'Voortgang', icon: '★' },
-  { to: '/instellingen', label: 'Instellingen', icon: '⚙' }
+  { to: '/voortgang', label: 'Voortgang', icon: '★' }
 ];
+
+/** Doelen, Gewoontes en Instellingen staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit het Overzicht. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/doelen">◎ Doelen</Link>
+      <Link className="chip" to="/gewoontes">↻ Gewoontes</Link>
+      <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
+    </div>
+  );
+}
 
 function todayKey(): string {
   const date = new Date();
@@ -336,6 +344,7 @@ function Dashboard({
         description="Werk aan doelen, bouw gewoontes op en vier voortgang die je zelf hebt vastgelegd."
         action={<StatusPill tone="good">{points} punten</StatusPill>}
       />
+      <SecondaryLinks />
       <Card className="level-card">
         <div className="level-row">
           <div className="level-badge" aria-hidden="true">{level.level}</div>

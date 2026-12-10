@@ -97,7 +97,7 @@ test('het dashboard opent Sport en SIDEQUEST als eigen apps; een app toont allee
   await expect(page).toHaveURL(`${base}/`);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'SIDEQUEST' }).click();
   await expect(page).toHaveURL(/\/quest\/?$/);
-  await page.getByRole('navigation', { name: 'SIDEQUEST navigatie' }).getByRole('link', { name: /Gewoontes/ }).click();
+  await page.getByRole('link', { name: '↻ Gewoontes' }).click();
   await expect(page).toHaveURL(`${base}/quest/gewoontes`);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
 });
@@ -1366,6 +1366,15 @@ test('Duur: training zelf invoeren, fout tonen, aanpassen en verwijderen', async
   await page.getByRole('button', { name: 'Rondje park verwijderen' }).click();
   await expect(page).toHaveURL(`${base}/duur/geschiedenis`);
   await expect(page.getByText('Geen trainingen')).toBeVisible();
+});
+
+test('SIDEQUEST: drie hoofdbestemmingen; Doelen, Gewoontes en Instellingen via het Overzicht', async ({ page }) => {
+  await page.goto(`${base}/quest/`);
+  const nav = page.getByRole('navigation', { name: 'SIDEQUEST navigatie' });
+  for (const label of ['Overzicht', 'Quests', 'Voortgang']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Doelen', 'Gewoontes', 'Instellingen']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '⚙ Instellingen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
 });
 
 test('SIDEQUEST: quest met categorie, deadline en benoemde stappen afvinken, bewerken en filteren', async ({ page }) => {

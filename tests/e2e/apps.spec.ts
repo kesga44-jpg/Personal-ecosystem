@@ -62,7 +62,7 @@ test('Sportapp records a manual activity and updates its statistics', async ({ p
 test('SIDEQUEST stores a goal, habit check and quest reward', async ({ page }) => {
   await page.goto('http://127.0.0.1:4175');
 
-  await page.getByRole('link', { name: 'Doelen', exact: true }).click();
+  await page.getByRole('link', { name: '◎ Doelen' }).click();
   await page.getByRole('button', { name: '＋ Nieuw doel' }).click();
   await page.getByLabel('Doel', { exact: true }).fill('Chromium doel');
   await page.getByLabel('Categorie').fill('Leren');
@@ -71,7 +71,8 @@ test('SIDEQUEST stores a goal, habit check and quest reward', async ({ page }) =
   await page.getByRole('button', { name: 'Doel opslaan' }).click();
   await expect(page.getByText('Chromium doel')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Gewoontes', exact: true }).click();
+  await page.goto('http://127.0.0.1:4175');
+  await page.getByRole('link', { name: '↻ Gewoontes' }).click();
   await page.getByRole('button', { name: '＋ Gewoonte maken' }).click();
   await page.getByLabel('Gewoonte').fill('Chromium wandeling');
   await page.getByRole('button', { name: 'Gewoonte opslaan' }).click();
