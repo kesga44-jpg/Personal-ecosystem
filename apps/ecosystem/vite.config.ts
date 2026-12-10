@@ -1,8 +1,10 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { rejectSharpModules } from '../../packages/build-check/no-sharp';
-import { appIconSvg, iconPath, installableApps, manifestPath, webManifest } from './src/installableApps';
+import { appHtml, appIconSvg, iconPath, installableApps, manifestPath, webManifest } from './src/installableApps';
 
 /** Eén manifest en icoon per installeerbare app (optie A); dev-server en build gebruiken dezelfde bron. */
 function installableAppManifests(): Plugin {
@@ -23,6 +25,17 @@ function installableAppManifests(): Plugin {
     },
     generateBundle() {
       for (const [path, file] of files) this.emitFile({ type: 'asset', fileName: path.slice(1), source: file.body });
+    },
+    // Eigen HTML per app (bv. /groei/index.html) met het juiste manifest vanaf de eerste byte; dezelfde bundel, eigen scope.
+    writeBundle(options) {
+      const dir = options.dir ?? 'dist';
+      const template = readFileSync(resolve(dir, 'index.html'), 'utf8');
+      for (const app of installableApps) {
+        if (app.startPath === '/') continue;
+        const target = resolve(dir, app.startPath.slice(1), 'index.html');
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, appHtml(template, app));
+      }
     }
   };
 }
