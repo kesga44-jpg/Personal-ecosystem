@@ -30,7 +30,7 @@ for (const [path, text] of [
   ['/lichaam', 'Hoe gaat het met je lijf?'],
   ['/lichaam/invoeren', 'Meting invoeren'],
   ['/voeding', 'Wat heb je gegeten?'],
-  ['/voeding/toevoegen', 'Toevoegen'],
+  ['/voeding/toevoegen', 'Eten toevoegen'],
   ['/voeding/planning', 'Planning'],
   ['/voeding/planning/automatisch', 'Automatisch plannen'],
   ['/voeding/recepten', 'Recepten'],
