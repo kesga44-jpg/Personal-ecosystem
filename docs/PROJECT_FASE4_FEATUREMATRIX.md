@@ -100,6 +100,12 @@ Hoofdnavigatie: Overzicht, Quests, Voortgang. Doelen, Gewoontes en Instellingen 
 
 Open punten: het ontwerp noemt een eigen scherm Beloningen met inwisselen; nu bestaan alleen punten per quest, geen beloningen om in te wisselen. Dat is nieuwe functionaliteit en vraagt een besluit van Kees. Het Overzicht blijft in de navigatie als startscherm (ontwerp: Actieve quests).
 
-## Overige apps
+## Lichaam & Dagboek
 
-Lichaam & Dagboek volgt in een eigen stack.
+Hoofdnavigatie: Vandaag, Metingen (eerder Geschiedenis), Dagboek, Profiel (eerder Instellingen); de nieuwe meting open je via de knop op Vandaag, Schrijven en Archief via het Dagboek-overzicht. Beide modules tonen dezelfde navigatie; Dagboek verhuisde van `/dagboek` naar `/lichaam/dagboek`, binnen de scope `/lichaam/` en dus onder dezelfde service worker en hetzelfde manifest. Het oude adres `/dagboek…` stuurt door. Gegevens blijven in twee aparte lokale databases (`lichaam` en `dagboek`); backup, vault en koppelingsregels (nooit koppelen) zijn ongewijzigd. Het dashboard heeft geen aparte Dagboek-tegel meer.
+
+Open punten: Metingen toont nu de geschiedenis; een metingentrend en zoeken over beide delen volgen niet uit dit werk. Wireframes per scherm en beoordeling door Kees op een echt apparaat.
+
+## Overige werk in Fase 4
+
+Koppelingen en import/export per domein volgen in eigen stacks.

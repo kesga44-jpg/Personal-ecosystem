@@ -17,7 +17,7 @@ Alle apps draaien op de Worker `pe-hub` (één origin), elk met eigen entrypoint
 | Kracht | `/kracht` | `kracht` · `personal-ecosystem-kracht` | |
 | Duur | `/duur` | `duur` · `personal-ecosystem-duur` | |
 | SIDEQUEST | `/quest` | `quest` · `personal-ecosystem-sidequest` | Doelen en gewoontes komen uit Groei (K-A) |
-| Lichaam & Dagboek | `/lichaam` | `lichaam`, `dagboek` · `-lichaam`, `-dagboek` | |
+| Lichaam & Dagboek | `/lichaam` | `lichaam`, `dagboek` (`/lichaam/dagboek`) · `-lichaam`, `-dagboek` | Dagboek onder dezelfde scope |
 
 Afwijking van de huidige zeven installatie-identiteiten: Kennis, Kracht en Duur worden eigen apps, conform het masterplan. Bevestigd door Kees: tien apps.
 
