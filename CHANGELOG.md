@@ -7,6 +7,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- Fase 4 (Kennis): vijf hoofdbestemmingen volgens het ontwerp (Bibliotheek, Highlights, Inzichten, Programma, Logboek) met de Bibliotheek als startscherm; Overzicht (`/kennis/overzicht`), Analyse en Makers bereikbaar vanuit de Bibliotheek.
 - Fase 4 (Groei): vijf hoofdbestemmingen volgens het ontwerp (Vandaag, Doelen, Gewoontes, Vaardigheden, Evaluaties); Overzicht heet nu Vandaag; Acties en Groeisysteem bereikbaar vanuit Vandaag en Doelen. Featurematrix in `docs/PROJECT_FASE4_FEATUREMATRIX.md`.
 - Fase 4 (Dashboard): één tegel per zelfstandige app (kleur, icoon, omschrijving) die naar de eigen scope linkt; app-links op het dashboard eindigen op `/`.
 - Fase 3 (ADR 0033): tien zelfstandige apps met eigen manifest en scope, PNG- en apple-touch-iconen, eigen HTML-startpagina en eigen service worker met eigen cache; een app toont alleen de link terug naar het dashboard; architectuurtest voor de grenzen tussen apps; lokaal logboek, globale foutopvang en `ErrorBoundary`; geheugen-testadapter met contracttest voor `LocalDatabase`; `AppShell`-statusbalk, `DataTable` en `Toast` in `packages/ui`.
