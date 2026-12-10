@@ -48,14 +48,22 @@ import { loadIncomeByMonth } from './financeIncome';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
-  { to: '/', label: 'Overzicht', icon: '⌂' },
+  { to: '/', label: 'Vandaag', icon: '⌂' },
   { to: '/doelen', label: 'Doelen', icon: '◎' },
-  { to: '/acties', label: 'Acties', icon: '☑' },
   { to: '/gewoontes', label: 'Gewoontes', icon: '↻' },
   { to: '/vaardigheden', label: 'Vaardigheden', icon: '★' },
-  { to: '/evaluaties', label: 'Evaluaties', icon: '✎' },
-  { to: '/systeem', label: 'Groeisysteem', icon: '∞' }
+  { to: '/evaluaties', label: 'Evaluaties', icon: '✎' }
 ];
+
+/** Acties en het Groeisysteem staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit Vandaag en Doelen. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/acties">☑ Alle acties</Link>
+      <Link className="chip" to="/systeem">∞ Groeisysteem</Link>
+    </div>
+  );
+}
 
 const UNAVAILABLE = 'Niet meer beschikbaar';
 
@@ -232,7 +240,8 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Groei" title="Waar groei je naartoe?" description="Doelen, acties, gewoontes en evaluaties. Alles staat alleen op dit apparaat." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
+      <PageHeader eyebrow="Groei" title="Vandaag" description="Je gewoontes en acties van vandaag. Alles staat alleen op dit apparaat." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
+      <SecondaryLinks />
       <div className="grid grid-4">
         <Metric label="Actieve doelen" value={String(active.length)} note={`${data.goals.length} in totaal`} />
         <Metric label="Open acties" value={String(open.length)} note={overdue.length ? `${overdue.length} te laat` : 'Niets te laat'} />
@@ -422,6 +431,7 @@ function GoalsPage({ data, run }: { data: Data; run: Run }) {
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Doelen" description="Hoofddoelen en subdoelen. Zoek, filter en sorteer." action={!creating && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Doel</Button>} />
+      <SecondaryLinks />
       {creating && <GoalEditor data={data} run={run} parentId={params.get('onder') ?? ''} onDone={() => setParams({})} />}
       <Card>
         <div className="form-grid">
