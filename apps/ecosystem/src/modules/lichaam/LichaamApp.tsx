@@ -41,13 +41,9 @@ import {
 } from './domain';
 import { databaseConfig } from './storage';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
+import { lichaamDagboekNavigation } from '../lichaamDagboekNavigation';
 
-const navigation = [
-  { to: '/', label: 'Overzicht', icon: '⌂' },
-  { to: '/invoeren', label: 'Invoeren', icon: '＋' },
-  { to: '/geschiedenis', label: 'Geschiedenis', icon: '☰' },
-  { to: '/instellingen', label: 'Instellingen', icon: '⚙' }
-];
+const navigation = lichaamDagboekNavigation('lichaam');
 
 const emptyProfile: BodyProfile = { id: 'profile', heightCm: null, goalWeightKg: null };
 

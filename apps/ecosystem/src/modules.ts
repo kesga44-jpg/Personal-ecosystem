@@ -21,7 +21,7 @@ export const modules: readonly ModuleDefinition[] = [
   { id: 'quest', path: '/quest', label: 'SIDEQUEST', icon: '✦' },
   { id: 'lichaam', path: '/lichaam', label: 'Lichaam', icon: '♥' },
   { id: 'voeding', path: '/voeding', label: 'Voeding', icon: '◔' },
-  { id: 'dagboek', path: '/dagboek', label: 'Dagboek', icon: '✎' },
+  { id: 'dagboek', path: '/lichaam/dagboek', label: 'Dagboek', icon: '✎' },
   { id: 'backup', path: '/back-up', label: 'Back-up', icon: '⇩' }
 ];
 
@@ -32,14 +32,14 @@ function isUnder(pathname: string, base: string): boolean {
 
 /** Bepaalt welke module bij een pad hoort. Alles wat niet bij een andere module hoort, is het dashboard. */
 export function moduleForPath(pathname: string): ModuleId {
-  for (const module of modules) {
-    if (module.id !== 'dashboard' && isUnder(pathname, module.path)) return module.id;
-  }
-  return 'dashboard';
+  // Dagboek hoort bij de app Lichaam & Dagboek (`/lichaam/dagboek`); het langste passende pad wint.
+  const matches = modules.filter((module) => module.id !== 'dashboard' && isUnder(pathname, module.path));
+  matches.sort((a, b) => b.path.length - a.path.length);
+  return matches[0]?.id ?? 'dashboard';
 }
 
 /** Het app-root eindigt op `/`, zodat het binnen de scope van de eigen service worker en manifest valt (`/groei/`). */
-const outsideOwnScope: readonly ModuleId[] = ['dashboard', 'backup', 'dagboek'];
+const outsideOwnScope: readonly ModuleId[] = ['dashboard', 'backup'];
 function appRootHref(module: ModuleDefinition): string {
   return outsideOwnScope.includes(module.id) ? module.path : `${module.path}/`;
 }
@@ -49,7 +49,8 @@ function appRootHref(module: ModuleDefinition): string {
  * alleen de weg terug naar het dashboard, zodat hij niet als tabblad van één generieke app aanvoelt.
  */
 export function moduleLinksFor(active: ModuleId): ModuleLink[] {
-  const visible = active === 'dashboard' || active === 'backup' ? modules : modules.filter((module) => module.id === 'dashboard');
+  // Dagboek is geen eigen app: het staat in Lichaam & Dagboek en heeft dus geen eigen tegel of link.
+  const visible = active === 'dashboard' || active === 'backup' ? modules.filter((module) => module.id !== 'dagboek') : modules.filter((module) => module.id === 'dashboard');
   return visible.map((module) => ({
     href: appRootHref(module),
     label: module.label,

@@ -78,7 +78,7 @@ test('prestaties met een grote proefdataset: overzetten en openen blijven binnen
   await page.getByRole('button', { name: 'Transactie opslaan' }).click();
   await expect(page.getByLabel('Bedrag (€)')).toHaveCount(0, { timeout: LIMITS.saveMs * 5 });
   const saveMs = Date.now() - saveStart;
-  const dagboekMs = await timeOpen(page, '/dagboek/archief', /Archief/);
+  const dagboekMs = await timeOpen(page, '/lichaam/dagboek/archief', /Archief/);
 
   const result = { records: total, migrateMs, financienOpenMs: financienMs, saveMs, dagboekOpenMs: dagboekMs };
   test.info().annotations.push({ type: 'prestaties', description: JSON.stringify(result) });

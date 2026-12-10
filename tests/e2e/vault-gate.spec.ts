@@ -35,7 +35,7 @@ async function createVault(page: Page): Promise<string> {
 
 test('kluis aanmaken vraagt bewaren en controleren van de herstelcode; na herladen is de kluis dicht', async ({ page }) => {
   const code = await createVault(page);
-  await expect(page.getByRole('heading', { name: 'Waar groei je naartoe?' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toBeVisible();
 
   // Op het apparaat staat alleen het ingepakte kluisrecord: geen wachtwoord, herstelcode of sleutel.
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
@@ -45,7 +45,7 @@ test('kluis aanmaken vraagt bewaren en controleren van de herstelcode; na herlad
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Kluis openen' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Waar groei je naartoe?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toHaveCount(0);
 
   await page.getByLabel('Kluiswachtwoord').fill('fout-wachtwoord-123');
   await page.getByRole('button', { name: 'Openen', exact: true }).click();
@@ -53,16 +53,16 @@ test('kluis aanmaken vraagt bewaren en controleren van de herstelcode; na herlad
 
   await page.getByLabel('Kluiswachtwoord').fill(password);
   await page.getByRole('button', { name: 'Openen', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Waar groei je naartoe?' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Vergrendelen' }).click();
   await expect(page.getByRole('heading', { name: 'Kluis openen' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Waar groei je naartoe?' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Met herstelcode openen' }).click();
   await page.getByLabel('Herstelcode', { exact: true }).fill(code);
   await page.getByRole('button', { name: 'Openen', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Waar groei je naartoe?' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Vandaag' })).toBeVisible({ timeout: 15_000 });
 });
 
 test('de kluis vergrendelt na de ingestelde inactiviteit (5–60 minuten)', async ({ page }) => {

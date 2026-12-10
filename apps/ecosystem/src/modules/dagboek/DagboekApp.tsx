@@ -39,6 +39,7 @@ import {
 import { databaseConfig } from './storage';
 import { readLocalValue, writeLocalValue } from '../../localValues';
 import { usePendingInput } from '../../pendingInput';
+import { lichaamDagboekNavigation } from '../lichaamDagboekNavigation';
 
 /** Niet-opgeslagen invoer bij vergrendelen (ADR 0031 § 3); in de kluisbuild versleuteld bewaard. */
 const CONCEPT_KEY = 'personal-ecosystem.dagboek.concept';
@@ -53,11 +54,7 @@ function readConcept(): Concept | null {
   }
 }
 
-const navigation = [
-  { to: '/', label: 'Overzicht', icon: '⌂' },
-  { to: '/schrijven', label: 'Schrijven', icon: '✎' },
-  { to: '/archief', label: 'Archief', icon: '☰' }
-];
+const navigation = lichaamDagboekNavigation('dagboek');
 
 function todayKey(): string {
   const date = new Date();
@@ -70,7 +67,7 @@ function formatDay(date: string): string {
 
 export default function DagboekApp({ links }: { links: ModuleLink[] }) {
   return (
-    <BrowserRouter basename="/dagboek">
+    <BrowserRouter basename="/lichaam/dagboek">
       <DagboekRoutes links={links} />
     </BrowserRouter>
   );
@@ -158,6 +155,9 @@ function OverviewPage({ entries, error }: { entries: JournalEntry[]; error: stri
         description="Privé. Je notities staan alleen op dit apparaat."
         action={<Button onClick={() => navigate('/schrijven')}>{todays ? 'Vandaag aanpassen' : '✎ Schrijf over vandaag'}</Button>}
       />
+      <div className="chip-row">
+        <Link className="chip" to="/archief">☰ Archief</Link>
+      </div>
       {entries.length === 0 ? (
         <Card>
           <EmptyState title="Nog niets geschreven">Kies hoe je je voelt en schrijf een paar zinnen. Er worden geen voorbeeldgegevens getoond.</EmptyState>

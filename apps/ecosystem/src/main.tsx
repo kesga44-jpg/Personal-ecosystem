@@ -13,6 +13,11 @@ import { CENTRAL_RESTORE_CHANNEL, CENTRAL_RESTORE_TAB_ID, recoverCentralRestoreA
 const log = createLogger('ecosystem');
 captureGlobalErrors(window, log);
 
+// Oud adres van het dagboek (voor ADR 0033): Dagboek hoort nu bij Lichaam & Dagboek.
+if (/^\/dagboek(\/|$)/.test(window.location.pathname)) {
+  window.location.replace(`/lichaam${window.location.pathname}${window.location.search}${window.location.hash}`);
+}
+
 // Eén service worker per app, met eigen scope en cache (ADR 0033); alleen in productiebuilds.
 if (import.meta.env.PROD) void registerAppServiceWorker(moduleForPath(window.location.pathname)).catch((cause: unknown) => log.warn('Service worker niet geregistreerd', { cause }));
 
