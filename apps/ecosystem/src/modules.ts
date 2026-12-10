@@ -38,6 +38,12 @@ export function moduleForPath(pathname: string): ModuleId {
   return 'dashboard';
 }
 
+/** Het app-root eindigt op `/`, zodat het binnen de scope van de eigen service worker en manifest valt (`/groei/`). */
+const outsideOwnScope: readonly ModuleId[] = ['dashboard', 'backup', 'dagboek'];
+function appRootHref(module: ModuleDefinition): string {
+  return outsideOwnScope.includes(module.id) ? module.path : `${module.path}/`;
+}
+
 /**
  * Zelfstandige apps (ADR 0033): het dashboard is het startpunt en toont alle apps; een andere app toont
  * alleen de weg terug naar het dashboard, zodat hij niet als tabblad van één generieke app aanvoelt.
@@ -45,7 +51,7 @@ export function moduleForPath(pathname: string): ModuleId {
 export function moduleLinksFor(active: ModuleId): ModuleLink[] {
   const visible = active === 'dashboard' || active === 'backup' ? modules : modules.filter((module) => module.id === 'dashboard');
   return visible.map((module) => ({
-    href: module.path,
+    href: appRootHref(module),
     label: module.label,
     icon: module.icon,
     active: module.id === active

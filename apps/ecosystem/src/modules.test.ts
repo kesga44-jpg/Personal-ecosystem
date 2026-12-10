@@ -31,7 +31,7 @@ describe('moduleForPath', () => {
 describe('moduleLinksFor', () => {
   it('het dashboard toont alle apps en markeert alleen zichzelf', () => {
     const links = moduleLinksFor('dashboard');
-    expect(links.map((link) => link.href)).toEqual(['/', '/groei', '/kennis', '/financien', '/sport', '/kracht', '/duur', '/quest', '/lichaam', '/voeding', '/dagboek', '/back-up']);
+    expect(links.map((link) => link.href)).toEqual(['/', '/groei/', '/kennis/', '/financien/', '/sport/', '/kracht/', '/duur/', '/quest/', '/lichaam/', '/voeding/', '/dagboek', '/back-up']);
     expect(links.filter((link) => link.active).map((link) => link.href)).toEqual(['/']);
   });
 

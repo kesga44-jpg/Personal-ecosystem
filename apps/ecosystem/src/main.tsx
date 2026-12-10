@@ -1,21 +1,16 @@
 import { StrictMode, Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import '@ecosystem/ui/styles.css';
 import '@ecosystem/hub/theme.css';
 import { LoadingState, type ModuleLink } from '@ecosystem/ui';
 import { moduleForPath, moduleLinksFor, type ModuleId } from './modules';
 import { installableAppFor, manifestPath, pngIconPath } from './installableApps';
+import { registerAppServiceWorker } from './serviceWorker';
 import { REMINDERS_CHANGED } from './reminders/events';
 import { CENTRAL_RESTORE_CHANNEL, CENTRAL_RESTORE_TAB_ID, recoverCentralRestoreAtStartup } from './restore';
 
-let updateSW: (reloadPage?: boolean) => Promise<void> = async () => {};
-updateSW = registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    if (window.confirm('Er is een bijgewerkte versie van Personal Ecosystem beschikbaar. Nu vernieuwen?')) void updateSW(true);
-  }
-});
+// Eén service worker per app, met eigen scope en cache (ADR 0033); alleen in productiebuilds.
+if (import.meta.env.PROD) void registerAppServiceWorker(moduleForPath(window.location.pathname)).catch(() => undefined);
 
 // Elke module wordt pas geladen als je hem opent (ADR 0020, G-4).
 const loaders: Record<ModuleId, () => Promise<{ default: ComponentType<{ links: ModuleLink[] }> }>> = {
