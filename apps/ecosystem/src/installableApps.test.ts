@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { appIconSvg, installableAppFor, installableApps, manifestPath, webManifest } from './installableApps';
 import { modules } from './modules';
 
-describe('losse installeerbare apps (optie A)', () => {
+describe('zelfstandige apps (ADR 0033)', () => {
   it('elke module hoort bij precies één app, met unieke id, manifest-id en startpad', () => {
     for (const module of modules) {
       expect(installableApps.filter((app) => app.modules.includes(module.id)), module.id).toHaveLength(1);
@@ -19,9 +19,18 @@ describe('losse installeerbare apps (optie A)', () => {
 
   it('het dashboard houdt de manifest-id van de bestaande installatie', () => {
     expect(webManifest(installableAppFor('dashboard'))).toMatchObject({ id: '/', start_url: '/', scope: '/' });
-    expect(installableAppFor('kracht').id).toBe('sport');
-    expect(installableAppFor('kennis').id).toBe('groei-kennis');
+    expect(installableAppFor('kracht').id).toBe('kracht');
+    expect(installableAppFor('kennis').id).toBe('kennis');
     expect(installableAppFor('dagboek').id).toBe('lichaam-dagboek');
+  });
+
+  it('er zijn tien apps en elke app heeft een eigen scope; alleen het dashboard heeft scope /', () => {
+    expect(installableApps).toHaveLength(10);
+    for (const app of installableApps) {
+      const { scope } = webManifest(app) as { scope: string };
+      expect(scope, app.id).toBe(app.startPath === '/' ? '/' : `${app.startPath}/`);
+    }
+    expect(installableApps.filter((app) => (webManifest(app) as { scope: string }).scope === '/')).toHaveLength(1);
   });
 
   it('manifesten zijn installeerbaar: naam, start-URL binnen de scope, standalone en een icoon', () => {

@@ -1,14 +1,13 @@
 import type { ModuleId } from './modules';
 
 /**
- * Personal Ecosystem als losse, installeerbare apps (optie A, besluit eigenaar 2026-11-26).
+ * Personal Ecosystem als tien zelfstandige apps op één origin (ADR 0033).
  *
- * Technisch blijft het één app op één origin (ADR 0020): dezelfde gegevens, dezelfde service worker
- * en straks hetzelfde account (ADR 0030). Elke app hieronder krijgt een eigen web-app-manifest met
- * een eigen `id`, naam, kleur en start-URL, zodat je hem los op je startscherm kunt zetten.
- * De scope is voor alle apps `/`: zo blijven links naar andere modules in hetzelfde venster.
+ * Dezelfde gegevens, dezelfde service worker en hetzelfde account (ADR 0030). Elke app krijgt een eigen
+ * web-app-manifest met `id`, naam, kleur, start-URL en een `scope` gelijk aan het eigen pad; alleen het
+ * dashboard heeft scope `/`. Padscope isoleert geen gegevens; dat blijft conventie en tests (ADR 0033 § 4).
  */
-export type InstallableAppId = 'personal-ecosystem' | 'groei-kennis' | 'financien' | 'voeding' | 'sport' | 'sidequest' | 'lichaam-dagboek';
+export type InstallableAppId = 'personal-ecosystem' | 'groei' | 'kennis' | 'financien' | 'voeding' | 'sport' | 'kracht' | 'duur' | 'sidequest' | 'lichaam-dagboek';
 
 export interface InstallableApp {
   id: InstallableAppId;
@@ -23,11 +22,14 @@ export interface InstallableApp {
 }
 
 export const installableApps: readonly InstallableApp[] = [
-  { id: 'personal-ecosystem', name: 'Personal Ecosystem', shortName: 'Ecosystem', description: 'Dashboard met de samenvatting van al je modules, herinneringen en back-up.', startPath: '/', modules: ['dashboard', 'backup'], color: '#397d71', glyph: 'PE' },
-  { id: 'groei-kennis', name: 'Groei & Kennis', shortName: 'Groei', description: 'Doelen, gewoontes, acties, evaluaties, bronnen, inzichten en wat je leert.', startPath: '/groei', modules: ['groei', 'kennis'], color: '#5b5bd6', glyph: 'G' },
+  { id: 'personal-ecosystem', name: 'Personal Ecosystem', shortName: 'Ecosystem', description: 'Dashboard met de samenvatting van al je apps, herinneringen en back-up.', startPath: '/', modules: ['dashboard', 'backup'], color: '#397d71', glyph: 'PE' },
+  { id: 'groei', name: 'Groei', shortName: 'Groei', description: 'Doelen, gewoontes, acties, vaardigheden en evaluaties.', startPath: '/groei', modules: ['groei'], color: '#5b5bd6', glyph: 'G' },
+  { id: 'kennis', name: 'Kennis & Ontwikkeling', shortName: 'Kennis', description: 'Bronnen, highlights, inzichten en je leerprogramma.', startPath: '/kennis', modules: ['kennis'], color: '#3a6ea5', glyph: 'K' },
   { id: 'financien', name: 'Financiën', shortName: 'Financiën', description: 'Money Manual, budgetten, spaarpotten, rapportages en je beleggingsplan.', startPath: '/financien', modules: ['financien'], color: '#2f7d32', glyph: '€' },
   { id: 'voeding', name: 'Voeding', shortName: 'Voeding', description: 'Wat je eet, recepten en je persoonlijke maaltijdplanning.', startPath: '/voeding', modules: ['voeding'], color: '#c2571a', glyph: 'V' },
-  { id: 'sport', name: 'Sport', shortName: 'Sport', description: 'Activiteiten, krachttraining en duurtrainingen.', startPath: '/sport', modules: ['sport', 'kracht', 'duur'], color: '#1d6fb8', glyph: 'S' },
+  { id: 'sport', name: 'Sport', shortName: 'Sport', description: 'Je sportactiviteiten en trainingsplanning.', startPath: '/sport', modules: ['sport'], color: '#1d6fb8', glyph: 'S' },
+  { id: 'kracht', name: 'Kracht', shortName: 'Kracht', description: 'Krachttraining, oefeningen, schema\'s en records.', startPath: '/kracht', modules: ['kracht'], color: '#8a4b12', glyph: '▲' },
+  { id: 'duur', name: 'Duur', shortName: 'Duur', description: 'Duurtrainingen met FIT-, TCX- en GPX-import en analyse.', startPath: '/duur', modules: ['duur'], color: '#0b7a8f', glyph: '〰' },
   { id: 'sidequest', name: 'SIDEQUEST', shortName: 'SIDEQUEST', description: 'Quests en beloningen; doelen en gewoontes staan in Groei.', startPath: '/quest', modules: ['quest'], color: '#a3329b', glyph: '✦' },
   { id: 'lichaam-dagboek', name: 'Lichaam & Dagboek', shortName: 'Lichaam', description: 'Je lichaam, gezondheid, stemming en dagboek.', startPath: '/lichaam', modules: ['lichaam', 'dagboek'], color: '#b3364b', glyph: 'L' }
 ];
@@ -36,18 +38,20 @@ export function installableAppFor(module: ModuleId): InstallableApp {
   return installableApps.find((app) => app.modules.includes(module)) ?? installableApps[0]!;
 }
 
+/** Scope van de app: eigen pad, of `/` voor het dashboard. */
+export const appScope = (app: InstallableApp) => (app.startPath === '/' ? '/' : `${app.startPath}/`);
 export const manifestPath = (app: InstallableApp) => `/manifests/${app.id}.webmanifest`;
 export const iconPath = (app: InstallableApp) => `/icons/${app.id}.svg`;
 
 export function webManifest(app: InstallableApp): Record<string, unknown> {
   return {
-    id: app.startPath === '/' ? '/' : `${app.startPath}/`,
+    id: appScope(app),
     name: app.name,
     short_name: app.shortName,
     description: app.description,
     lang: 'nl',
-    start_url: app.startPath,
-    scope: '/',
+    start_url: appScope(app),
+    scope: appScope(app),
     display: 'standalone',
     theme_color: app.color,
     background_color: '#f4f6f7',

@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 const landingUrl = 'http://127.0.0.1:4176/';
-/** Personal Ecosystem as separately installable apps (option A); kept in sync with installableApps.ts by a unit test. */
+/** Personal Ecosystem as ten standalone apps (ADR 0033); kept in sync with installableApps.ts by a unit test. */
 const peApps = [
   ['personal-ecosystem', '/', 'Personal Ecosystem'],
-  ['groei-kennis', '/groei', 'Groei & Kennis'],
+  ['groei', '/groei', 'Groei'],
+  ['kennis', '/kennis', 'Kennis & Ontwikkeling'],
   ['financien', '/financien', 'Financiën'],
   ['voeding', '/voeding', 'Voeding'],
   ['sport', '/sport', 'Sport'],
+  ['kracht', '/kracht', 'Kracht'],
+  ['duur', '/duur', 'Duur'],
   ['sidequest', '/quest', 'SIDEQUEST'],
   ['lichaam-dagboek', '/lichaam', 'Lichaam & Dagboek']
 ] as const;
