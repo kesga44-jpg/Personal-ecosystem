@@ -1516,6 +1516,8 @@ test('SIDEQUEST: beloning toevoegen en inwisselen kost punten en kan niet zonder
   await page.getByLabel('Beloning', { exact: true }).fill('Dure beloning');
   await page.getByLabel('Prijs in punten').fill('100');
   await page.getByRole('button', { name: 'Beloning opslaan' }).click();
+  await expect(page.getByText('100 punten · 0× ingewisseld')).toBeVisible();
+  await expect(page.getByLabel('Beloning', { exact: true })).toHaveValue('');
   await page.getByLabel('Beloning', { exact: true }).fill('Film kijken');
   await page.getByLabel('Prijs in punten').fill('50');
   await page.getByRole('button', { name: 'Beloning opslaan' }).click();
