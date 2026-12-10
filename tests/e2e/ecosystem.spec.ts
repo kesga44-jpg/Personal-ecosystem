@@ -1210,7 +1210,7 @@ test('Kracht: vijf hoofdbestemmingen; Geschiedenis via het Overzicht', async ({ 
 test('Duur: twee hoofdbestemmingen; Toevoegen, Geschiedenis en Instellingen via Trainingen', async ({ page }) => {
   await page.goto(`${base}/duur/`);
   const nav = page.getByRole('navigation', { name: /Duur|hoofd/i }).first();
-  for (const label of ['Trainingen', 'Import']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Trainingen', 'Import', 'Analyse']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
   for (const label of ['Toevoegen', 'Geschiedenis', 'Instellingen']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
   await page.getByRole('link', { name: '◷ Geschiedenis' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Geschiedenis' })).toBeVisible();
@@ -1381,6 +1381,20 @@ test('Duur: FIT, TCX en GPX importeren, dubbel herkennen, route met kaart en das
   await expect(widget).not.toContainText('♥');
   await expect(widget).not.toContainText('52,');
   expect(errors).toEqual([]);
+});
+
+test('Duur: Analyse toont totalen per sport uit eigen trainingen', async ({ page }) => {
+  await page.goto(`${base}/duur/analyse`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Analyse' })).toBeVisible();
+  await expect(page.getByText('Nog niets te analyseren')).toBeVisible();
+  await page.goto(`${base}/duur/toevoegen`);
+  await page.getByPlaceholder('45:00').fill('30:00');
+  await page.getByLabel('Afstand (km)').fill('5');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page).toHaveURL(/\/duur\/activiteit\//);
+  await page.goto(`${base}/duur/analyse`);
+  await expect(page.getByText('1 training · 5 km')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Per sport' })).toBeVisible();
 });
 
 test('Duur: training zelf invoeren, fout tonen, aanpassen en verwijderen', async ({ page }) => {
