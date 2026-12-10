@@ -8,7 +8,7 @@ Eén origin met tien zelfstandige apps, elk met eigen manifest, scope, startpagi
 
 | Module | Inhoud |
 |---|---|
-| Dashboard | Blokken per module met alleen aantallen, totalen en voortgang; per blok aan of uit; app-tegels naar de negen zelfstandige apps (Fase 4, in uitvoering) |
+| Dashboard | Blokken per module met alleen aantallen, totalen en voortgang; per blok aan of uit; app-tegels naar de negen zelfstandige apps (Fase 4, in uitvoering; [featurematrix](PROJECT_FASE4_FEATUREMATRIX.md)) |
 | Groei | Doelen en subdoelen, acties, gewoontes en checks, vaardigheden, evaluaties, Groeisysteem en 10/10-regel (inkomen uit Financiën); doelpagina toont wat uit Kennis, Financiën en Voeding bijdraagt |
 | Kennis | Bronnen (boeken, artikelen, cursussen, podcasts, video's, documenten), highlights met notities, inzichten, acties in Groei, vijfstappenprogramma, logboek, makers, analyse; categorie Voetbal |
 | Financiën | Transacties, categorieën, budgetten, spaarpotten, rapportage, Money Manual, beleggingsplan (planning, geen portefeuille; K-B) |

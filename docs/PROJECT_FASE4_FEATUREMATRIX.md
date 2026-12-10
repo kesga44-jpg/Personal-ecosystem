@@ -1,0 +1,33 @@
+# Fase 4: featurematrix per app
+
+Bewijsstuk voor Fase 4 (masterplan § 5). Per app: scherm, route en status. Status: **gebouwd en getest**, **aangepast** (Fase 4) of **open**. Een app is pas afgerond na akkoord van Kees.
+
+## Dashboard (`/`)
+
+| Onderdeel | Status |
+|---|---|
+| Widgets met aantallen, totalen en voortgang; volgorde en aan/uit per apparaat | gebouwd en getest |
+| Tegel per zelfstandige app (negen), linkend naar de eigen scope | aangepast (#151, #152) |
+| Back-upstatus en link naar Back-up | gebouwd en getest |
+| Notion-import (echte import wacht op P-6 en akkoord) | open, buiten Fase 4 |
+
+## Groei (`/groei/`)
+
+Hoofdnavigatie volgens ontwerp § 6: Vandaag · Doelen · Gewoontes · Vaardigheden · Evaluaties.
+
+| Scherm | Route | Status |
+|---|---|---|
+| Vandaag (gewoontes vandaag, volgende acties, actieve doelen) | `/` | aangepast: hernoemd van Overzicht |
+| Doelen en subdoelen (zoeken, filteren, sorteren) | `/doelen` | gebouwd en getest |
+| Doeldetail (bijdragen uit Kennis, Financiën en Voeding) | `/doelen/:id` | gebouwd en getest |
+| Acties | `/acties` | aangepast: via Vandaag en Doelen, niet meer in hoofdnavigatie |
+| Gewoontes en dagelijkse checks | `/gewoontes` | gebouwd en getest |
+| Vaardigheden | `/vaardigheden` | gebouwd en getest |
+| Evaluaties | `/evaluaties` | gebouwd en getest |
+| Groeisysteem en 10/10-regel (inkomen uit Financiën) | `/systeem` | aangepast: via Vandaag en Doelen, niet meer in hoofdnavigatie |
+
+Open punten Groei: wireframes per scherm (ontwerp-bijlage) en beoordeling door Kees op een echt apparaat.
+
+## Overige apps
+
+Kennis, Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
