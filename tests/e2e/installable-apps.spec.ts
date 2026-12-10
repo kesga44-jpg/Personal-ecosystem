@@ -13,7 +13,7 @@ const routes = [
   ['/kracht', 'kracht', 'Kracht', '/kracht/', '/kracht/'],
   ['/duur', 'duur', 'Duur', '/duur/', '/duur/'],
   ['/quest', 'sidequest', 'SIDEQUEST', '/quest/', '/quest/'],
-  ['/dagboek', 'lichaam-dagboek', 'Lichaam & Dagboek', '/lichaam/', '/lichaam/']
+  ['/lichaam/dagboek', 'lichaam-dagboek', 'Lichaam & Dagboek', '/lichaam/', '/lichaam/']
 ] as const;
 
 for (const [route, appId, name, startUrl, scope] of routes) {
@@ -42,7 +42,7 @@ test('de apps wisselen alleen van manifest, niet van origin (dezelfde opslag en 
 
 test('elke app heeft een eigen startpagina met het eigen manifest in de HTML, ook zonder JavaScript', async ({ request }) => {
   for (const [route, appId, name] of routes) {
-    if (route === '/' || route === '/back-up' || route === '/dagboek') continue;
+    if (route === '/' || route === '/back-up' || route === '/lichaam/dagboek') continue;
     const response = await request.get(`${base}${route}/`);
     expect(response.status(), route).toBe(200);
     const html = await response.text();
@@ -53,7 +53,7 @@ test('elke app heeft een eigen startpagina met het eigen manifest in de HTML, oo
 
 test('elke app heeft een eigen service worker met eigen scope en cache-id', async ({ request }) => {
   for (const [route, appId] of routes) {
-    if (route === '/' || route === '/back-up' || route === '/dagboek') continue;
+    if (route === '/' || route === '/back-up' || route === '/lichaam/dagboek') continue;
     const response = await request.get(`${base}${route}/sw.js`);
     expect(response.status(), route).toBe(200);
     const source = await response.text();

@@ -12,7 +12,8 @@ describe('moduleForPath', () => {
     expect(moduleForPath('/quest/gewoontes')).toBe('quest');
     expect(moduleForPath('/lichaam')).toBe('lichaam');
     expect(moduleForPath('/lichaam/invoeren')).toBe('lichaam');
-    expect(moduleForPath('/dagboek/archief')).toBe('dagboek');
+    expect(moduleForPath('/lichaam/dagboek/archief')).toBe('dagboek');
+    expect(moduleForPath('/lichaam/dagboeken')).toBe('lichaam');
     expect(moduleForPath('/voeding/toevoegen')).toBe('voeding');
     expect(moduleForPath('/kracht/training')).toBe('kracht');
     expect(moduleForPath('/duur/activiteit/x')).toBe('duur');
@@ -31,7 +32,7 @@ describe('moduleForPath', () => {
 describe('moduleLinksFor', () => {
   it('het dashboard toont alle apps en markeert alleen zichzelf', () => {
     const links = moduleLinksFor('dashboard');
-    expect(links.map((link) => link.href)).toEqual(['/', '/groei/', '/kennis/', '/financien/', '/sport/', '/kracht/', '/duur/', '/quest/', '/lichaam/', '/voeding/', '/dagboek', '/back-up']);
+    expect(links.map((link) => link.href)).toEqual(['/', '/groei/', '/kennis/', '/financien/', '/sport/', '/kracht/', '/duur/', '/quest/', '/lichaam/', '/voeding/', '/back-up']);
     expect(links.filter((link) => link.active).map((link) => link.href)).toEqual(['/']);
   });
 

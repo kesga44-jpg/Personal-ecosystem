@@ -60,7 +60,8 @@ test('bestaande onversleutelde gegevens: eerst back-up, dan per record overzette
   await page.getByRole('button', { name: 'Naar de app' }).click();
 
   // Wisselen van module houdt de kluis open en toont de overgezette notitie uit de versleutelde opslag.
-  await page.getByRole('link', { name: /Dagboek/ }).first().click();
+  await page.getByRole('link', { name: /Lichaam/ }).first().click();
+  await page.getByRole('navigation', { name: 'Lichaam navigatie' }).getByRole('link', { name: 'Dagboek' }).click();
   await page.getByRole('link', { name: /Archief/ }).first().click();
   await expect(page.getByText(secret)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible();
@@ -75,12 +76,11 @@ test('bestaande onversleutelde gegevens: eerst back-up, dan per record overzette
   await page.getByLabel('Kluiswachtwoord').fill(password);
   await page.getByRole('button', { name: 'Openen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Gegevens versleutelen' })).toHaveCount(0);
-  await page.getByRole('link', { name: /Archief/ }).first().click();
   await expect(page.getByText(secret)).toBeVisible({ timeout: 15_000 });
 });
 
 test('nieuwe invoer in de kluisbuild wordt versleuteld opgeslagen', async ({ page }) => {
-  await page.goto(`${base}/dagboek/schrijven`);
+  await page.goto(`${base}/lichaam/dagboek/schrijven`);
   await createVault(page);
   await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel('Notitie', { exact: false }).fill('Nieuwe synthetische zeiltocht op het IJsselmeer');
@@ -116,7 +116,7 @@ test('een lopende krachttraining (concept) staat versleuteld in de browser en is
 });
 
 test('niet-opgeslagen dagboektekst wordt bij vergrendelen versleuteld bewaard en na openen teruggezet', async ({ page }) => {
-  await page.goto(`${base}/dagboek/schrijven`);
+  await page.goto(`${base}/lichaam/dagboek/schrijven`);
   await createVault(page);
   await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel('Notitie', { exact: false }).fill('Half geschreven synthetische gedachte over de Waddenzee');

@@ -45,8 +45,8 @@ for (const [path, text] of [
   ['/duur/importeren', 'Importeren'],
   ['/duur/toevoegen', 'Training toevoegen'],
   ['/duur/instellingen', 'Instellingen'],
-  ['/dagboek', 'Hoe was je dag?'],
-  ['/dagboek/schrijven', 'Schrijven'],
+  ['/lichaam/dagboek', 'Hoe was je dag?'],
+  ['/lichaam/dagboek/schrijven', 'Schrijven'],
   ['/groei', 'Vandaag'],
   ['/groei/doelen', 'Doelen'],
   ['/groei/acties', 'Acties'],
@@ -385,7 +385,7 @@ test('Lichaam: registratie verwijderen na bevestiging', async ({ page }) => {
 
 test('Dagboek: stemming verplicht, notitie opslaan, zoeken en dashboard ziet alleen óf er geschreven is', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto(`${base}/dagboek/schrijven`);
+  await page.goto(`${base}/lichaam/dagboek/schrijven`);
   await page.getByLabel('Notitie', { exact: false }).fill('Lange fietstocht met Sam langs de Vecht.');
   await page.getByRole('button', { name: 'Notitie opslaan' }).click();
   await expect(page.getByRole('alert')).toContainText('Kies hoe je je voelt.');
@@ -398,12 +398,12 @@ test('Dagboek: stemming verplicht, notitie opslaan, zoeken en dashboard ziet all
   await page.getByLabel('Energie').selectOption('4');
   await page.getByRole('button', { name: 'Notitie opslaan' }).click();
 
-  await expect(page).toHaveURL(`${base}/dagboek`);
+  await expect(page).toHaveURL(`${base}/lichaam/dagboek`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vandaag: 🙂 Goed');
   await expect(page.locator('.metric').filter({ hasText: 'Schrijfreeks' }).locator('.metric-value')).toHaveText('1 dag');
   await expect(page.getByRole('img', { name: /Stemmingskalender/ })).toBeVisible();
 
-  await page.goto(`${base}/dagboek/archief`);
+  await page.goto(`${base}/lichaam/dagboek/archief`);
   await page.getByLabel('Zoeken').fill('FIETS');
   await expect(page.getByText('Lange fietstocht met Sam langs de Vecht.')).toBeVisible();
   await expect(page.getByText('Mooi weer')).toBeVisible();
@@ -854,11 +854,11 @@ test('Kennis: notities bij bron en highlight, acties per bron en de analyse', as
 });
 
 test('Dagboek: notitie verwijderen na bevestiging', async ({ page }) => {
-  await page.goto(`${base}/dagboek/schrijven`);
+  await page.goto(`${base}/lichaam/dagboek/schrijven`);
   await page.getByRole('button', { name: /Neutraal/ }).click();
   await page.getByRole('button', { name: 'Notitie opslaan' }).click();
-  await expect(page).toHaveURL(`${base}/dagboek`);
-  await page.goto(`${base}/dagboek/archief`);
+  await expect(page).toHaveURL(`${base}/lichaam/dagboek`);
+  await page.goto(`${base}/lichaam/dagboek/archief`);
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: /Notitie van .* verwijderen/ }).click();
   await expect(page.getByText('Nog geen notities')).toBeVisible();
@@ -1155,6 +1155,30 @@ test('Voeding: onbekende barcode leidt naar zelf invoeren, en een fout wordt dui
   await page.getByLabel('Product zoeken').fill('kaas');
   await page.locator('form').getByRole('button', { name: 'Zoeken', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('even druk');
+});
+
+test('Lichaam & Dagboek: één app met vier hoofdbestemmingen over twee modules', async ({ page }) => {
+  await page.goto(`${base}/lichaam/`);
+  const nav = page.getByRole('navigation', { name: 'Lichaam navigatie' });
+  for (const label of ['Vandaag', 'Metingen', 'Dagboek', 'Profiel']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  await expect(nav.getByRole('link')).toHaveCount(4);
+  await nav.getByRole('link', { name: 'Dagboek' }).click();
+  await expect(page).toHaveURL(`${base}/lichaam/dagboek`);
+  const diaryNav = page.getByRole('navigation', { name: 'Dagboek navigatie' });
+  for (const label of ['Vandaag', 'Metingen', 'Dagboek', 'Profiel']) await expect(diaryNav.getByRole('link', { name: label })).toBeVisible();
+  await page.getByRole('link', { name: '☰ Archief' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archief' })).toBeVisible();
+  await page.goto(`${base}/lichaam/dagboek`);
+  await diaryNav.getByRole('link', { name: 'Profiel' }).click();
+  await expect(page).toHaveURL(`${base}/lichaam/instellingen`);
+  await page.goto(`${base}/lichaam/`);
+  await expect(page.getByRole('link', { name: 'Dagboek', exact: true })).toHaveCount(1);
+});
+
+test('het oude adres /dagboek/archief stuurt door naar Lichaam & Dagboek', async ({ page }) => {
+  await page.goto(`${base}/dagboek/archief`);
+  await expect(page).toHaveURL(`${base}/lichaam/dagboek/archief`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Archief' })).toBeVisible();
 });
 
 test('Kracht: vijf hoofdbestemmingen; Geschiedenis via het Overzicht', async ({ page }) => {

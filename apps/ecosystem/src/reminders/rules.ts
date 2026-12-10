@@ -149,7 +149,7 @@ export function allReminders(input: ReminderInput, now: Date, today: string): Re
   }
 
   if (hour >= 19 && usedRecently(input.dagboekDates, today) && !input.dagboekDates.some((item) => item.date === today)) {
-    reminders.push({ kind: 'dagboek', title: 'Dagboek: vandaag nog niet geschreven', detail: 'Een paar regels is genoeg.', href: '/dagboek/schrijven', tone: 'neutral' });
+    reminders.push({ kind: 'dagboek', title: 'Dagboek: vandaag nog niet geschreven', detail: 'Een paar regels is genoeg.', href: '/lichaam/dagboek/schrijven', tone: 'neutral' });
   }
   if (hour >= 10 && usedRecently(input.lichaamDates, today) && !input.lichaamDates.some((item) => item.date === today)) {
     reminders.push({ kind: 'lichaam', title: 'Lichaam: vandaag nog niets ingevuld', detail: 'Bijvoorbeeld gewicht of slaap.', href: '/lichaam/invoeren', tone: 'neutral' });

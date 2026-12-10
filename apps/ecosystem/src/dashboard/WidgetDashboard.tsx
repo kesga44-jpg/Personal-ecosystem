@@ -344,8 +344,8 @@ function DagboekWidget({ written }: { written: boolean }) {
       <StatusPill tone={written ? 'good' : 'neutral'}>{written ? '✓ Vandaag geschreven' : 'Vandaag nog niet geschreven'}</StatusPill>
       <p className="item-subtitle">Je dagboek is privé. Het dashboard ziet alleen óf je vandaag iets hebt geschreven, niet wat of hoe je je voelt.</p>
       <div className="chip-row">
-        <a className="chip" href="/dagboek/schrijven">{written ? '✎ Aanpassen' : '✎ Schrijven'}</a>
-        <a className="chip" href="/dagboek">Stemming bekijken</a>
+        <a className="chip" href="/lichaam/dagboek/schrijven">{written ? '✎ Aanpassen' : '✎ Schrijven'}</a>
+        <a className="chip" href="/lichaam/dagboek">Stemming bekijken</a>
       </div>
     </>
   );

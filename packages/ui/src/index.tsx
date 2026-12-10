@@ -5,6 +5,8 @@ export interface NavigationItem {
   to: string;
   label: string;
   icon: string;
+  /** Pad in een andere module van dezelfde app: gewone link met volledige paginanavigatie in plaats van routerlink. */
+  href?: string;
 }
 
 /** Link naar een andere module van Personal Ecosystem (volledige paginanavigatie, ADR 0020). */
@@ -43,17 +45,24 @@ export function AppFrame({
         </a>
         {moduleLinks.length > 0 && <ModuleSwitcher links={moduleLinks} />}
         <nav className="side-nav" aria-label={`${appName} navigatie`}>
-          {navigation.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              <span aria-hidden="true">{item.icon}</span>
-              {item.label}
-            </NavLink>
-          ))}
+          {navigation.map((item) =>
+            item.href ? (
+              <a key={item.to} href={item.href} className="nav-link">
+                <span aria-hidden="true">{item.icon}</span>
+                {item.label}
+              </a>
+            ) : (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/'}
+                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+              >
+                <span aria-hidden="true">{item.icon}</span>
+                {item.label}
+              </NavLink>
+            )
+          )}
         </nav>
         <div className="sidebar-foot">{statusSlot ?? 'Persoonlijk. Lokaal. Van jou.'}</div>
       </aside>
@@ -66,12 +75,19 @@ export function AppFrame({
         {children}
       </main>
       <nav className="mobile-nav" aria-label="Hoofdnavigatie">
-        {navigation.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/'} className="mobile-nav-link">
-            <span aria-hidden="true">{item.icon}</span>
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
+        {navigation.map((item) =>
+          item.href ? (
+            <a key={item.to} href={item.href} className="mobile-nav-link">
+              <span aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+            </a>
+          ) : (
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className="mobile-nav-link">
+              <span aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+            </NavLink>
+          )
+        )}
       </nav>
     </div>
   );
