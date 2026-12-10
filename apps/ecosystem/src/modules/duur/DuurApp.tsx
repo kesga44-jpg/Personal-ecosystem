@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { BrowserRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
 import { openLocalDatabase, runStorageAction as performStorageAction, type LocalDatabase } from '@ecosystem/storage';
 import {
@@ -51,12 +51,20 @@ import { databaseConfig } from './storage';
 import { ConceptNotice, useFormConcept } from '../../formConcept';
 
 const navigation = [
-  { to: '/', label: 'Overzicht', icon: '⌂' },
-  { to: '/importeren', label: 'Importeren', icon: '⇧' },
-  { to: '/toevoegen', label: 'Toevoegen', icon: '＋' },
-  { to: '/geschiedenis', label: 'Geschiedenis', icon: '◷' },
-  { to: '/instellingen', label: 'Instellingen', icon: '⚙' }
+  { to: '/', label: 'Trainingen', icon: '⌂' },
+  { to: '/importeren', label: 'Import', icon: '⇧' }
 ];
+
+/** Toevoegen, Geschiedenis en Instellingen staan niet in de hoofdnavigatie (ontwerp § 6) maar blijven bereikbaar vanuit Trainingen. */
+function SecondaryLinks() {
+  return (
+    <div className="chip-row">
+      <Link className="chip" to="/toevoegen">＋ Toevoegen</Link>
+      <Link className="chip" to="/geschiedenis">◷ Geschiedenis</Link>
+      <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
+    </div>
+  );
+}
 
 const emptySettings: DuurSettings = { id: 'settings', maxHr: null };
 
@@ -227,6 +235,7 @@ function OverviewPage({ workouts, error }: { workouts: Workout[]; error: string 
         description="Hardlopen, fietsen, wandelen, zwemmen en roeien. Je routes blijven op dit apparaat."
         action={<Button onClick={() => navigate('/importeren')}>⇧ Importeren</Button>}
       />
+      <SecondaryLinks />
       <div className="grid grid-3">
         <Metric label="Deze week" value={`${week.sessions}`} note={week.sessions === 1 ? 'training' : 'trainingen'} />
         <Metric label="Afstand deze week" value={`${nl(week.km)} km`} note="alle sporten samen" />

@@ -1169,6 +1169,18 @@ test('Kracht: vijf hoofdbestemmingen; Geschiedenis via het Overzicht', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: 'Geschiedenis' })).toBeVisible();
 });
 
+test('Duur: twee hoofdbestemmingen; Toevoegen, Geschiedenis en Instellingen via Trainingen', async ({ page }) => {
+  await page.goto(`${base}/duur/`);
+  const nav = page.getByRole('navigation', { name: /Duur|hoofd/i }).first();
+  for (const label of ['Trainingen', 'Import']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Toevoegen', 'Geschiedenis', 'Instellingen']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '◷ Geschiedenis' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Geschiedenis' })).toBeVisible();
+  await page.goto(`${base}/duur/`);
+  await page.getByRole('link', { name: '⚙ Instellingen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
+});
+
 test('Kracht: schema met Darebee-link, training met sets, record en dashboard ziet alleen het aantal', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${base}/kracht/schemas/nieuw`);
