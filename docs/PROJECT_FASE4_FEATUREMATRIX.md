@@ -65,4 +65,4 @@ Open punten Financiën: wireframes per scherm en beoordeling door Kees op een ec
 
 ## Overige apps
 
- Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
