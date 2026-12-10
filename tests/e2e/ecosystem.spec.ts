@@ -82,14 +82,17 @@ for (const [path, text] of [
   });
 }
 
-test('modulewisselaar opent Sport en SIDEQUEST op dezelfde origin', async ({ page }) => {
+test('het dashboard opent Sport en SIDEQUEST als eigen apps; een app toont alleen de link terug', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(base);
-  const switcher = page.getByRole('navigation', { name: 'Modules' }).first();
-  await switcher.getByRole('link', { name: 'Sport' }).click();
+  await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Sport' }).click();
   await expect(page).toHaveURL(`${base}/sport`);
   await expect(page.getByRole('heading', { level: 1, name: 'Sport, op jouw manier.' })).toBeVisible();
   await expect(page.locator('.widget-grid')).toHaveCount(0);
+  const switcher = page.getByRole('navigation', { name: 'Modules' }).first();
+  await expect(switcher.getByRole('link')).toHaveCount(1);
+  await switcher.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(`${base}/`);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'SIDEQUEST' }).click();
   await expect(page).toHaveURL(`${base}/quest`);
   await page.getByRole('navigation', { name: 'SIDEQUEST navigatie' }).getByRole('link', { name: /Gewoontes/ }).click();
@@ -97,14 +100,13 @@ test('modulewisselaar opent Sport en SIDEQUEST op dezelfde origin', async ({ pag
   await expect(page.locator('.widget-grid')).toHaveCount(0);
 });
 
-test('tabisolatie: directe URL, refresh, back en forward tonen alleen de actieve module', async ({ page }) => {
+test('tabisolatie: directe URL, refresh, back en forward tonen alleen de actieve app', async ({ page }) => {
   await page.goto(`${base}/kracht/training`);
   await expect(page).toHaveURL(`${base}/kracht/training`);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Kracht' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link')).toHaveCount(1);
 
-  await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Duur' }).click();
-  await expect(page).toHaveURL(`${base}/duur`);
+  await page.goto(`${base}/duur`);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
 
   await page.goBack();
@@ -118,17 +120,15 @@ test('tabisolatie: directe URL, refresh, back en forward tonen alleen de actieve
   await expect(page.locator('.widget-grid')).toHaveCount(0);
 });
 
-test('mobiele modulewisselaar toont en navigeert alleen naar de actieve pagina', async ({ page }) => {
+test('mobiel: een app toont de link terug naar het dashboard en niet de andere apps', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/voeding`);
-  await expect(page.getByRole('navigation', { name: 'Modules' }).first()).toBeVisible();
+  const switcher = page.getByRole('navigation', { name: 'Modules' }).first();
+  await expect(switcher).toBeVisible();
+  await expect(switcher.getByRole('link')).toHaveCount(1);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'Dagboek' }).click();
-  await expect(page).toHaveURL(`${base}/dagboek`);
-  await expect(page.locator('.widget-grid')).toHaveCount(0);
-  await page.reload();
-  await expect(page).toHaveURL(`${base}/dagboek`);
-  await expect(page.locator('.widget-grid')).toHaveCount(0);
+  await switcher.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(`${base}/`);
 });
 
 test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na herstart', async ({ page }) => {

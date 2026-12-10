@@ -29,10 +29,16 @@ describe('moduleForPath', () => {
 });
 
 describe('moduleLinksFor', () => {
-  it('markeert alleen de actieve module', () => {
-    const links = moduleLinksFor('sport');
+  it('het dashboard toont alle apps en markeert alleen zichzelf', () => {
+    const links = moduleLinksFor('dashboard');
     expect(links.map((link) => link.href)).toEqual(['/', '/groei', '/kennis', '/financien', '/sport', '/kracht', '/duur', '/quest', '/lichaam', '/voeding', '/dagboek', '/back-up']);
-    expect(links.filter((link) => link.active).map((link) => link.href)).toEqual(['/sport']);
+    expect(links.filter((link) => link.active).map((link) => link.href)).toEqual(['/']);
+  });
+
+  it('een andere app toont alleen de link terug naar het dashboard', () => {
+    for (const id of ['sport', 'kracht', 'groei', 'quest', 'dagboek'] as const) {
+      expect(moduleLinksFor(id).map((link) => link.href), id).toEqual(['/']);
+    }
   });
 
   it('bouwt module-adressen op dezelfde origin', () => {
