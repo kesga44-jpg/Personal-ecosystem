@@ -137,7 +137,7 @@ test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na he
   await page.goto(`${base}/quest/instellingen`);
   await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
   await page.evaluate(async () => {
-    const request = indexedDB.open('personal-ecosystem-sidequest', 2);
+    const request = indexedDB.open('personal-ecosystem-sidequest');
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
