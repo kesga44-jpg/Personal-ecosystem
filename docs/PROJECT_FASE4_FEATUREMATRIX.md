@@ -28,6 +28,24 @@ Hoofdnavigatie volgens ontwerp § 6: Vandaag · Doelen · Gewoontes · Vaardighe
 
 Open punten Groei: wireframes per scherm (ontwerp-bijlage) en beoordeling door Kees op een echt apparaat.
 
+## Kennis & Ontwikkeling (`/kennis/`)
+
+Hoofdnavigatie volgens ontwerp § 6: Bibliotheek · Highlights · Inzichten · Programma · Logboek. Startscherm is de Bibliotheek (`/kennis/` leidt naar `/kennis/bibliotheek`).
+
+| Scherm | Route | Status |
+|---|---|---|
+| Bibliotheek (bronnen: boeken, artikelen, cursussen, podcasts, video's, documenten) | `/bibliotheek` | gebouwd en getest |
+| Brondetail met notities en acties | `/bibliotheek/:id` | gebouwd en getest |
+| Highlights | `/highlights` | gebouwd en getest |
+| Inzichten | `/inzichten` | gebouwd en getest |
+| Programma (vijfstappenprogramma) | `/studie` | aangepast: nav-label Programma |
+| Logboek | `/logboek` | gebouwd en getest |
+| Overzicht | `/overzicht` | aangepast: via de Bibliotheek, niet meer startscherm |
+| Analyse | `/analyse` | aangepast: via de Bibliotheek |
+| Makers | `/makers` | aangepast: via de Bibliotheek |
+
+Open punten Kennis: wireframes per scherm en beoordeling door Kees op een echt apparaat.
+
 ## Overige apps
 
-Kennis, Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
