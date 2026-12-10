@@ -1,6 +1,6 @@
-# Fase 4 — acceptatiedossier (concept, ter acceptatie door Kees)
+# Fase 4 — acceptatiedossier (geaccepteerd door Kees op 10 december 2026)
 
-Stand: 10 december 2026, gemeten op `main` na PR #186. Dit is geen acceptatie: de fase is pas gesloten na uitdrukkelijke goedkeuring van Kees ([masterplan § 7](PROJECT_ROADMAP.md)). Bewijs per app staat in de [featurematrix](PROJECT_FASE4_FEATUREMATRIX.md).
+Stand: 10 december 2026, gemeten op `main` na PR #186. Kees heeft Fase 4 op 10 december 2026 uitdrukkelijk geaccepteerd ([masterplan § 7](PROJECT_ROADMAP.md)); de fase is gesloten en wordt niet heropend. Bewijs per app staat in de [featurematrix](PROJECT_FASE4_FEATUREMATRIX.md).
 
 ## Wat is gebouwd
 
@@ -48,4 +48,4 @@ Alle tests gebruiken synthetische gegevens. CI op `main` controleert Kees na de 
 
 ## Acceptatie
 
-Fase 4 is gesloten wanneer Kees dit schriftelijk bevestigt. Daarna start Fase 5 (integrale kwaliteitscontrole); een gesloten fase wordt niet heropend.
+Geaccepteerd door Kees op 10 december 2026, met de open punten hierboven als bekende restpunten. Volgende stap: Fase 5 (integrale kwaliteitscontrole).
