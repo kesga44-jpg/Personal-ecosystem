@@ -80,6 +80,20 @@ Hoofdnavigatie volgens ontwerp § 6: Vandaag · Dagboek · Recepten · Plannen �
 
 Open punten Voeding: de pagina onder Dagboek heet nog "Toevoegen" (h1); wireframes per scherm; beoordeling door Kees op een echt apparaat.
 
+## Sport
+
+Hoofdnavigatie: Overzicht, Activiteiten, Planning. Trainingen, Coach (persoonlijke coaching binnen Sport, niet de Coach-app) en Instellingen staan als snelkoppelingen onder het Overzicht. Getest met een e2e-test voor de navigatie en de bestaande Sport-tests.
+
+## Kracht
+
+Hoofdnavigatie: Overzicht, Training, Schema's, Oefeningen, Records (pagina Voortgang). Geschiedenis staat als snelkoppeling onder het Overzicht. `/` blijft het Overzicht, omdat `/training` automatisch een concept-training start.
+
+## Duur
+
+Hoofdnavigatie: Trainingen (overzicht met laatste trainingen) en Import. Toevoegen, Geschiedenis en Instellingen staan als snelkoppelingen onder Trainingen.
+
+Open punten Sport, Kracht en Duur: het ontwerp noemt voor Duur een aparte Analyse; die bestaat nu alleen in het trainingsdetail en de instellingen. Wireframes per scherm en beoordeling door Kees op een echt apparaat.
+
 ## Overige apps
 
-Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
