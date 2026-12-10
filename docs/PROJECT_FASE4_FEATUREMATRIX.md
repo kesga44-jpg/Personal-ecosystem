@@ -46,6 +46,23 @@ Hoofdnavigatie volgens ontwerp § 6: Bibliotheek · Highlights · Inzichten · P
 
 Open punten Kennis: wireframes per scherm en beoordeling door Kees op een echt apparaat.
 
+## Financiën (`/financien/`)
+
+Hoofdnavigatie volgens ontwerp § 6: Overzicht · Transacties · Budgetten · Spaarpotten · Plan. Startscherm is het maandoverzicht. Het beleggingsplan is uitsluitend planning (K-B).
+
+| Scherm | Route | Status |
+|---|---|---|
+| Overzicht (maand: inkomsten, uitgaven, saldo, budgetten) | `/` | gebouwd en getest |
+| Transacties | `/transacties` | gebouwd en getest |
+| Budgetten | `/budgetten` | gebouwd en getest |
+| Spaarpotten | `/spaarpotten` | gebouwd en getest |
+| Plan (Investment Plan en plandetail) | `/beleggingsplan`, `/beleggingsplan/:id` | aangepast: nav-label Plan |
+| Rapportage | `/rapportage` | aangepast: via het Overzicht |
+| Money Manual | `/money-manual` | aangepast: via het Overzicht |
+| Categorieën (instellingen) | `/instellingen` | aangepast: via het Overzicht |
+
+Open punten Financiën: wireframes per scherm en beoordeling door Kees op een echt apparaat.
+
 ## Overige apps
 
-Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
+ Voeding, Sport, Kracht, Duur, SIDEQUEST en Lichaam & Dagboek volgen in eigen stacks.
