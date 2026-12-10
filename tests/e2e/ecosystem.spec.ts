@@ -227,6 +227,21 @@ test('dashboard toont een tegel per zelfstandige app, elk in de eigen scope', as
   await expect(page).toHaveURL(/\/groei\/$/);
 });
 
+test('Sport: drie hoofdbestemmingen; Trainingen, Coach en Instellingen via het Overzicht', async ({ page }) => {
+  await page.goto(`${base}/sport/`);
+  const nav = page.getByRole('navigation', { name: /Sport|hoofd/i }).first();
+  for (const label of ['Overzicht', 'Activiteiten', 'Planning']) await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  for (const label of ['Trainingen', 'Coach', 'Instellingen']) await expect(nav.getByRole('link', { name: label })).toHaveCount(0);
+  await page.getByRole('link', { name: '◉ Trainingen' }).click();
+  await expect(page).toHaveURL(/\/sport\/trainingen$/);
+  await page.goto(`${base}/sport/`);
+  await page.getByRole('link', { name: '✦ Coach' }).click();
+  await expect(page).toHaveURL(/\/sport\/coach$/);
+  await page.goto(`${base}/sport/`);
+  await page.getByRole('link', { name: '⚙ Instellingen' }).click();
+  await expect(page).toHaveURL(/\/sport\/instellingen$/);
+});
+
 test('widgetdashboard toont samenvattingen uit Sport en SIDEQUEST', async ({ page }) => {
   await page.goto(`${base}/sport/activiteiten`);
   await page.getByRole('button', { name: '＋ Toevoegen' }).click();
