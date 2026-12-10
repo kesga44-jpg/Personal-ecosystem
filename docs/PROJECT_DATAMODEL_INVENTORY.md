@@ -10,7 +10,7 @@ Bron: `databaseConfig` per module, samengebracht in `apps/ecosystem/src/vault/lo
 |---|---|---|---|---|
 | `hub` | `personal-ecosystem-hub` | v1 | launches, shortcuts | `apps/hub/src/App.tsx` (legacy workspace) |
 | `sport` | `personal-ecosystem-sport` | v3 | activities, trainings, planning, coach | `apps/sportapp/src/App.tsx` (legacy workspace) |
-| `sidequest` | `personal-ecosystem-sidequest` | v2 | goals, habits, habitChecks, quests, settings | `apps/sidequest/src/App.tsx` (legacy workspace) |
+| `sidequest` | `personal-ecosystem-sidequest` | v3 | goals, habits, habitChecks, quests, settings, rewards | `apps/sidequest/src/App.tsx` (legacy workspace) |
 | `lichaam` | `personal-ecosystem-lichaam` | — | days, profile | `modules/lichaam/storage.ts` |
 | `dagboek` | `personal-ecosystem-dagboek` | — | entries | `modules/dagboek/storage.ts` |
 | `voeding` | `personal-ecosystem-voeding` | v2+ | entries, products, settings, recipes, recipeIngredients, nutritionPlans, plannedMeals, links | `modules/voeding/storage.ts` |
