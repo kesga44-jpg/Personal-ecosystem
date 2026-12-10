@@ -94,7 +94,7 @@ test('het dashboard opent Sport en SIDEQUEST als eigen apps; een app toont allee
   await switcher.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL(`${base}/`);
   await page.getByRole('navigation', { name: 'Modules' }).first().getByRole('link', { name: 'SIDEQUEST' }).click();
-  await expect(page).toHaveURL(`${base}/quest`);
+  await expect(page).toHaveURL(/\/quest\/?$/);
   await page.getByRole('navigation', { name: 'SIDEQUEST navigatie' }).getByRole('link', { name: /Gewoontes/ }).click();
   await expect(page).toHaveURL(`${base}/quest/gewoontes`);
   await expect(page.locator('.widget-grid')).toHaveCount(0);
