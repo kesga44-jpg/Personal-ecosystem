@@ -36,3 +36,6 @@ Geen productie-, Cloudflare- of Supabase-wijzigingen. Geen echte Notion-gegevens
 | Pakket | Stand |
 |---|---|
 | 5.1–5.3 | Gemeten met `tests/e2e/quality.spec.ts`: 20 schermen (alle tien apps en hun hoofdbestemmingen) op mobiel, tablet en desktop zonder horizontaal scrollen en zonder paginafouten (60 controles), plus axe (WCAG 2 A/AA) zonder ernstige of kritieke overtredingen (20 controles). Axe vond kleurcontrast in de actieve navigatie, labels en gedempte tekst; die zijn in de gedeelde stijl (`packages/ui`) hersteld. Toetsenbord- en focuscontrole van formulieren en lichtere axe-niveaus (moderate, minor) volgen nog. |
+| 5.4 | Herstelbaarheid was al breed gedekt door unit-tests (restore, terugdraaien, journaal, versleuteld, oude schemaversies). Toegevoegd: e2e-test over meerdere apps (Duur en SIDEQUEST): back-up, daarna wijzigen, herstellen zet de gegevens terug. |
+| 5.5 | Offline: nu per app getest (negen service workers + Kracht + dashboard): eigen scope, manifest en start zonder netwerk. |
+| 5.6 | Meting (nog geen drempels): `apps/ecosystem/dist` is 3,7 MB; elke service worker precachet 100 bestanden (de volledige bundel, open punt Fase 3); grootste bestanden: `index` 299 kB, `fit-parser` 296 kB, `leaflet` 150 kB. Voorstel voor Kees: drempels bepalen voordat er wordt geoptimaliseerd. |
