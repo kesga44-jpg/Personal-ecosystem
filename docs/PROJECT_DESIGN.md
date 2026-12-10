@@ -117,7 +117,7 @@ De exacte schermen volgen de bestaande modules; geen scherm verdwijnt, alleen de
 | Formulieren | Volle breedte | Max. 640 px | Max. 640 px, twee kolommen waar logisch |
 | Dialogen | Onder uit beeld (sheet) | Gecentreerd | Gecentreerd |
 
-## 10. Gebruikersstromen (vast te leggen als diagram per stroom)
+## 10. Gebruikersstromen (diagrammen: [STROOMDIAGRAMMEN.md](design/STROOMDIAGRAMMEN.md))
 
 1. Dashboard → app openen → binnen de app werken → terug naar Dashboard.
 2. App installeren (PWA) en direct in die app starten.
@@ -133,7 +133,7 @@ De exacte schermen volgen de bestaande modules; geen scherm verdwijnt, alleen de
 |---|---|
 | Dashboardontwerp compleet | Principes, schermlijst, tegels: beschreven; wireframe: **open** |
 | Eigen ontwerp en navigatie per app | Beschreven (§ 4–6); wireframes `docs/design/<app>.html` voor alle tien apps |
-| Alle belangrijke schermen en interacties | Startscherm, formulier en bevestiging per app als wireframe; overige detailschermen volgen de bestaande modules; stroomdiagrammen **open** |
+| Alle belangrijke schermen en interacties | Startscherm, formulier en bevestiging per app als wireframe; overige detailschermen volgen de bestaande modules; stroomdiagrammen in `docs/design/STROOMDIAGRAMMEN.md` |
 | Responsive gedrag | Vastgelegd (§ 9) |
 | Lege/laad/fout/succes | Vastgelegd (§ 8) |
 | Design tokens en componenten | Vastgelegd (§ 2–3); implementatie in fase 3 |
