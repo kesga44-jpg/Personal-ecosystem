@@ -9,6 +9,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 - Fase 4 (Export): per app exporteren op de Back-up-pagina (één bestand per module, gevalideerd); herstellen gaat via bestaande Herstellen en vervangt alleen die module.
 - Fase 4 (Lichaam & Dagboek): één app met Vandaag, Metingen, Dagboek, Profiel; Dagboek staat nu op `/lichaam/dagboek` (oud adres `/dagboek` stuurt door) en valt binnen de scope van Lichaam; het dashboard toont geen aparte Dagboek-tegel meer.
+- Fase 4 (SIDEQUEST Beloningen): nieuw scherm Beloningen (`/beloningen`) om eigen beloningen toe te voegen en in te wisselen tegen punten; nieuwe store `rewards` (schema v3), oudere back-ups blijven herstelbaar.
 - Fase 4 (SIDEQUEST): hoofdnavigatie Overzicht, Quests, Voortgang; Doelen, Gewoontes en Instellingen via snelkoppelingen onder het Overzicht.
 - Fase 4 (Sport, Kracht, Duur): hoofdnavigatie volgens het ontwerp (Sport: Overzicht, Activiteiten, Planning; Kracht: Overzicht, Training, Schema's, Oefeningen, Records; Duur: Trainingen, Import); overige schermen bereikbaar via snelkoppelingen.
 - Fase 4 (Voeding): vijf hoofdbestemmingen volgens het ontwerp (Vandaag, Dagboek, Recepten, Plannen, Boodschappen); nieuw Boodschappen-overzicht met afgeleide lijsten per plan (niets opgeslagen, K-D); Ingrediënten en Instellingen bereikbaar vanuit Vandaag.

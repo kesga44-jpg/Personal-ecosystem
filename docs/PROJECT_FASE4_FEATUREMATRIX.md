@@ -98,7 +98,9 @@ Open punten Sport, Kracht en Duur: het ontwerp noemt voor Duur een aparte Analys
 
 Hoofdnavigatie: Overzicht, Quests, Voortgang. Doelen, Gewoontes en Instellingen staan als snelkoppelingen onder het Overzicht. Getest met een e2e-test voor de navigatie en de bestaande SIDEQUEST-tests.
 
-Open punten: het ontwerp noemt een eigen scherm Beloningen met inwisselen; nu bestaan alleen punten per quest, geen beloningen om in te wisselen. Dat is nieuwe functionaliteit en vraagt een besluit van Kees. Het Overzicht blijft in de navigatie als startscherm (ontwerp: Actieve quests).
+Beloningen (gebouwd): eigen scherm `/beloningen` waar je zelf beloningen met een prijs toevoegt en inwisselt. Beschikbare punten = verdiende punten − bestede punten; inwisselen kan alleen met genoeg punten en een beloning met inwissels kan niet worden verwijderd. Opslag in de nieuwe store `rewards` (schema v3, oudere back-ups blijven herstelbaar). Gedekt door domeintests en een e2e-test.
+
+Open punt: het Overzicht blijft in de navigatie als startscherm (ontwerp: Actieve quests).
 
 ## Lichaam & Dagboek
 
