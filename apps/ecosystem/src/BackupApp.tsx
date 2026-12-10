@@ -28,6 +28,7 @@ import {
   MODULE_IDS,
   backupFileName,
   createBackup,
+  moduleExportFileName,
   moduleLabel,
   planRestore,
   validateCompleteExports,
@@ -138,6 +139,28 @@ function BackupPage() {
     }
   }
 
+  async function exportOne(id: BackupModuleId) {
+    setError('');
+    setMessage('');
+    setBusy(true);
+    try {
+      const database = await openLocalDatabase(configs[id]);
+      try {
+        const data = await database.exportData();
+        database.validateRestore(data);
+        domainValidators[id](data);
+        downloadJson(moduleExportFileName(id), data);
+        setMessage(moduleLabel(id) + ' gedownload.');
+      } finally {
+        database.close();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'De export kon niet worden gemaakt.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkFile(file: File | undefined) {
     setError('');
     setMessage('');
@@ -207,6 +230,16 @@ function BackupPage() {
         </p>
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
           <Button onClick={() => void exportAll()} disabled={busy}>Download back-up</Button>
+        </div>
+      </Card>
+      <Card title="Per app exporteren">
+        <p className="item-subtitle">
+          Eén bestand met alleen de gegevens van die app. Je herstelt het hieronder bij Herstellen; dat vervangt alleen die app. Dit vervangt de volledige back-up niet.
+        </p>
+        <div className="chip-row" style={{ marginTop: 15 }}>
+          {MODULE_IDS.map((id) => (
+            <Button key={id} variant="secondary" onClick={() => void exportOne(id)} disabled={busy} aria-label={'Exporteer ' + moduleLabel(id)}>⇩ {moduleLabel(id)}</Button>
+          ))}
         </div>
       </Card>
       <Card title="Herstellen">
