@@ -135,8 +135,17 @@ export function isWgerSearchItem(value: unknown): value is WgerSearchItem {
   return isId(item.id) && typeof item.name === 'string' && item.name.length > 0 && (item.nameNl === null || typeof item.nameNl === 'string');
 }
 
+function isHttpsUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function isWgerExercise(value: unknown): value is WgerExercise {
   if (!isWgerSearchItem(value)) return false;
   const item = value as Partial<WgerExercise>;
-  return typeof item.license === 'string' && typeof item.licenseUrl === 'string' && /^https?:\/\//.test(item.licenseUrl) && typeof item.author === 'string';
+  return typeof item.license === 'string' && typeof item.licenseUrl === 'string' && isHttpsUrl(item.licenseUrl) && typeof item.author === 'string';
 }

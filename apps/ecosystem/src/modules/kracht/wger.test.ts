@@ -97,3 +97,12 @@ describe('licentie per oefening (exerciseinfo)', () => {
     expect(isWgerSearchItem({ id: 3, name: '', nameNl: null })).toBe(false);
   });
 });
+
+describe('licentie-URL', () => {
+  it('accepteert alleen https zonder inloggegevens', () => {
+    const base = { id: 1, name: 'x', nameNl: null, license: 'CC0', author: 'a' };
+    expect(isWgerExercise({ ...base, licenseUrl: 'http://example.org/l' })).toBe(false);
+    expect(isWgerExercise({ ...base, licenseUrl: 'https://u:p@example.org/l' })).toBe(false);
+    expect(isWgerExercise({ ...base, licenseUrl: 'https://example.org/l' })).toBe(true);
+  });
+});
