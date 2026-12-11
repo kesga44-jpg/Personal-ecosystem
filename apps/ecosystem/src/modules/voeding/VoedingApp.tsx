@@ -298,7 +298,7 @@ function AddPage({ entries, products, error, onSave }: { entries: FoodEntry[]; p
   return (
     <div className="stack">
       {error && <ErrorBanner message={error} />}
-      <PageHeader eyebrow="Voeding" title={chosen ? 'Hoeveel?' : 'Toevoegen'} description={date === today ? 'Voor vandaag.' : `Voor ${formatDay(date)}.`} />
+      <PageHeader eyebrow="Voeding" title={chosen ? 'Hoeveel?' : 'Eten toevoegen'} description={date === today ? 'Voor vandaag.' : `Voor ${formatDay(date)}.`} />
       {chosen ? (
         <AmountForm product={chosen} date={date} onBack={() => setChosen(null)} onSave={onSave} />
       ) : (

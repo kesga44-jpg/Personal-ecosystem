@@ -39,3 +39,6 @@ Geen productie-, Cloudflare- of Supabase-wijzigingen. Geen echte Notion-gegevens
 | 5.4 | Herstelbaarheid was al breed gedekt door unit-tests (restore, terugdraaien, journaal, versleuteld, oude schemaversies). Toegevoegd: e2e-test over meerdere apps (Duur en SIDEQUEST): back-up, daarna wijzigen, herstellen zet de gegevens terug. |
 | 5.5 | Offline: nu per app getest (negen service workers + Kracht + dashboard): eigen scope, manifest en start zonder netwerk. |
 | 5.6 | Meting (nog geen drempels): `apps/ecosystem/dist` is 3,7 MB; elke service worker precachet 100 bestanden (de volledige bundel, open punt Fase 3); grootste bestanden: `index` 299 kB, `fit-parser` 296 kB, `leaflet` 150 kB. Voorstel voor Kees: drempels bepalen voordat er wordt geoptimaliseerd. |
+| 5.6 drempels | Vastgesteld (door Copilot, op verzoek van Kees "bepaal zelf"): build ≤ 5 MB, grootste script ≤ 400 kB, ≤ 130 precache-bestanden per service worker. Afgedwongen door `npm run check:dist` (`packages/build-check/size-budget.ts`). Huidige meting: 3,7 MB, 299 kB, 100. |
+| 5.7 en 5.8 | Al gedekt door bestaande tests (`vault-*.spec.ts`, `separation.test.ts`, `architecture.test.ts`); geen aanvullende bevindingen. |
+| 5.9 | Voeding-kop "Toevoegen" is "Eten toevoegen". |
