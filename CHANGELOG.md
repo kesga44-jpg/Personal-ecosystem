@@ -8,6 +8,7 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 ### Toegevoegd
 
 - Fase 5 (prestaties): `check:dist` bewaakt drempels voor bundelgrootte en precache; Voeding-kop "Eten toevoegen".
+- Fase 6 (beveiligingsaudit): dashboardsnelkoppelingen worden bij renderen op veilige URL gefilterd, wger-licentie-URL moet https zijn, `sw.js` krijgt `Cache-Control: no-cache`, CI-actions zijn op commit-SHA vastgepind.
 
 - Fase 5 (herstelbaarheid en offline): e2e-tests voor back-up en herstel over meerdere apps en voor offline starten van elke zelfstandige app.
 

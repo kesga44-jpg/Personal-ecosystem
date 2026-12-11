@@ -15,6 +15,7 @@ import { moveWidget, readLayout, resetLayout, toggleWidget, widgetLabels, writeL
 import { describeWeather, forecastUrl, geocodingUrl, parseForecast, parseGeocoding, readLocation, trainingAdvice, writeLocation, type WeatherLocation, type WeatherNow } from './weather';
 import { readLocalValue } from '../localValues';
 import { appTiles } from './appTiles';
+import { isSafeUrl } from '@ecosystem/hub/domain';
 
 const externalApps = [
   { title: 'Samen Thuis', url: 'https://kesga44-jpg.github.io/Samen-thuis/' },
@@ -390,7 +391,7 @@ function AppsWidget({ shortcuts }: { shortcuts: Shortcut[] }) {
       </ul>
       <div className="chip-row">
         {externalApps.map((app) => <a key={app.url} className="chip" href={app.url} target="_blank" rel="noopener noreferrer">{app.title} ↗</a>)}
-        {shortcuts.slice(0, 6).map((shortcut) => <a key={shortcut.id} className="chip" href={shortcut.url} target="_blank" rel="noopener noreferrer">{shortcut.title} ↗</a>)}
+        {shortcuts.filter((shortcut) => isSafeUrl(shortcut.url)).slice(0, 6).map((shortcut) => <a key={shortcut.id} className="chip" href={shortcut.url} target="_blank" rel="noopener noreferrer">{shortcut.title} ↗</a>)}
       </div>
     </>
   );
