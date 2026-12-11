@@ -38,3 +38,7 @@ Geheimen (wachtwoorden, service-role key, connection strings) nooit delen met mi
 ## Poort Fase 6
 
 Fase 6 is afgerond als: 6.1–6.5 gemerged en groen, checklist 6.6 uitgevoerd, P-2/P-4/P-5/P-6 afzonderlijk door Kees goedgekeurd, en Kees de fase accepteert. Daarna Fase 7.
+
+## Productiebuild (C1/C2)
+
+`npm run build:production` is de Cloudflare-buildopdracht na akkoord: hub, sportapp en SIDEQUEST gewoon, ecosysteem met kluis (`--mode vault`) naar `apps/ecosystem/dist`. Build-variabelen (Cloudflare, Build): `VITE_PE_AUTH_URL` en `VITE_PE_AUTH_KEY` (alleen publishable key). De buildopdracht in Cloudflare wijzigen en de variabelen zetten doet Kees; tot die tijd verandert productie niet.
