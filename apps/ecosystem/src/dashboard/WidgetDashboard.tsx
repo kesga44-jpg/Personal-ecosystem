@@ -104,6 +104,7 @@ export default function WidgetDashboard() {
       />
       {error && <ErrorBanner message={error} />}
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
+      {compact && !editing && visible.length === 0 && <div role="status"><p>Geen focuswidgets zichtbaar in je huidige indeling.</p><Button variant="secondary" onClick={() => setCompact(false)}>Terug naar alle widgets</Button></div>}
       {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
       <nav className="chip-row" aria-label="Dashboard snelnavigatie">
         {visible.filter((id) => !layout.hidden.includes(id)).map((id) => (
