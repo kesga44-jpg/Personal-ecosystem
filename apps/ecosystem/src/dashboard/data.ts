@@ -23,6 +23,7 @@ import { databaseConfig as financienConfig } from '../modules/financien/storage'
 import { financienSummary, type Budget, type Category, type InvestmentPlan, type Transaction } from '../modules/financien/domain';
 import type { NutritionPlan, PlannedMeal } from '../modules/voeding/planner';
 import { plannedTodaySummary } from '../modules/voeding/mealplan';
+import { datesOnly, enduranceTotalsOnly } from './projections';
 import { readLocalValue } from '../localValues';
 
 export interface DashboardData {
@@ -126,7 +127,7 @@ export async function loadData(): Promise<DashboardData> {
       financien: financienSummary({ transactions, budgets, categories, plans: investmentPlans }, today),
       maaltijden: plannedTodaySummary(nutritionPlans, plannedMeals, food as { plannedMealId?: string }[], today)
     };
-    return { activities, habits, checks: growthChecks, quests, sportLink, shortcuts, lichaamDates: bodyDays.map((day) => ({ date: day.date })), dagboekDates: journal.map((entry) => ({ date: entry.date })), voedingDates: food.map((entry) => ({ date: entry.date })), krachtDates: strength.map((session) => ({ date: session.date })), duurTotals: endurance.map((workout) => ({ date: workout.date, distanceM: workout.distanceM, durationSec: workout.durationSec })), ...summaries };
+    return { activities, habits, checks: growthChecks, quests, sportLink, shortcuts, lichaamDates: datesOnly(bodyDays), dagboekDates: datesOnly(journal), voedingDates: datesOnly(food), krachtDates: datesOnly(strength), duurTotals: enduranceTotalsOnly(endurance), ...summaries };
   } finally {
     hub.close();
     sport.close();
