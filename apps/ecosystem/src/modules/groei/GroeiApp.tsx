@@ -59,6 +59,7 @@ const navigation = [
 function SecondaryLinks() {
   return (
     <div className="chip-row">
+      <Link className="chip" to="/visie">◎ Vision Board</Link>
       <Link className="chip" to="/acties">☑ Alle acties</Link>
       <Link className="chip" to="/systeem">∞ Groeisysteem</Link>
     </div>
@@ -189,6 +190,7 @@ function GroeiRoutes({ links }: { links: ModuleLink[] }) {
             <Route path="/" element={<OverviewPage data={data} run={run} />} />
             <Route path="/doelen" element={<GoalsPage data={data} run={run} />} />
             <Route path="/doelen/:id" element={<GoalDetailPage data={data} run={run} />} />
+            <Route path="/visie" element={<VisionPage goals={data.goals} actions={data.actions} />} />
             <Route path="/acties" element={<ActionsPage data={data} run={run} />} />
             <Route path="/gewoontes" element={<HabitsPage data={data} run={run} />} />
             <Route path="/vaardigheden" element={<SkillsPage data={data} run={run} />} />
@@ -1243,6 +1245,37 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
           </table>
         )}
       </Card>
+    </div>
+  );
+}
+
+/** Afgeleide weergave: doelen blijven de enige bron, zonder nieuwe opslag. */
+function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
+  const active = goals.filter((goal) => goal.status === 'actief');
+  const areas = [...new Set(active.map((goal) => goal.area.trim()))].sort((a, b) => a.localeCompare(b, 'nl-NL'));
+  const overview = new Map(goalOverview(goals, actions).map((item) => [item.goal.id, item]));
+  return (
+    <div className="stack">
+      <PageHeader eyebrow="Groei" title="Vision Board" description="Je actieve doelen per levensgebied. Pas je visie aan via je bestaande doelen." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
+      <Link className="chip" to="/doelen">Alle doelen bekijken</Link>
+      {!active.length && <EmptyState title="Nog geen actieve doelen">Voeg een doel toe om je persoonlijke overzicht op te bouwen.</EmptyState>}
+      {areas.map((area) => (
+        <section className="stack" key={area}>
+          <h2>{area || 'Zonder levensgebied'}</h2>
+          <div className="grid grid-2">
+            {filterGoals(active.filter((goal) => goal.area.trim() === area), { sort: 'streefdatum' }).map((goal) => (
+              <Card key={goal.id} title={goal.title}>
+                {goal.description && <p style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{goal.description}</p>}
+                {goal.parentId && <p className="item-subtitle">Subdoel van <GoalRef goals={goals} id={goal.parentId} /></p>}
+                <p className="item-subtitle">Streefdatum: {formatDate(goal.targetDate)}</p>
+                <progress max={100} value={goal.progress} aria-label={`Voortgang ${goal.title}`} />
+                <p className="item-subtitle">{goal.progress}% · {overview.get(goal.id)?.actionsOpen ?? 0} open acties</p>
+                <Link className="chip" to={`/doelen/${goal.id}`}>Doel bekijken</Link>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
