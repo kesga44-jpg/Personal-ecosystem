@@ -151,7 +151,7 @@ function OverviewPage({ days, profile, error }: { days: BodyDay[]; profile: Body
       <PageHeader
         eyebrow="Lichaam & gezondheid"
         title="Hoe gaat het met je lijf?"
-        description="Gewicht, slaap, hartslag en herstel. Alles blijft op dit apparaat."
+        description="Je persoonlijke metingen van gewicht, slaap, hartslag en herstel."
         action={<Button onClick={() => navigate('/invoeren')}>{filledToday ? 'Vandaag aanvullen' : '＋ Meting van vandaag'}</Button>}
       />
       {days.length === 0 ? (
@@ -176,11 +176,11 @@ function OverviewPage({ days, profile, error }: { days: BodyDay[]; profile: Body
           </div>
           <div className="grid grid-2">
             <Card title={`Gewicht (${weightPeriod} dagen)`}>
-              <Field label="Gewichtsperiode"><select value={weightPeriod} onChange={(event) => setWeightPeriod(Number(event.target.value))}><option value={30}>30 dagen</option><option value={90}>90 dagen</option><option value={180}>180 dagen</option></select></Field>
+              <Field label="Gewichtsperiode"><select aria-label="Gewichtsperiode" value={weightPeriod} onChange={(event) => setWeightPeriod(Number(event.target.value))}><option value={30}>30 dagen</option><option value={90}>90 dagen</option><option value={180}>180 dagen</option></select></Field>
               {weightPoints.length ? (
                 <LineChart title={`Gewicht per meting, laatste ${weightPeriod} dagen`} points={weightPoints} unit="kg" zeroBased={false} />
               ) : (
-                <EmptyState title="Nog geen gewicht">Vul je gewicht in om een trend te zien.</EmptyState>
+                <EmptyState title="Geen gewichtsmetingen in deze periode">Kies een langere periode of voeg een meting toe.</EmptyState>
               )}
               {(bmiValue !== null || toGoal !== null) && (
                 <p className="widget-foot">
