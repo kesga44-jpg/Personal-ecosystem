@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- QUALITY (#225–240): documentatie bijgewerkt; lege dashboardfocus herstelbaar; bibliotheek-, doel- en dagboekfilters herstelbaar; cashflow-maanden linken naar transacties; ontbrekende voedingsregistraties en onvolledige trainingsweken verduidelijkt; bevestiging bij beloningen en herstel; gedeelde thematokens toegepast. Geen nieuwe gegevensstromen of schemawijzigingen. Acceptatie en regressietests nog vereist.
+
 - POL-08: subtiele keuze-feedback en knopbeweging afgestemd op muis, touch en verminderde beweging.
 
 - POL-07: gedeelde witruimtetokens, consistente kaartpadding en concentrische hoeken voor apptegels.
