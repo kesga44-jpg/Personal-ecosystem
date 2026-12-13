@@ -659,7 +659,7 @@ function NutritionTrends({ entries, error }: { entries: FoodEntry[]; error: stri
     <div className="stack">
       <PageHeader eyebrow="Voeding" title="Voedingstrends" description="Gemiddelden over dagen met registraties. Een geregistreerde dag is niet noodzakelijk volledig." />
       {error && <ErrorBanner message={error} />}
-      <Card><Field label="Periode"><select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={7}>7 dagen</option><option value={14}>14 dagen</option><option value={30}>30 dagen</option></select></Field></Card>
+      <Card><Field label="Periode"><select aria-label="Periode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={7}>7 dagen</option><option value={14}>14 dagen</option><option value={30}>30 dagen</option></select></Field></Card>
       {!error && (logged.length ? <>
         <p className="item-subtitle">{logged.length} van {period} dagen met registraties</p>
         <div className="grid grid-4">

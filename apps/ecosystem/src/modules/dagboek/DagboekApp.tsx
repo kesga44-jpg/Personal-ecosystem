@@ -343,7 +343,7 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
           <Field label="Zoeken">
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Woord in je notities" />
           </Field>
-          <Field label="Maand"><select value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
+          <Field label="Maand"><select aria-label="Maand" value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
           <Field label="Label">
             <select value={tag} onChange={(event) => setTag(isTag(event.target.value) ? event.target.value : '')}>
               <option value="">Alle labels</option>

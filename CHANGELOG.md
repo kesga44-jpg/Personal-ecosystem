@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- POL-03: expliciete toegankelijke namen voor periodefilters in Voeding en Sport en maandfilter in Dagboek.
+
 - GEN-17: lokale weekinzichten op basis van bestaande sport-, gewoonte- en questtellers, met bron en beperkingen.
 
 - GEN-16: expliciete dashboard-leesprojecties met negatieve tests voor gevoelige extra velden; bestaande contracten ongewijzigd.
