@@ -133,7 +133,7 @@ function BackupPage() {
       downloadJson(backupFileName(now), await createBackup(exports, now));
       writeLastExport(now.toISOString());
       setLastExport(now.toISOString());
-      setMessage('Back-up gedownload.');
+      setMessage('Back-up aangemaakt. Controleer of het bestand is opgeslagen.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'De back-up kon niet worden gemaakt.');
     } finally {
@@ -152,7 +152,7 @@ function BackupPage() {
         database.validateRestore(data);
         domainValidators[id](data);
         downloadJson(moduleExportFileName(id), data);
-        setMessage(moduleLabel(id) + ' gedownload.');
+        setMessage(moduleLabel(id) + ': export aangemaakt. Controleer of het bestand is opgeslagen.');
       } finally {
         database.close();
       }
@@ -197,7 +197,10 @@ function BackupPage() {
 
   async function restore() {
     if (!plan || checking || busy) return;
+    const names = MODULE_IDS.filter((id) => plan.modules[id]).map((id) => moduleLabel(id)).join(', ');
+    if (!window.confirm(`Herstel vervangt de huidige gegevens van ${names}. Doorgaan?`)) return;
     setError('');
+    setMessage('');
     setBusy(true);
     try {
       const modules = MODULE_IDS.flatMap((id) => {
@@ -210,7 +213,7 @@ function BackupPage() {
         (id, value) => domainValidators[id as BackupModuleId](value)
       );
       setPlan(null);
-      setMessage('Herstel voltooid.');
+      setMessage('Herstel lokaal voltooid. Controleer de synchronisatiestatus als je de kluis gebruikt.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Herstellen is mislukt.');
     } finally {
@@ -225,14 +228,14 @@ function BackupPage() {
       <PageHeader
         eyebrow="Jouw gegevens"
         title="Back-up"
-        description="Eén bestand met de gegevens van Dashboard, Sport, SIDEQUEST, Lichaam, Dagboek, Voeding, Kracht, Duur, Groei, Kennis en Financiën. Tijdens het maken worden wijzigingen tijdelijk gepauzeerd zodat alle modules uit één stabiel moment komen. Je gegevens staan alleen op dit apparaat; maak regelmatig een back-up. Het bestand bevat ook gezondheidsgegevens, je dagboek, je GPS-routes en je persoonlijke financiën: bewaar het veilig."
+        description="Eén bestand met de gegevens van Dashboard, Sport, SIDEQUEST, Lichaam, Dagboek, Voeding, Kracht, Duur, Groei, Kennis en Financiën. Tijdens het maken worden wijzigingen tijdelijk gepauzeerd zodat alle modules uit één stabiel moment komen. Maak regelmatig een afzonderlijke back-up, ook als je de gesynchroniseerde kluis gebruikt. Het bestand bevat ook gezondheidsgegevens, je dagboek, je GPS-routes en je persoonlijke financiën: bewaar het veilig."
       />
       {error && <ErrorBanner message={error} />}
       {message && <p role="status"><StatusPill tone="good">{message}</StatusPill></p>}
       <Card title="Exporteren">
         <p><strong>Let op:</strong> deze JSON-exports zijn niet versleuteld, ook wanneer je de kluis gebruikt. Bewaar ze op een beveiligde locatie en deel ze niet onbeveiligd.</p>
         <p className="item-subtitle">
-          Laatste back-up op dit apparaat:{' '}
+          Laatste aangemaakte back-up op dit apparaat:{' '}
           {lastExport ? new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastExport)) : 'nog niet gemaakt'}
         </p>
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
