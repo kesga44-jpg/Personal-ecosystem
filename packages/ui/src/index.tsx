@@ -38,6 +38,7 @@ export function AppFrame({
 }>) {
   return (
     <div className="app-frame">
+      <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Direct naar inhoud</a>
       <aside className="sidebar">
         <a className="brand" href="/">
           <span className="brand-mark">{appMark}</span>
@@ -66,7 +67,7 @@ export function AppFrame({
         </nav>
         <div className="sidebar-foot">{statusSlot ?? 'Persoonlijk. Lokaal. Van jou.'}</div>
       </aside>
-      <main className="main-content">
+      <main className="main-content" id="main-content" tabIndex={-1}>
         <header className="mobile-header">
           <span className="brand-mark">{appMark}</span>
           <strong>{appName}</strong>
