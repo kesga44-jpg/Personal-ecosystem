@@ -8,6 +8,7 @@ import type { Shortcut } from '@ecosystem/hub/domain';
 import type { Habit, HabitCheck, Quest } from '@ecosystem/sidequest/domain';
 import { emptyData, lastBackup, loadData, type DashboardData } from './data';
 import { difference, weekReview } from './review';
+import { weekObservations } from './insights';
 import { RemindersCard } from '../reminders/RemindersCard';
 import { reminderInput } from '../reminders/input';
 import { checkHeatmap, dagboekWrittenToday, daysSince, duurWeekTotals, krachtSessionsThisWeek, greeting, habitsToday, lichaamFilledToday, localDateKey, pointsPerDay, sportWeek, topStreaks, voedingLoggedToday } from './summary';
@@ -191,6 +192,7 @@ function dashboardSportDays(data: DashboardData): string[] {
 
 function ReviewWidget({ data, today }: { data: DashboardData; today: string }) {
   const { last, before } = weekReview(data, today, dashboardSportDays(data));
+  const observations = weekObservations(last, before);
   const day = (value: string) => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short' }).format(new Date(`${value}T12:00:00`));
   const rows: [string, number, number][] = [
     ['Trainingen', last.workouts, before.workouts],
@@ -205,6 +207,11 @@ function ReviewWidget({ data, today }: { data: DashboardData; today: string }) {
   return (
     <>
       <p className="item-subtitle">{day(last.start)} t/m {day(last.end)}, vergeleken met de week ervoor.</p>
+      <div className="stack">
+        <p className="item-title">Weekinzichten</p>
+        {observations.length ? <ul>{observations.map((observation) => <li key={observation}>{observation}</li>)}</ul> : <p className="item-subtitle">Geen sport-, gewoonte- of questregistraties in beide weken om te vergelijken.</p>}
+        <p className="item-subtitle">Bron: lokale Sport-, Kracht-, Duur-, Groei- en SIDEQUEST-registraties. Ontbrekende registraties betekenen niet dat je niets hebt gedaan. Dubbele trainingsregistraties kunnen meetellen.</p>
+      </div>
       <table className="review-table">
         <thead>
           <tr><th scope="col">Onderdeel</th><th scope="col">Vorige week</th><th scope="col">Verschil</th></tr>
