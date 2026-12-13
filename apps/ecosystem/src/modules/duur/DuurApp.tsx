@@ -235,7 +235,7 @@ function OverviewPage({ workouts, error }: { workouts: Workout[]; error: string 
       <PageHeader
         eyebrow="Duur"
         title="Duursport"
-        description="Hardlopen, fietsen, wandelen, zwemmen en roeien. Je routes blijven op dit apparaat."
+        description="Hardlopen, fietsen, wandelen, zwemmen en roeien."
         action={<Button onClick={() => navigate('/importeren')}>⇧ Importeren</Button>}
       />
       <SecondaryLinks />
@@ -246,7 +246,7 @@ function OverviewPage({ workouts, error }: { workouts: Workout[]; error: string 
       </div>
       <Card title="Kilometers per week">
         <BarChart title="Kilometers per week, laatste 8 weken" points={weeks.map((item) => ({ label: item.label, value: item.km }))} unit="km" />
-        <p className="widget-foot">Week begint op maandag.</p>
+        <p className="widget-foot">Week begint op maandag. De lopende week is mogelijk onvolledig; nul betekent geen geregistreerd volume, niet noodzakelijk geen training.</p>
       </Card>
       <Card title="Laatste trainingen">
         {workouts.length ? (
@@ -273,7 +273,7 @@ function AnalysePage({ workouts, error }: { workouts: Workout[]; error: string }
       <Card>
         <div className="form-grid">
           <Field label="Sportfilter"><select value={sport} onChange={(event) => { const value = event.target.value; if (value === 'alle' || isSport(value)) setSport(value); }}><option value="alle">Alle sporten</option>{SPORTS.map((item) => <option key={item} value={item}>{sportLabels[item]}</option>)}</select></Field>
-          <Field label="Analyseperiode"><select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field>
+          <Field label="Analyseperiode"><select aria-label="Analyseperiode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field>
         </div>
       </Card>
       {selected.length ? (
@@ -723,7 +723,7 @@ function SettingsPage({ settings, error, onSave }: { settings: DuurSettings; err
       </Card>
       <Card title="Privacy en bronnen">
         <p className="item-subtitle">
-          Geïmporteerde bestanden worden in je browser gelezen en niet geüpload. Routes, hartslag en tijden blijven op dit apparaat (en in je eigen back-up). Het dashboard ziet alleen het aantal trainingen, kilometers en minuten van deze week.
+          Geïmporteerde bestanden worden in je browser gelezen. Het dashboard ziet alleen het aantal trainingen, kilometers en minuten van deze week.
         </p>
         <p className="item-subtitle">
           Bij een route laadt je browser kaarttegels van <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (© OpenStreetMap-bijdragers, ODbL). OpenStreetMap ziet daarbij je IP-adres en het kaartgebied. Tegels worden niet vooraf of offline opgeslagen. FIT-bestanden worden gelezen met fit-file-parser (MIT), kaarten getekend met Leaflet (BSD-2).
