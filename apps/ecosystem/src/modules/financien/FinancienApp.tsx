@@ -78,6 +78,7 @@ const navigation = [
 function SecondaryLinks() {
   return (
     <div className="chip-row">
+      <Link className="chip" to="/cashflow">↗ Cashflow</Link>
       <Link className="chip" to="/rapportage">▤ Rapportage</Link>
       <Link className="chip" to="/money-manual">✎ Money Manual</Link>
       <Link className="chip" to="/instellingen">⚙ Categorieën</Link>
@@ -214,6 +215,7 @@ function FinancienRoutes({ links }: { links: ModuleLink[] }) {
             <Route path="/transacties" element={<TransactionsPage data={data} run={run} />} />
             <Route path="/budgetten" element={<BudgetsPage data={data} run={run} />} />
             <Route path="/spaarpotten" element={<PotsPage data={data} run={run} database={database} />} />
+            <Route path="/cashflow" element={<CashflowPage data={data} />} />
             <Route path="/rapportage" element={<ReportPage data={data} />} />
             <Route path="/money-manual" element={<ManualPage data={data} run={run} />} />
             <Route path="/beleggingsplan" element={<PlansPage data={data} run={run} />} />
@@ -1552,6 +1554,39 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
           </div>
         </Card>
       </div>
+    </div>
+  );
+}
+
+/** Maandvergelijking op basis van bestaande transacties; geen vermogensberekening. */
+function CashflowPage({ data }: { data: Data }) {
+  const [month, setMonth] = useState(monthOf(todayKey()));
+  const rows = Array.from({ length: 6 }, (_, index) => {
+    const key = shiftMonth(month, index - 5);
+    const entries = inMonth(data.transactions, key);
+    return { key, actual: entries.filter((entry) => entry.kind === 'actual').length, ...totals(entries) };
+  });
+  return (
+    <div className="stack">
+      <PageHeader eyebrow="Financiën" title="Cashflow" description="Vergelijk zes maanden geregistreerde inkomsten en uitgaven. Geplande transacties tellen niet mee; spaarpotstortingen en opnames volgen de bestaande boekingsregels." />
+      <Card><MonthPicker month={month} onChange={setMonth} /></Card>
+      {!rows.some((row) => row.actual > 0) ? <EmptyState title="Geen werkelijke transacties">Kies een andere periode of registreer transacties.</EmptyState> : (
+        <Card title="Maandvergelijking">
+          <div className="list">
+            {rows.map((row) => (
+              <div className="list-item" key={row.key}>
+                <div>
+                  <p className="item-title">{formatMonth(row.key)}</p>
+                  <p className="item-subtitle">{row.actual ? `In: ${formatEuros(row.inCents)} · Uit: ${formatEuros(row.outCents)}` : 'Geen werkelijke transacties'}</p>
+                </div>
+                {row.actual > 0 && <StatusPill tone={row.balanceCents < 0 ? 'warning' : 'neutral'}>{formatEuros(row.balanceCents)}</StatusPill>}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+      <Link className="chip" to="/rapportage">Uitgebreide rapportage</Link>
+      <Link className="chip" to="/transacties">Transacties bekijken</Link>
     </div>
   );
 }
