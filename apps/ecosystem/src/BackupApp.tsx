@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { downloadJson } from '@ecosystem/core';
 import { openLocalDatabase, parseLocalBackup, withConsistentDatabaseSnapshot, type LocalDatabase, type LocalExport } from '@ecosystem/storage';
@@ -112,6 +112,8 @@ function BackupPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const validationRequest = useRef(0);
+  const [checking, setChecking] = useState(false);
   const [plan, setPlan] = useState<RestorePlan | null>(null);
 
   useEffect(() => setLastExport(readLastExport()), []);
@@ -165,6 +167,8 @@ function BackupPage() {
     setError('');
     setMessage('');
     setPlan(null);
+    const request = ++validationRequest.current;
+    setChecking(Boolean(file));
     if (!file) return;
     try {
       if (file.size > 25 * 1024 * 1024) throw new Error('Back-ups mogen maximaal 25 MB groot zijn.');
@@ -183,14 +187,16 @@ function BackupPage() {
           ) as Record<BackupModuleId, (value: unknown) => void>
         )
       );
-      setPlan(nextPlan);
+      if (request === validationRequest.current) setPlan(nextPlan);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Dit bestand kan niet worden hersteld.');
+      if (request === validationRequest.current) setError(cause instanceof Error ? cause.message : 'Dit bestand kan niet worden hersteld.');
+    } finally {
+      if (request === validationRequest.current) setChecking(false);
     }
   }
 
   async function restore() {
-    if (!plan) return;
+    if (!plan || checking || busy) return;
     setError('');
     setBusy(true);
     try {
@@ -224,12 +230,13 @@ function BackupPage() {
       {error && <ErrorBanner message={error} />}
       {message && <p role="status"><StatusPill tone="good">{message}</StatusPill></p>}
       <Card title="Exporteren">
+        <p><strong>Let op:</strong> deze JSON-exports zijn niet versleuteld, ook wanneer je de kluis gebruikt. Bewaar ze op een beveiligde locatie en deel ze niet onbeveiligd.</p>
         <p className="item-subtitle">
           Laatste back-up op dit apparaat:{' '}
           {lastExport ? new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastExport)) : 'nog niet gemaakt'}
         </p>
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
-          <Button onClick={() => void exportAll()} disabled={busy}>Download back-up</Button>
+          <Button onClick={() => void exportAll()} disabled={busy || checking}>Download back-up</Button>
         </div>
       </Card>
       <Card title="Per app exporteren">
@@ -238,7 +245,7 @@ function BackupPage() {
         </p>
         <div className="chip-row" style={{ marginTop: 15 }}>
           {MODULE_IDS.map((id) => (
-            <Button key={id} variant="secondary" onClick={() => void exportOne(id)} disabled={busy} aria-label={'Exporteer ' + moduleLabel(id)}>⇩ {moduleLabel(id)}</Button>
+            <Button key={id} variant="secondary" onClick={() => void exportOne(id)} disabled={busy || checking} aria-label={'Exporteer ' + moduleLabel(id)}>⇩ {moduleLabel(id)}</Button>
           ))}
         </div>
       </Card>
@@ -247,16 +254,17 @@ function BackupPage() {
           Kies een back-up van Personal Ecosystem, of een losse back-up van de oude Hub, Sportapp of SIDEQUEST. Het bestand wordt eerst volledig gecontroleerd; bij een fout wordt niets gewijzigd.
         </p>
         <Field label="Back-upbestand (JSON)">
-          <input type="file" accept="application/json,.json" onChange={(event) => void checkFile(event.currentTarget.files?.[0])} />
+          <input type="file" disabled={busy} accept="application/json,.json" onChange={(event) => void checkFile(event.currentTarget.files?.[0])} />
         </Field>
-        {plan && (
+        {checking && <p role="status">Back-upbestand controleren…</p>}
+        {plan && !checking && (
           <div className="stack" style={{ marginTop: 15 }}>
             <p>
               Bestand is in orde. Herstel vervangt de huidige gegevens van: <strong>{planned.map((id) => moduleLabel(id)).join(', ')}</strong>.
             </p>
             <div className="row" style={{ justifyContent: 'flex-start' }}>
-              <Button variant="danger" onClick={() => void restore()} disabled={busy}>Herstel {planned.length === 1 ? 'deze module' : 'deze modules'}</Button>
-              <Button variant="secondary" onClick={() => setPlan(null)} disabled={busy}>Annuleren</Button>
+              <Button variant="danger" onClick={() => void restore()} disabled={busy || checking}>Herstel {planned.length === 1 ? 'deze module' : 'deze modules'}</Button>
+              <Button variant="secondary" onClick={() => setPlan(null)} disabled={busy || checking}>Annuleren</Button>
             </div>
           </div>
         )}
