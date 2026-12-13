@@ -31,9 +31,9 @@ a { color: inherit; text-decoration: none; }
 .eyebrow { margin: 0 0 8px; color: var(--accent-dark, #2d675d); font-size: 11px; font-weight: 780; letter-spacing: .12em; text-transform: uppercase; }
 h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 1.13; letter-spacing: -.045em; }
 .page-description { margin: 9px 0 0; max-width: 650px; color: #59656f; font-size: 14px; line-height: 1.6; }
-.button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 720; transition: transform .12s ease, background .15s ease; }
+.button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--radius-control); cursor: pointer; font-size: 13px; font-weight: 720; transition: transform .12s ease, background .15s ease; }
 .button:hover { transform: translateY(-1px); }
-.button:focus-visible, .nav-link:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .text-button:focus-visible { outline: 3px solid #9dc9bf; outline-offset: 2px; }
+.button:focus-visible, .nav-link:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .button-primary { color: #fff; background: var(--accent, #397d71); }
 .button-primary:hover { background: var(--accent-dark, #2d675d); }
 .button-secondary { color: #37434e; background: #e9edef; }
@@ -68,7 +68,7 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
 .empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; color: var(--accent, #397d71); background: var(--accent-soft, #eaf3f1); }
 .field { display: grid; gap: 7px; color: #45515b; font-size: 12px; font-weight: 690; }
 .field small { color: #59656f; font-size: 11px; font-weight: 450; line-height: 1.4; }
-.field input, .field select, .field textarea { width: 100%; min-height: 42px; padding: 10px 12px; color: #27333d; background: #fff; border: 1px solid #dce2e5; border-radius: 9px; font-size: 13px; font-weight: 480; }
+.field input, .field select, .field textarea { width: 100%; min-height: 42px; padding: 10px 12px; color: #27333d; background: #fff; border: 1px solid #dce2e5; border-radius: var(--radius-field); font-size: 13px; font-weight: 480; }
 .field textarea { min-height: 84px; resize: vertical; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
@@ -124,7 +124,7 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
 .module-link { display: flex; align-items: center; gap: 10px; padding: 7px 12px; color: #5e6b73; border-radius: 9px; font-size: 13px; font-weight: 650; text-decoration: none; }
 .module-link:hover { background: #f1f4f5; }
 .module-link.active { color: var(--accent-dark, #2d675d); background: var(--accent-soft, #eaf3f1); }
-.module-link:focus-visible { outline: 3px solid #9dc9bf; outline-offset: 2px; }
+.module-link:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .module-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding: 0 6px; color: #fff; background: #a35a00; border-radius: 99px; font-size: 11px; font-weight: 800; line-height: 1; }
 .module-switcher-compact .module-badge { margin-left: 2px; }
 .reminders-quiet { margin: -4px 0 0; color: var(--text-muted, #59656f); font-size: 13px; }
@@ -155,6 +155,11 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
   --chart-grid: #e3e8eb;
   --heat-0: #edf0f1;
   --radius: 16px;
+  --radius-control: 10px;
+  --radius-field: 9px;
+  --focus-ring: #397d71;
+  --focus-offset: 2px;
+  --target-size: 44px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) { --surface: #202b34; --surface-2: #29353f; --border: #35414a; --text: #edf2f4; --text-muted: #a1adb4; --chart-grid: #3a4752; --heat-0: #2b3741; }
@@ -164,7 +169,7 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Aanraakvriendelijk: minimaal 44 px doelen */
-.button, .field input, .field select { min-height: 44px; }
+.button, .field input, .field select { min-height: var(--target-size); }
 .nav-link, .module-link { min-height: 40px; }
 .button:active { transform: translateY(0) scale(.98); }
 .card { border-radius: var(--radius); transition: box-shadow .15s ease; }
@@ -345,3 +350,11 @@ button.chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-w
 .app-tile-name { font-weight: 600; }
 .app-tile-desc { grid-column: 2; font-size: 0.8rem; opacity: 0.75; }
 @media (max-width: 480px) { .app-tiles { grid-template-columns: 1fr; } }
+
+/* GEN-04: keyboard focus for shared interactive components. */
+.mobile-nav-link:focus-visible, .app-tile:focus-visible, .data-table-sort:focus-visible, .toast-close:focus-visible, .chip:focus-visible, .text-link:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: var(--focus-offset); }
+.metric-value, .widget-stat, .review-table { font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --focus-ring: #9dc9bf; }
+}
+:root[data-theme='dark'] { --focus-ring: #9dc9bf; }
