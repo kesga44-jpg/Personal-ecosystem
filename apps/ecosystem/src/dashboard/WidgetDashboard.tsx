@@ -395,7 +395,7 @@ function BackupWidget({ now }: { now: Date }) {
   return (
     <>
       <StatusPill tone={stale ? 'warning' : 'good'}>{days === null ? 'Nog geen back-up' : days === 0 ? 'Vandaag gemaakt' : `${days} dagen geleden`}</StatusPill>
-      <p className="item-subtitle">{stale ? 'Je gegevens staan alleen op dit apparaat. Maak een back-up zodat je niets kwijtraakt.' : 'Goed bezig. Bewaar het bestand op een veilige plek.'}</p>
+      <p className="item-subtitle">{stale ? 'Maak regelmatig een afzonderlijke back-up. Een gesynchroniseerde kluis vervangt geen herstelbestand.' : 'Goed bezig. Bewaar het bestand op een veilige plek.'}</p>
       <a className="button button-primary" href="/back-up">Back-up maken</a>
     </>
   );
