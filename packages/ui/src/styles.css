@@ -358,3 +358,14 @@ button.chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-w
   :root:not([data-theme='light']) { --focus-ring: #9dc9bf; }
 }
 :root[data-theme='dark'] { --focus-ring: #9dc9bf; }
+
+/* GEN-05: keep navigation reachable on short and narrow screens. */
+.sidebar { overflow-y: auto; overscroll-behavior-y: contain; }
+.sidebar > * { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .app-frame { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-nav { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; }
+  .mobile-nav-link { flex: 1 0 64px; min-width: 64px; text-align: center; overflow-wrap: anywhere; }
+  .mobile-nav-link:focus-visible { outline-offset: -3px; }
+  .mobile-nav-link > span:last-child { line-height: 1.2; }
+}
