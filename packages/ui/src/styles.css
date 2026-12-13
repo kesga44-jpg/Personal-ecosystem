@@ -381,3 +381,25 @@ button.chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-w
   .form-actions { flex-wrap: wrap; }
   .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* POL-07: shared spacing and concentric corners for app tiles. */
+:root {
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --tile-padding: var(--space-3);
+  --tile-inner-radius: var(--radius-control);
+  --tile-outer-radius: calc(var(--tile-inner-radius) + var(--tile-padding));
+}
+.grid, .widget-grid { gap: var(--space-5); }
+.stack { gap: var(--space-4); }
+.card { padding: var(--space-6); }
+.app-tile { padding: var(--tile-padding); border-radius: var(--tile-outer-radius); }
+.app-tile-glyph { border-radius: var(--tile-inner-radius); }
+.card-heading { gap: var(--space-3); }
+@media (max-width: 640px) {
+  .grid, .widget-grid { gap: var(--space-3); }
+  .card { padding: var(--space-4); }
+}
