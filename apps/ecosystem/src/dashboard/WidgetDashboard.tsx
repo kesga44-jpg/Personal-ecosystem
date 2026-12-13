@@ -98,6 +98,16 @@ export default function WidgetDashboard() {
       />
       {error && <ErrorBanner message={error} />}
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
+      <nav className="chip-row" aria-label="Dashboard snelnavigatie">
+        {visible.filter((id) => !layout.hidden.includes(id)).map((id) => (
+          <button key={id} type="button" className="chip" onClick={() => {
+            const target = document.getElementById(`dashboard-widget-${id}`);
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ block: 'start' });
+          }}>{widgetLabels[id]}</button>
+        ))}
+      </nav>
+      {!loaded && <p role="status">{error ? 'Dashboardgegevens niet beschikbaar.' : 'Dashboardgegevens laden…'}</p>}
       <div className="widget-grid">
         {visible.map((id, index) => {
           const hidden = layout.hidden.includes(id);
@@ -116,7 +126,9 @@ export default function WidgetDashboard() {
                 ) : undefined
               }
             >
-              {widgets[id]}
+              <div id={`dashboard-widget-${id}`} tabIndex={-1} aria-label={widgetLabels[id]} style={{ scrollMarginTop: 24 }}>
+                {loaded || id === 'weather' || id === 'backup' ? widgets[id] : <p className="item-subtitle">{error ? 'Gegevens niet beschikbaar.' : 'Gegevens laden…'}</p>}
+              </div>
             </Card>
           );
         })}
