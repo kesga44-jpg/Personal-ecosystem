@@ -1,11 +1,12 @@
 import { readLocalValue, writeLocalValue } from '../localValues';
 /** Widgetindeling van het dashboard: volgorde en zichtbaarheid, per apparaat bewaard. */
 
-export const WIDGET_IDS = ['today', 'sport-week', 'review', 'streaks', 'points', 'lichaam', 'kracht', 'duur', 'voeding', 'maaltijden', 'groei', 'kennis', 'financien', 'dagboek', 'weather', 'habits-heatmap', 'backup', 'apps'] as const;
+export const WIDGET_IDS = ['today', 'sport-week', 'review', 'streaks', 'points', 'lichaam', 'kracht', 'duur', 'voeding', 'maaltijden', 'groei', 'kennis', 'financien', 'dagboek', 'weather', 'habits-heatmap', 'backup', 'apps', 'inspiration'] as const;
 export type WidgetId = (typeof WIDGET_IDS)[number];
 
 export const widgetLabels: Record<WidgetId, string> = {
   today: 'Vandaag',
+  inspiration: 'Dagelijkse inspiratie',
   'sport-week': 'Beweging deze week',
   review: 'Vorige week',
   streaks: 'Streaks',
