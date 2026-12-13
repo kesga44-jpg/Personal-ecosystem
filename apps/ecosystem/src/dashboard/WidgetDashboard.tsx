@@ -40,6 +40,7 @@ export default function WidgetDashboard() {
   const [error, setError] = useState('');
   const [layout, setLayout] = useState<WidgetLayout>(() => readLayout());
   const [editing, setEditing] = useState(false);
+  const [compact, setCompact] = useState(false);
   const now = useMemo(() => new Date(), []);
   const today = localDateKey(now);
 
@@ -84,7 +85,8 @@ export default function WidgetDashboard() {
     backup: <BackupWidget now={now} />,
     apps: <AppsWidget shortcuts={data.shortcuts} />
   };
-  const visible = editing ? layout.order : layout.order.filter((id) => !layout.hidden.includes(id));
+  const focusIds: WidgetId[] = ['today', 'groei', 'inspiration', 'apps'];
+  const visible = editing ? layout.order : layout.order.filter((id) => !layout.hidden.includes(id) && (!compact || focusIds.includes(id)));
 
   return (
     <div className="dashboard-page stack">
@@ -94,6 +96,7 @@ export default function WidgetDashboard() {
         description="Je persoonlijke command center voor vandaag, je week en je voortgang."
         action={
           <div className="dashboard-actions">
+            {!editing && <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>{compact ? 'Alle widgets tonen' : 'Focusweergave'}</Button>}
             {editing && <Button variant="secondary" onClick={() => update(resetLayout())}>Standaardindeling</Button>}
             <Button variant="secondary" onClick={() => setEditing((value) => !value)} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>
           </div>
@@ -101,6 +104,7 @@ export default function WidgetDashboard() {
       />
       {error && <ErrorBanner message={error} />}
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
+      {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
       <nav className="chip-row" aria-label="Dashboard snelnavigatie">
         {visible.filter((id) => !layout.hidden.includes(id)).map((id) => (
           <button key={id} type="button" className="chip" onClick={() => {
