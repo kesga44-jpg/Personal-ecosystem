@@ -189,6 +189,7 @@ function VoedingRoutes({ links }: { links: ModuleLink[] }) {
           <Route path="/recepten/:id" element={<>{error && <ErrorBanner message={error} />}<RecipeDetailPage data={recipeData} run={run} /></>} />
           <Route path="/producten/:id" element={<>{error && <ErrorBanner message={error} />}<IngredientPage data={recipeData} run={run} /></>} />
           <Route path="/producten" element={<ProductsPage products={products} error={error} onDelete={(id) => void run((db) => db.remove('products', id))} />} />
+          <Route path="/trends" element={<NutritionTrends entries={entries} error={error} />} />
           <Route path="/instellingen" element={<SettingsPage settings={settings} error={error} onSave={(next) => run((db) => db.put('settings', next))} />} />
           <Route path="*" element={<DayPage entries={entries} settings={settings} error={error} onDelete={(id) => void run((db) => db.remove('entries', id))} />} />
         </Routes>
@@ -633,8 +634,42 @@ function SettingsPage({ settings, error, onSave }: { settings: FoodSettings; err
 function SecondaryLinks() {
   return (
     <div className="chip-row">
+      <Link className="chip" to="/trends">Voedingstrends</Link>
       <Link className="chip" to="/producten">☰ Ingrediënten</Link>
       <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
+    </div>
+  );
+}
+
+/** Alleen geregistreerde dagen tellen mee; een registratie bewijst geen volledige dag. */
+function NutritionTrends({ entries, error }: { entries: FoodEntry[]; error: string }) {
+  const [period, setPeriod] = useState(7);
+  const today = todayKey();
+  const dates = Array.from({ length: period }, (_, i) => {
+    const date = new Date(`${today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - i);
+    return date.toISOString().slice(0, 10);
+  });
+  const rows = dates.map((date) => {
+    const day = entriesOn(entries, date);
+    return { date, count: day.length, total: sumNutrients(day) };
+  });
+  const logged = rows.filter((row) => row.count > 0);
+  return (
+    <div className="stack">
+      <PageHeader eyebrow="Voeding" title="Voedingstrends" description="Gemiddelden over dagen met registraties. Een geregistreerde dag is niet noodzakelijk volledig." />
+      {error && <ErrorBanner message={error} />}
+      <Card><Field label="Periode"><select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={7}>7 dagen</option><option value={14}>14 dagen</option><option value={30}>30 dagen</option></select></Field></Card>
+      {!error && (logged.length ? <>
+        <p className="item-subtitle">{logged.length} van {period} dagen met registraties</p>
+        <div className="grid grid-4">
+          {NUTRIENT_KEYS.map((key) => <Metric key={key} label={nutrientLabels[key]} value={format(logged.reduce((sum, row) => sum + row.total[key], 0) / logged.length, unitFor(key))} note="Gemiddeld per geregistreerde dag" />)}
+        </div>
+        <Card title="Dagoverzicht"><div className="list">
+          {rows.map((row) => <div className="list-item" key={row.date}><div><p className="item-title"><Link to={`/?datum=${row.date}`}>{formatDay(row.date)}</Link></p><p className="item-subtitle">{row.count ? `${format(row.total.kcal, 'kcal')} · eiwit ${format(row.total.protein, 'g')} · koolhydraten ${format(row.total.carbs, 'g')} · vet ${format(row.total.fat, 'g')}` : 'Geen registraties'}</p></div></div>)}
+        </div></Card>
+      </> : <EmptyState title="Geen registraties in deze periode">Voeg voeding toe of kies een langere periode.</EmptyState>)}
+      <Link className="chip" to="/">Terug naar Vandaag</Link>
     </div>
   );
 }
