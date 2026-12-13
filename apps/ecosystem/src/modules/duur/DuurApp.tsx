@@ -261,22 +261,31 @@ function OverviewPage({ workouts, error }: { workouts: Workout[]; error: string 
 
 function AnalysePage({ workouts, error }: { workouts: Workout[]; error: string }) {
   const today = todayKey();
-  const weeks = weeklyVolume(workouts, today, 12);
-  const totals = sportTotals(workouts);
+  const [sport, setSport] = useState<Sport | 'alle'>('alle');
+  const [period, setPeriod] = useState(12);
+  const selected = workouts.filter((workout) => sport === 'alle' || workout.sport === sport);
+  const weeks = weeklyVolume(selected, today, period);
+  const totals = sportTotals(selected);
   return (
     <div className="stack">
       {error && <ErrorBanner message={error} />}
       <PageHeader eyebrow="Duur" title="Analyse" description="Overzicht van al je duurtrainingen. Hartslagzones zie je per training." />
-      {workouts.length ? (
+      <Card>
+        <div className="form-grid">
+          <Field label="Sportfilter"><select value={sport} onChange={(event) => { const value = event.target.value; if (value === 'alle' || isSport(value)) setSport(value); }}><option value="alle">Alle sporten</option>{SPORTS.map((item) => <option key={item} value={item}>{sportLabels[item]}</option>)}</select></Field>
+          <Field label="Analyseperiode"><select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field>
+        </div>
+      </Card>
+      {selected.length ? (
         <>
           <Card title="Minuten per week">
-            <BarChart title="Minuten per week, laatste 12 weken" points={weeks.map((item) => ({ label: item.label, value: item.minutes }))} unit="min" />
+            <BarChart title={`Minuten per week, laatste ${period} weken`} points={weeks.map((item) => ({ label: item.label, value: item.minutes }))} unit="min" />
             <p className="widget-foot">Week begint op maandag.</p>
           </Card>
           <Card title="Kilometers per week">
-            <BarChart title="Kilometers per week, laatste 12 weken" points={weeks.map((item) => ({ label: item.label, value: item.km }))} unit="km" />
+            <BarChart title={`Kilometers per week, laatste ${period} weken`} points={weeks.map((item) => ({ label: item.label, value: item.km }))} unit="km" />
           </Card>
-          <Card title="Per sport">
+          <Card title="Per sport · volledige historie">
             <div className="list">
               {totals.map((item) => (
                 <div className="list-row" key={item.sport}>
@@ -293,7 +302,7 @@ function AnalysePage({ workouts, error }: { workouts: Workout[]; error: string }
           </Card>
         </>
       ) : (
-        <EmptyState title="Nog niets te analyseren">Importeer of voer een training in om je analyse te zien.</EmptyState>
+        <EmptyState title="Nog niets te analyseren">Importeer of voer een training in, of kies een andere sport.</EmptyState>
       )}
     </div>
   );
