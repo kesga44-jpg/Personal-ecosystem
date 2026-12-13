@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-05: scrollbare zijbalk en mobiele navigatie, extra ruimte voor de iOS-safe-area en zichtbare focus binnen de onderbalk. Routes en PWA-gedrag blijven ongewijzigd.
+
 - GEN-04: gedeelde radius-, raakvlak- en focustokens, zichtbare toetsenbordfocus voor extra componenten en tabelcijfers voor dashboardstatistieken. Bestaande appkleuren blijven behouden.
 
 - Fase 5 (prestaties): `check:dist` bewaakt drempels voor bundelgrootte en precache; Voeding-kop "Eten toevoegen".
