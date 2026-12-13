@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- POL-08: subtiele keuze-feedback en knopbeweging afgestemd op muis, touch en verminderde beweging.
+
 - POL-07: gedeelde witruimtetokens, consistente kaartpadding en concentrische hoeken voor apptegels.
 
 - POL-05: waarschuwing voor onversleutelde JSON-exports en bescherming tegen verouderde bestandsvalidatie bij herstel.
