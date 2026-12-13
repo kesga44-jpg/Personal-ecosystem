@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-11: weekhistorie over 4, 8 of 12 weken met geregistreerde trainingen en minuten via bestaande samenvattingen.
+
 - GEN-10: voedingstrends over 7, 14 of 30 dagen, gemiddelden per geregistreerde dag en links naar het dagboek. Ontbrekende dagen tellen niet mee.
 
 - GEN-09: Cashflow-overzicht met zes maanden werkelijke transacties, maandselectie en expliciete lege maanden; bestaande boekingsregels behouden.

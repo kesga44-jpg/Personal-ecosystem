@@ -80,6 +80,7 @@ const navigation = [
 function SecondaryLinks() {
   return (
     <div className="chip-row">
+      <Link className="chip" to="/weekhistorie">Weekhistorie</Link>
       <Link className="chip" to="/trainingen">◉ Trainingen</Link>
       <Link className="chip" to="/coach">✦ Coach</Link>
       <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
@@ -183,6 +184,7 @@ function App({ basename = '/', moduleLinks = [], otherSessions = [] }: AppProps 
             path="/"
             element={<Dashboard activities={activities} trainings={trainings} sessions={sessions} goal={goal} error={error} />}
           />
+          <Route path="/weekhistorie" element={<WeekHistory sessions={sessions} error={error} />} />
           <Route
             path="/activiteiten"
             element={
@@ -946,3 +948,22 @@ function SettingsPage({
 }
 
 export default App;
+
+function WeekHistory({ sessions, error }: { sessions: SessionDay[]; error: string }) {
+  const [period, setPeriod] = useState(4);
+  const today = localDay();
+  const rows = Array.from({ length: period }, (_, i) => {
+    const date = new Date(`${today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - i * 7);
+    return weekProgress(sessions, emptyWeekGoal, date.toISOString().slice(0, 10));
+  });
+  return <div className="stack">
+    <PageHeader eyebrow="Sport" title="Weekhistorie" description="Geregistreerde trainingen en minuten per week uit de bestaande Sport-, Kracht- en Duur-samenvattingen. Duur is geen maat voor intensiteit; dubbele registraties kunnen meetellen." />
+    {error && <ErrorBanner message={error} />}
+    <Card><Field label="Periode"><select value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field></Card>
+    <Card title="Trainingsweken"><div className="list">
+      {rows.map((row, i) => <div className="list-item" key={row.weekStart}><div><p className="item-title">Week van {shortDay(row.weekStart)}{i === 0 ? ' · lopende week' : ''}</p><p className="item-subtitle">{row.sessions ? `${row.sessions} registraties · ${row.minutes} min` : 'Geen geregistreerde trainingen'}</p></div></div>)}
+    </div></Card>
+    <Link className="chip" to="/planning">Naar planning</Link>
+  </div>;
+}
