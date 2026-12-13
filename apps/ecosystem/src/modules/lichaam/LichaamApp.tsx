@@ -138,7 +138,8 @@ function OverviewPage({ days, profile, error }: { days: BodyDay[]; profile: Body
   const heartRate = latest(days, 'restingHr');
   const pressure = days.find((day) => day.systolic !== null && day.diastolic !== null);
   const recovery = average(days, 'recovery', today, 7);
-  const weightPoints = measuredSeries(days, 'weightKg', today, 90);
+  const [weightPeriod, setWeightPeriod] = useState(90);
+  const weightPoints = measuredSeries(days, 'weightKg', today, weightPeriod);
   const sleepPoints = sleepSeries(days, today, 14);
   const bmiValue = weight && profile.heightCm ? bmi(weight.value, profile.heightCm) : null;
   const toGoal = weight && profile.goalWeightKg ? Math.round((weight.value - profile.goalWeightKg) * 10) / 10 : null;
@@ -174,9 +175,10 @@ function OverviewPage({ days, profile, error }: { days: BodyDay[]; profile: Body
             />
           </div>
           <div className="grid grid-2">
-            <Card title="Gewicht (90 dagen)">
+            <Card title={`Gewicht (${weightPeriod} dagen)`}>
+              <Field label="Gewichtsperiode"><select value={weightPeriod} onChange={(event) => setWeightPeriod(Number(event.target.value))}><option value={30}>30 dagen</option><option value={90}>90 dagen</option><option value={180}>180 dagen</option></select></Field>
               {weightPoints.length ? (
-                <LineChart title="Gewicht per meting, laatste 90 dagen" points={weightPoints} unit="kg" zeroBased={false} />
+                <LineChart title={`Gewicht per meting, laatste ${weightPeriod} dagen`} points={weightPoints} unit="kg" zeroBased={false} />
               ) : (
                 <EmptyState title="Nog geen gewicht">Vul je gewicht in om een trend te zien.</EmptyState>
               )}
