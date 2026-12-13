@@ -1058,6 +1058,10 @@ function RewardsPage({
                 <div>
                   <strong>{reward.title}</strong>
                   <p className="muted">{reward.cost} punten · {reward.redemptions.length}× ingewisseld</p>
+                  <p className="item-subtitle">{available >= reward.cost ? 'Beschikbaar om in te wisselen' : `Nog ${reward.cost - available} punten nodig`}</p>
+                  <div className="progress-track" role="progressbar" aria-label={`Punten voor ${reward.title}`} aria-valuemin={0} aria-valuemax={reward.cost} aria-valuenow={Math.max(0, Math.min(available, reward.cost))}>
+                    <span style={{ width: `${Math.max(0, Math.min(100, available / reward.cost * 100))}%` }} />
+                  </div>
                 </div>
                 <div className="row-actions">
                   <Button disabled={available < reward.cost} onClick={() => void onRedeem(reward, available)}>Wissel in</Button>
