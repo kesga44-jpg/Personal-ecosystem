@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-14: voortgang per beloning op basis van beschikbare punten, met resterende punten en toegankelijke voortgangsbalk.
+
 - GEN-13: sportfilter en periodekeuze (4/8/12 weken) in Duur-analyse; sporttotalen blijven over de volledige geselecteerde historie.
 
 - GEN-12: trainingsvolume per week in Voortgang, met grafiek, 4/8/12 weken en tekstueel overzicht via bestaande volumeberekening.
