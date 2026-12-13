@@ -302,7 +302,7 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Kennis & Ontwikkeling" title="Wat leer je nu?" description="Je bibliotheek, highlights, inzichten en studieprogramma. Alles staat alleen op dit apparaat." action={<Link className="button button-primary" to="/bibliotheek?nieuw=1">＋ Bron</Link>} />
+      <PageHeader eyebrow="Kennis & Ontwikkeling" title="Wat leer je nu?" description="Je bibliotheek, highlights, inzichten en studieprogramma." action={<Link className="button button-primary" to="/bibliotheek?nieuw=1">＋ Bron</Link>} />
       <div className="grid grid-4">
         <Metric label="Bezig" value={String(reading.length)} note={`${data.sources.length} bronnen in totaal`} />
         <Metric label={`Afgerond in ${today.slice(0, 4)}`} value={String(finishedInYear(data.sources, today.slice(0, 4)))} note="Boeken, cursussen en meer" />
@@ -567,6 +567,7 @@ function LibraryPage({ data, run }: { data: Data; run: Run }) {
           <input type="checkbox" checked={favorite} onChange={(event) => setFavorite(event.target.checked)} /> Alleen favorieten
         </label>
       </Card>
+      {(query || type || status || category || label || favorite || sort !== 'gewijzigd') && <div className="chip-row"><span role="status">{results.length} van {data.sources.length} bronnen</span><Button variant="secondary" onClick={() => { setQuery(''); setType(''); setStatus(''); setCategory(''); setLabel(''); setFavorite(false); setSort('gewijzigd'); const next = new URLSearchParams(params); next.delete('categorie'); setParams(next, { replace: true }); }}>Filters wissen</Button></div>}
       {results.length ? (
         <Card>
           <div className="list">

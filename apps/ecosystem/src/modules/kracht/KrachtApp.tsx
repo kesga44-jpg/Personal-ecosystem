@@ -773,7 +773,7 @@ function ProgressPage({ sessions }: { sessions: Session[] }) {
         <>
           <Card title="Trainingsvolume per week">
             <Field label="Volumeperiode">
-              <select value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+              <select aria-label="Volumeperiode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
                 <option value={4}>4 weken</option>
                 <option value={8}>8 weken</option>
                 <option value={12}>12 weken</option>

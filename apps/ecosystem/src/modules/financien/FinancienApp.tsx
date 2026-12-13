@@ -474,7 +474,7 @@ function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run
 
 function TransactionsPage({ data, run }: { data: Data; run: Run }) {
   const [params, setParams] = useSearchParams();
-  const [month, setMonth] = useState(monthOf(todayKey()));
+  const [month, setMonth] = useState(() => { const requested = params.get('maand'); return requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : monthOf(todayKey()); });
   const [allMonths, setAllMonths] = useState(false);
   const [direction, setDirection] = useState<Direction | ''>('');
   const [kind, setKind] = useState<TransactionKind | ''>('');
@@ -529,6 +529,7 @@ function TransactionsPage({ data, run }: { data: Data; run: Run }) {
             </select>
           </Field>
         </div>
+        <div className="chip-row"><span role="status">{list.length} transacties in deze selectie</span><Button variant="secondary" onClick={() => { setDirection(''); setKind(''); setCategoryId(''); setQuery(''); setSort('datum'); }}>Filters wissen</Button></div>
         <p className="item-subtitle">Werkelijk in deze selectie: in {formatEuros(t.inCents)}, uit {formatEuros(t.outCents)}, saldo {formatEuros(t.balanceCents)}.</p>
       </Card>
       {list.length ? (
@@ -1576,7 +1577,7 @@ function CashflowPage({ data }: { data: Data }) {
             {rows.map((row) => (
               <div className="list-item" key={row.key}>
                 <div>
-                  <p className="item-title">{formatMonth(row.key)}</p>
+                  <p className="item-title"><Link to={`/transacties?maand=${row.key}`}>{formatMonth(row.key)}</Link></p>
                   <p className="item-subtitle">{row.actual ? `In: ${formatEuros(row.inCents)} · Uit: ${formatEuros(row.outCents)}` : 'Geen werkelijke transacties'}</p>
                 </div>
                 {row.actual > 0 && <StatusPill tone={row.balanceCents < 0 ? 'warning' : 'neutral'}>{formatEuros(row.balanceCents)}</StatusPill>}

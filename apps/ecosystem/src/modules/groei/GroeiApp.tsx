@@ -242,7 +242,7 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Groei" title="Vandaag" description="Je gewoontes en acties van vandaag. Alles staat alleen op dit apparaat." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
+      <PageHeader eyebrow="Groei" title="Vandaag" description="Je gewoontes en acties van vandaag." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
       <SecondaryLinks />
       <div className="grid grid-4">
         <Metric label="Actieve doelen" value={String(active.length)} note={`${data.goals.length} in totaal`} />
@@ -462,6 +462,7 @@ function GoalsPage({ data, run }: { data: Data; run: Run }) {
           </Field>
         </div>
       </Card>
+      {(query || status || area || sort !== 'gewijzigd') && <div className="chip-row"><span role="status">{results.length} van {data.goals.length} doelen</span><Button variant="secondary" onClick={() => { setQuery(''); setStatus(''); setArea(''); setSort('gewijzigd'); }}>Filters wissen</Button></div>}
       {results.length ? (
         <Card>
           <div className="list">
@@ -1251,6 +1252,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
 
 /** Afgeleide weergave: doelen blijven de enige bron, zonder nieuwe opslag. */
 function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
+  const [selectedArea, setSelectedArea] = useState<string | null>(null);
   const active = goals.filter((goal) => goal.status === 'actief');
   const areas = [...new Set(active.map((goal) => goal.area.trim()))].sort((a, b) => a.localeCompare(b, 'nl-NL'));
   const overview = new Map(goalOverview(goals, actions).map((item) => [item.goal.id, item]));
@@ -1258,8 +1260,9 @@ function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Vision Board" description="Je actieve doelen per levensgebied. Pas je visie aan via je bestaande doelen." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
       <Link className="chip" to="/doelen">Alle doelen bekijken</Link>
+      {areas.length > 1 && <div className="chip-row" role="group" aria-label="Levensgebieden"><Button variant="secondary" aria-pressed={selectedArea === null} onClick={() => setSelectedArea(null)}>Alle gebieden</Button>{areas.map((area) => <Button key={area} variant="secondary" aria-pressed={selectedArea === area} onClick={() => setSelectedArea(area)}>{area || 'Zonder levensgebied'}</Button>)}</div>}
       {!active.length && <EmptyState title="Nog geen actieve doelen">Voeg een doel toe om je persoonlijke overzicht op te bouwen.</EmptyState>}
-      {areas.map((area) => (
+      {areas.filter((area) => selectedArea === null || !areas.includes(selectedArea) || area === selectedArea).map((area) => (
         <section className="stack" key={area}>
           <h2>{area || 'Zonder levensgebied'}</h2>
           <div className="grid grid-2">

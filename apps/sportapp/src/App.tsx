@@ -294,7 +294,7 @@ function Dashboard({
       <PageHeader
         eyebrow="Jouw beweging"
         title="Sport, op jouw manier."
-        description="Houd activiteiten en trainingen bij. Je gegevens blijven op dit apparaat."
+        description="Houd activiteiten en trainingen bij."
         action={<Button onClick={() => navigate('/activiteiten')}>＋ Activiteit toevoegen</Button>}
       />
       <SecondaryLinks />
@@ -961,7 +961,7 @@ function WeekHistory({ sessions, error }: { sessions: SessionDay[]; error: strin
     <PageHeader eyebrow="Sport" title="Weekhistorie" description="Geregistreerde trainingen en minuten per week uit de bestaande Sport-, Kracht- en Duur-samenvattingen. Duur is geen maat voor intensiteit; dubbele registraties kunnen meetellen." />
     {error && <ErrorBanner message={error} />}
     <Card><Field label="Periode"><select aria-label="Periode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field></Card>
-    <Card title="Trainingsweken"><div className="list">
+    <Card title="Trainingsweken"><p className="item-subtitle">De lopende week is nog niet compleet. Geen registraties betekent niet dat je niet hebt getraind.</p><div className="list">
       {rows.map((row, i) => <div className="list-item" key={row.weekStart}><div><p className="item-title">Week van {shortDay(row.weekStart)}{i === 0 ? ' · lopende week' : ''}</p><p className="item-subtitle">{row.sessions ? `${row.sessions} registraties · ${row.minutes} min` : 'Geen geregistreerde trainingen'}</p></div></div>)}
     </div></Card>
     <Link className="chip" to="/planning">Naar planning</Link>

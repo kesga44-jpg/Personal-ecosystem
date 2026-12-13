@@ -1011,6 +1011,7 @@ function RewardsPage({
   onDelete: (reward: Reward) => Promise<boolean>;
   error: string;
 }) {
+  const [redeeming, setRedeeming] = useState(false);
   const [title, setTitle] = useState('');
   const [cost, setCost] = useState('50');
   const [formError, setFormError] = useState('');
@@ -1018,6 +1019,17 @@ function RewardsPage({
   const history = rewards
     .flatMap((reward) => reward.redemptions.map((redemption) => ({ ...redemption, title: reward.title })))
     .sort((a, b) => b.at.localeCompare(a.at));
+
+  async function redeem(reward: Reward) {
+    if (redeeming || available < reward.cost) return;
+    if (!window.confirm(`Beloning "${reward.title}" inwisselen voor ${reward.cost} punten?`)) return;
+    setRedeeming(true);
+    try {
+      await onRedeem(reward, available);
+    } finally {
+      setRedeeming(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1051,6 +1063,7 @@ function RewardsPage({
         </form>
       </Card>
       <Card title="Mijn beloningen">
+        {redeeming && <p role="status">Beloning wordt ingewisseld…</p>}
         {rewards.length ? (
           <div className="list">
             {rewards.map((reward) => (
@@ -1064,7 +1077,7 @@ function RewardsPage({
                   </div>
                 </div>
                 <div className="row-actions">
-                  <Button disabled={available < reward.cost} onClick={() => void onRedeem(reward, available)}>Wissel in</Button>
+                  <Button disabled={redeeming || available < reward.cost} onClick={() => void redeem(reward)}>Wissel in</Button>
                   {reward.redemptions.length === 0 && (
                     <ConfirmAction label={`Verwijder ${reward.title}`} confirmMessage={`Beloning "${reward.title}" verwijderen?`} onConfirm={() => void onDelete(reward)}>Verwijder</ConfirmAction>
                   )}
