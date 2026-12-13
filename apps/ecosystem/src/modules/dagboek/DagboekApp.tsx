@@ -330,7 +330,9 @@ function WritePage({ entries, error, onSave }: { entries: JournalEntry[]; error:
 function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; error: string; onDelete: (id: string) => void }) {
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<Tag | ''>('');
-  const results = searchEntries(entries, query, tag);
+  const [month, setMonth] = useState('');
+  const months = [...new Set(entries.map((entry) => entry.date.slice(0, 7)))].sort().reverse();
+  const results = searchEntries(entries, query, tag).filter((entry) => !month || entry.date.startsWith(month + '-'));
 
   return (
     <div className="stack">
@@ -341,6 +343,7 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
           <Field label="Zoeken">
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Woord in je notities" />
           </Field>
+          <Field label="Maand"><select value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
           <Field label="Label">
             <select value={tag} onChange={(event) => setTag(isTag(event.target.value) ? event.target.value : '')}>
               <option value="">Alle labels</option>
@@ -373,7 +376,7 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
         })
       ) : (
         <Card>
-          <EmptyState title={entries.length ? 'Niets gevonden' : 'Nog geen notities'}>{entries.length ? 'Probeer een ander woord of label.' : 'Je eerste notitie verschijnt hier.'}</EmptyState>
+          <EmptyState title={entries.length ? 'Niets gevonden' : 'Nog geen notities'}>{entries.length ? 'Probeer een ander woord, label of maand.' : 'Je eerste notitie verschijnt hier.'}</EmptyState>
         </Card>
       )}
     </div>
