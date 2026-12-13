@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-06: snelnavigatie naar zichtbare dashboardwidgets en expliciete laad- en fouttoestanden in plaats van voorlopige nulwaarden.
+
 - GEN-05: scrollbare zijbalk en mobiele navigatie, extra ruimte voor de iOS-safe-area en zichtbare focus binnen de onderbalk. Routes en PWA-gedrag blijven ongewijzigd.
 
 - GEN-04: gedeelde radius-, raakvlak- en focustokens, zichtbare toetsenbordfocus voor extra componenten en tabelcijfers voor dashboardstatistieken. Bestaande appkleuren blijven behouden.
