@@ -761,6 +761,9 @@ function ProgressPage({ sessions }: { sessions: Session[] }) {
   const record = records.find((item) => item.exerciseId === selected) ?? records[0];
   const points = record ? progression(sessions, record.exerciseId) : [];
   const fresh = params.get('records');
+  const [period, setPeriod] = useState(8);
+  const today = todayKey();
+  const weeks = weeklySummary(sessions.filter((session) => session.date <= today), today, period);
 
   return (
     <div className="stack">
@@ -768,6 +771,24 @@ function ProgressPage({ sessions }: { sessions: Session[] }) {
       <PageHeader eyebrow="Kracht" title="Voortgang" description="Bij gewicht-oefeningen is de lijn je geschatte maximum voor één herhaling (Epley, alleen uit sets van 1–12 herhalingen)." />
       {record ? (
         <>
+          <Card title="Trainingsvolume per week">
+            <Field label="Volumeperiode">
+              <select value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+                <option value={4}>4 weken</option>
+                <option value={8}>8 weken</option>
+                <option value={12}>12 weken</option>
+              </select>
+            </Field>
+            {weeks.some((week) => week.sessions > 0) ? (
+              <>
+                <BarChart title="Geregistreerd trainingsvolume per week" points={weeks.map((week) => ({ label: week.label, value: week.volume }))} unit="kg" />
+                <div className="list">
+                  {weeks.slice().reverse().map((week) => <div className="list-item" key={week.week}><span>{formatDay(week.week)}</span><span>{week.sessions ? `${week.sessions} trainingen · ${nl(week.volume, 0)} kg` : 'Geen trainingen geregistreerd'}</span></div>)}
+                </div>
+              </>
+            ) : <p className="item-subtitle">Geen trainingen geregistreerd in deze periode.</p>}
+            <p className="widget-foot">Volume volgens de bestaande berekening (herhalingen × gewicht). Geen maat voor intensiteit; de lopende week is mogelijk onvolledig.</p>
+          </Card>
           <Card title="Per oefening">
             <Field label="Oefening">
               <select value={record.exerciseId} onChange={(event) => setSelected(event.target.value)}>
