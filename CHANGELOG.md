@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-15: gewichtsperiode 30/90/180 dagen en afzonderlijk maandfilter in Dagboekarchief, zonder gegevenskoppeling.
+
 - GEN-14: voortgang per beloning op basis van beschikbare punten, met resterende punten en toegankelijke voortgangsbalk.
 
 - GEN-13: sportfilter en periodekeuze (4/8/12 weken) in Duur-analyse; sporttotalen blijven over de volledige geselecteerde historie.
