@@ -58,6 +58,7 @@ function SecondaryLinks() {
   return (
     <div className="chip-row">
       <Link className="chip" to="/overzicht">⌂ Overzicht</Link>
+      <Link className="chip" to="/toepassen">◎ Kennis toepassen</Link>
       <Link className="chip" to="/analyse">▦ Analyse</Link>
       <Link className="chip" to="/makers">☺ Makers</Link>
     </div>
@@ -185,6 +186,7 @@ function KennisRoutes({ links }: { links: ModuleLink[] }) {
             <Route path="/inzichten" element={<InsightsPage data={data} run={run} />} />
             <Route path="/studie" element={<StudyPage data={data} run={run} />} />
             <Route path="/logboek" element={<LogPage data={data} run={run} />} />
+            <Route path="/toepassen" element={<ApplicationPage data={data} />} />
             <Route path="/analyse" element={<AnalysisPage data={data} />} />
             <Route path="/makers" element={<CreatorsPage data={data} run={run} />} />
             <Route path="*" element={<Navigate replace to="/bibliotheek" />} />
@@ -1205,6 +1207,49 @@ function CreatorsPage({ data, run }: { data: Data; run: Run }) {
           <EmptyState title="Nog geen makers">Voeg een auteur, spreker of docent toe.</EmptyState>
         )}
       </Card>
+    </div>
+  );
+}
+
+/** Bestaande inzicht-actierelaties, zonder nieuwe records of koppelingen. */
+function ApplicationPage({ data }: { data: Data }) {
+  const [filter, setFilter] = useState<'alle' | 'zonder' | 'open' | 'afgerond'>('alle');
+  const rows = data.insights.map((insight) => {
+    const actions = data.actions.filter((action) => action.insightId === insight.id);
+    const open = actions.filter((action) => action.status !== 'klaar');
+    return { insight, actions, open };
+  });
+  const visible = rows.filter(({ actions, open }) => filter === 'alle' || (filter === 'zonder' && !actions.length) || (filter === 'open' && open.length > 0) || (filter === 'afgerond' && actions.length > 0 && !open.length));
+  return (
+    <div className="stack">
+      <PageHeader eyebrow="Kennis & Ontwikkeling" title="Kennis toepassen" description="Van inzicht naar actie. Bekijk welke inzichten al aan acties in Groei gekoppeld zijn." />
+      <div className="grid grid-4">
+        <Metric label="Inzichten" value={String(rows.length)} note="Alle vastgelegde inzichten" />
+        <Metric label="Zonder actie" value={String(rows.filter((row) => !row.actions.length).length)} note="Nog geen gekoppelde actie" />
+        <Metric label="In uitvoering" value={String(rows.filter((row) => row.open.length).length)} note="Minstens één open actie" />
+        <Metric label="Acties afgerond" value={String(rows.filter((row) => row.actions.length && !row.open.length).length)} note="Alle gekoppelde acties klaar" />
+      </div>
+      <Card>
+        <Field label="Toepassingsstatus">
+          <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+            <option value="alle">Alle inzichten</option>
+            <option value="zonder">Zonder actie</option>
+            <option value="open">Met open acties</option>
+            <option value="afgerond">Acties afgerond</option>
+          </select>
+        </Field>
+        <Link className="chip" to="/inzichten">Inzichten beheren</Link>
+      </Card>
+      {!visible.length && <EmptyState title="Geen inzichten in deze selectie">Leg inzichten vast of kies een andere toepassingsstatus.</EmptyState>}
+      {visible.map(({ insight, actions, open }) => (
+        <Card key={insight.id} title={insight.title}>
+          <p className="item-subtitle">{titleOf(data.sources, insight.sourceId)} · {categoryLabel[insight.category]}</p>
+          <StatusPill tone={actions.length && !open.length ? 'good' : 'neutral'}>{actions.length ? `${actions.length - open.length}/${actions.length} acties afgerond` : 'Zonder actie'}</StatusPill>
+          <div className="list">
+            {actions.map((action) => <div className="list-item" key={action.id}><span>{action.title}</span><StatusPill>{action.status}</StatusPill></div>)}
+          </div>
+        </Card>
+      ))}
     </div>
   );
 }
