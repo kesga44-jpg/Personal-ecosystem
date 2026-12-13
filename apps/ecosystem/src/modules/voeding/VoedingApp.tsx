@@ -226,21 +226,22 @@ function DayPage({ entries, settings, error, onDelete }: { entries: FoodEntry[];
       <PageHeader
         eyebrow={date === today ? 'Vandaag' : formatDay(date)}
         title={date === today ? 'Wat heb je gegeten?' : 'Voeding op deze dag'}
-        description="Je registraties blijven op dit apparaat."
+        description="Je persoonlijke voedingsregistraties."
         action={<Button onClick={() => navigate(`/toevoegen${date === today ? '' : `?datum=${date}`}`)}>＋ Toevoegen</Button>}
       />
       <SecondaryLinks />
+      {!dayEntries.length && <p role="status" className="notice">Geen registraties op deze dag. De onderstaande nullen betekenen niet dat je niets hebt gegeten.</p>}
       <div className="grid grid-4">
         <Card className="metric">
           <p className="metric-label">Energie</p>
           <p className="metric-value">{format(total.kcal, 'kcal')}</p>
-          {settings.kcalTarget ? (
+          {settings.kcalTarget && dayEntries.length > 0 ? (
             <div className="metric-ring">
               <ProgressRing label="Energie ten opzichte van doel" value={total.kcal} max={settings.kcalTarget} text={`${Math.round((total.kcal / settings.kcalTarget) * 100)}%`} />
               <p className="metric-note">van doel {format(settings.kcalTarget, 'kcal')}</p>
             </div>
           ) : (
-            <p className="metric-note">Stel een doel in bij Instellingen</p>
+            <p className="metric-note">{settings.kcalTarget ? 'Nog geen registraties' : 'Stel een doel in bij Instellingen'}</p>
           )}
         </Card>
         <Metric label="Eiwit" value={format(total.protein, 'g')} note={settings.proteinTarget ? `Doel ${settings.proteinTarget} g` : split ? `${split.protein}% van de energie` : '—'} />
