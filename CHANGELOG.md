@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- GEN-08: overzicht Kennis toepassen met filters en voortgang van bestaande inzicht-actierelaties, zonder nieuwe opslag.
+
 - GEN-07: Vision Board in Groei, afgeleid van bestaande actieve doelen per levensgebied, met voortgang, subdoelrelaties en open acties. Geen nieuwe opslag.
 
 - GEN-06: snelnavigatie naar zichtbare dashboardwidgets en expliciete laad- en fouttoestanden in plaats van voorlopige nulwaarden.
