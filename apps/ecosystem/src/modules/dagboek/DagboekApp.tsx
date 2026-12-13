@@ -152,7 +152,7 @@ function OverviewPage({ entries, error }: { entries: JournalEntry[]; error: stri
       <PageHeader
         eyebrow="Dagboek & stemming"
         title={todays ? `Vandaag: ${moodInfo(todays.mood).icon} ${moodInfo(todays.mood).label}` : 'Hoe was je dag?'}
-        description="Privé. Je notities staan alleen op dit apparaat."
+        description="Je persoonlijke dagboek."
         action={<Button onClick={() => navigate('/schrijven')}>{todays ? 'Vandaag aanpassen' : '✎ Schrijf over vandaag'}</Button>}
       />
       <div className="chip-row">
@@ -352,6 +352,7 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
           </Field>
         </div>
       </Card>
+      {(query || tag || month) && <div className="chip-row"><span role="status">{results.length} van {entries.length} notities</span><Button variant="secondary" onClick={() => { setQuery(''); setTag(''); setMonth(''); }}>Filters wissen</Button></div>}
       {results.length ? (
         results.map((entry) => {
           const info = moodInfo(entry.mood);
