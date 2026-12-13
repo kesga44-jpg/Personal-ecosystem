@@ -32,7 +32,9 @@ a { color: inherit; text-decoration: none; }
 h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 1.13; letter-spacing: -.045em; }
 .page-description { margin: 9px 0 0; max-width: 650px; color: #59656f; font-size: 14px; line-height: 1.6; }
 .button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: var(--radius-control); cursor: pointer; font-size: 13px; font-weight: 720; transition: transform .12s ease, background .15s ease; }
-.button:hover { transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) {
+  .button:not(:disabled):hover { transform: translateY(-1px); }
+}
 .button:focus-visible, .nav-link:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .text-button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: var(--focus-offset); }
 .button-primary { color: #fff; background: var(--accent, #397d71); }
 .button-primary:hover { background: var(--accent-dark, #2d675d); }
@@ -171,7 +173,7 @@ h1 { margin: 0; color: #17212b; font-size: clamp(28px, 4vw, 38px); line-height: 
 /* Aanraakvriendelijk: minimaal 44 px doelen */
 .button, .field input, .field select { min-height: var(--target-size); }
 .nav-link, .module-link { min-height: 40px; }
-.button:active { transform: translateY(0) scale(.98); }
+.button:not(:disabled):active { transform: translateY(0) scale(.98); }
 .card { border-radius: var(--radius); transition: box-shadow .15s ease; }
 
 /* Grafieken */
@@ -402,4 +404,11 @@ button.chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-w
 @media (max-width: 640px) {
   .grid, .widget-grid { gap: var(--space-3); }
   .card { padding: var(--space-4); }
+}
+
+/* POL-08: feedback without layout shifts or sticky touch hover. */
+.chip-toggle, .mood-option { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.button:disabled { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .button:not(:disabled):hover, .button:not(:disabled):active { transform: none; }
 }
