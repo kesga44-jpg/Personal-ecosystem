@@ -8,6 +8,7 @@ import type { Shortcut } from '@ecosystem/hub/domain';
 import type { Habit, HabitCheck, Quest } from '@ecosystem/sidequest/domain';
 import { emptyData, lastBackup, loadData, type DashboardData } from './data';
 import { difference, weekReview } from './review';
+import { dailyInspiration } from './inspiration';
 import { weekObservations } from './insights';
 import { RemindersCard } from '../reminders/RemindersCard';
 import { reminderInput } from '../reminders/input';
@@ -63,6 +64,7 @@ export default function WidgetDashboard() {
 
   const name = displayName();
   const widgets: Record<WidgetId, ReactNode> = {
+    inspiration: <InspirationWidget today={today} />,
     today: <TodayWidget data={data} today={today} />,
     'sport-week': <SportWeekWidget activities={data.activities} today={today} />,
     review: <ReviewWidget data={data} today={today} />,
@@ -128,7 +130,7 @@ export default function WidgetDashboard() {
               }
             >
               <div id={`dashboard-widget-${id}`} tabIndex={-1} aria-label={widgetLabels[id]} style={{ scrollMarginTop: 24 }}>
-                {loaded || id === 'weather' || id === 'backup' ? widgets[id] : <p className="item-subtitle">{error ? 'Gegevens niet beschikbaar.' : 'Gegevens laden…'}</p>}
+                {loaded || id === 'weather' || id === 'backup' || id === 'inspiration' ? widgets[id] : <p className="item-subtitle">{error ? 'Gegevens niet beschikbaar.' : 'Gegevens laden…'}</p>}
               </div>
             </Card>
           );
@@ -499,4 +501,9 @@ function WeatherWidget() {
       </p>
     </>
   );
+}
+
+function InspirationWidget({ today }: { today: string }) {
+  const { quote, question } = dailyInspiration(today);
+  return <div className="stack"><div><p className="item-subtitle">Gedachte van de dag</p><p className="item-title">{quote}</p></div><div><p className="item-subtitle">Reflectievraag</p><p>{question}</p></div></div>;
 }
