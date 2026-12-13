@@ -242,7 +242,7 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Groei" title="Vandaag" description="Je gewoontes en acties van vandaag. Alles staat alleen op dit apparaat." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
+      <PageHeader eyebrow="Groei" title="Vandaag" description="Je gewoontes en acties van vandaag." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
       <SecondaryLinks />
       <div className="grid grid-4">
         <Metric label="Actieve doelen" value={String(active.length)} note={`${data.goals.length} in totaal`} />
@@ -462,6 +462,7 @@ function GoalsPage({ data, run }: { data: Data; run: Run }) {
           </Field>
         </div>
       </Card>
+      {(query || status || area || sort !== 'gewijzigd') && <div className="chip-row"><span role="status">{results.length} van {data.goals.length} doelen</span><Button variant="secondary" onClick={() => { setQuery(''); setStatus(''); setArea(''); setSort('gewijzigd'); }}>Filters wissen</Button></div>}
       {results.length ? (
         <Card>
           <div className="list">
