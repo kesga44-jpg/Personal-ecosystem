@@ -1508,8 +1508,9 @@ test('SIDEQUEST: beloning toevoegen en inwisselen kost punten en kan niet zonder
   await writeFile(path, JSON.stringify(backup));
   await page.goto(`${base}/back-up`);
   await page.getByLabel('Back-upbestand (JSON)').setInputFiles(path);
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Herstel deze module' }).click();
-  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toBeVisible();
 
   await page.goto(`${base}/quest/beloningen`);
   await expect(page.getByText('60 punten beschikbaar')).toBeVisible();
@@ -1524,6 +1525,10 @@ test('SIDEQUEST: beloning toevoegen en inwisselen kost punten en kan niet zonder
   const dear = page.locator('.list-row').filter({ hasText: 'Dure beloning' });
   const film = page.locator('.list-row').filter({ hasText: 'Film kijken' });
   await expect(dear.getByRole('button', { name: 'Wissel in' })).toBeDisabled();
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await film.getByRole('button', { name: 'Wissel in' }).click();
+  await expect(page.getByText('60 punten beschikbaar')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
   await film.getByRole('button', { name: 'Wissel in' }).click();
   await expect(page.getByText('10 punten beschikbaar')).toBeVisible();
   await expect(page.getByText('Film kijken (−50)')).toBeVisible();
@@ -1676,8 +1681,9 @@ test('een SIDEQUEST-back-up van schema 1 (oud adres) is nog te herstellen', asyn
   await page.goto(`${base}/back-up`);
   await page.getByLabel('Back-upbestand (JSON)').setInputFiles(path);
   await expect(page.getByText('Bestand is in orde.')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Herstel deze module' }).click();
-  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toBeVisible();
   await page.goto(`${base}/quest/quests`);
   await expect(page.getByText('Quest van het oude adres')).toBeVisible();
   await page.goto(`${base}/quest/instellingen`);
@@ -1805,8 +1811,9 @@ test('een Sport-back-up van schema 1 (oud adres) is nog te herstellen', async ({
   await page.goto(`${base}/back-up`);
   await page.getByLabel('Back-upbestand (JSON)').setInputFiles(path);
   await expect(page.getByText('Bestand is in orde.')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Herstel deze module' }).click();
-  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toBeVisible();
   await page.goto(`${base}/sport/activiteiten`);
   await expect(page.getByText('33 min').first()).toBeVisible();
   await page.goto(`${base}/sport/planning`);
@@ -1856,8 +1863,13 @@ test('herstelbaarheid: back-up over meerdere apps; herstel zet latere wijziginge
   await page.goto(`${base}/back-up`);
   await page.getByLabel('Back-upbestand (JSON)').setInputFiles(exportPath);
   await expect(page.getByText('Bestand is in orde.')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.dismiss());
   await page.getByRole('button', { name: 'Herstel deze modules' }).click();
-  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Herstel deze modules' })).toBeEnabled();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toHaveCount(0);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Herstel deze modules' }).click();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toBeVisible();
 
   await page.goto(`${base}/duur/analyse`);
   await expect(page.getByText('1 training · 5 km')).toBeVisible();
@@ -1881,7 +1893,7 @@ test('centrale back-up: exporteren, herstellen en writes uit een andere tab blok
   expect(backup.format).toBe('personal-ecosystem-backup');
   expect(Object.keys(backup.modules).sort()).toEqual(['dagboek', 'duur', 'financien', 'groei', 'hub', 'kracht', 'lichaam', 'sidequest', 'sport', 'voeding']);
   expect(backup.modules.sport?.stores.activities).toHaveLength(1);
-  await expect(page.getByText(/Laatste back-up op dit apparaat: (?!nog niet)/)).toBeVisible();
+  await expect(page.getByText(/Laatste aangemaakte back-up op dit apparaat: (?!nog niet)/)).toBeVisible();
 
   const tamperedPath = testInfo.outputPath('tampered.json');
   backup.modules.sport!.stores.activities = [];
@@ -1905,6 +1917,7 @@ test('centrale back-up: exporteren, herstellen en writes uit een andere tab blok
   await writerTab.waitForFunction(() => (window as RestoreLockTestWindow).__restoreLockHeld === true);
 
   const restoreButton = page.getByRole('button', { name: 'Herstel deze modules' });
+  page.once('dialog', (dialog) => void dialog.accept());
   await restoreButton.click();
   await expect(restoreButton).toBeDisabled();
   await writerTab.evaluate(() => {
@@ -1945,7 +1958,7 @@ test('centrale back-up: exporteren, herstellen en writes uit een andere tab blok
     });
     state.__releaseRestoreLock?.();
   });
-  await expect(page.getByText('Herstel voltooid.')).toBeVisible();
+  await expect(page.getByText('Herstel lokaal voltooid.', { exact: false })).toBeVisible();
   await writerTab.waitForFunction(() => (window as RestoreLockTestWindow).__concurrentWriteComplete === true);
   expect(await writerTab.evaluate(() => (window as RestoreLockTestWindow).__restoreBarrierAtWrite)).toBeNull();
   await writerTab.close();
