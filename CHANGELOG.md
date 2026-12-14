@@ -1,5 +1,12 @@
 # Changelog
 
+## CONNECTION
+
+- Directe navigatie tussen kennis, acties, gewoontes, training, maaltijdplanning en evaluaties.
+- Veiligere 10/10-inkomstencontrole en waarschuwing voor mogelijk dubbele handmatige sportactiviteiten.
+- Bestaande opslag en privacygrenzen blijven behouden; geen automatische samenvoeging van registraties.
+
+
 Formaat: [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/). Versies volgen [Semantic Versioning](https://semver.org/lang/nl/).
 Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande apps houden hun changelog in hun eigen repo.
 
