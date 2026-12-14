@@ -165,7 +165,7 @@ export function allReminders(input: ReminderInput, now: Date, today: string): Re
       reminders.push({
         kind: 'backup',
         title: age === null ? 'Nog geen back-up gemaakt' : `Laatste back-up ${age} dagen geleden`,
-        detail: 'Je gegevens staan alleen op dit apparaat.',
+        detail: 'Maak een afzonderlijk herstelbestand; synchronisatie vervangt geen back-up.',
         href: '/back-up',
         tone: 'warning'
       });
