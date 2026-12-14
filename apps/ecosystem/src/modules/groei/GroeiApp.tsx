@@ -1053,6 +1053,11 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
   previousMonday.setUTCDate(previousMonday.getUTCDate() - ((previousMonday.getUTCDay() + 6) % 7) - 7);
   const previousWeek = previousMonday.toISOString().slice(0, 10);
   const existingWeek = data.evaluations.some((item) => item.period === 'week' && item.periodStart === previousWeek);
+  const previousMonthDate = new Date(todayKey() + 'T12:00:00Z');
+  previousMonthDate.setUTCDate(1);
+  previousMonthDate.setUTCMonth(previousMonthDate.getUTCMonth() - 1);
+  const previousMonth = previousMonthDate.toISOString().slice(0, 10);
+  const existingMonth = data.evaluations.some((item) => item.period === 'maand' && item.periodStart === previousMonth);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1087,6 +1092,15 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
           <a className="chip" href="/sport/weekhistorie">Trainingen bekijken</a>
         </div>
         <p className="item-subtitle">Wat hielp je vooruit? Wat wil je aanpassen? Kies één concrete volgende stap. Je bestaande concepttekst blijft staan; er wordt niets automatisch opgeslagen.</p>
+      </Card>
+      <Card title="Maand voorbereiden">
+        <p className="item-subtitle">Vorige volledige maand vanaf {formatDate(previousMonth)}. {existingMonth ? 'Er bestaat al een evaluatie met deze begindatum.' : 'Nog geen evaluatie met deze begindatum.'}</p>
+        <div className="chip-row">
+          <button type="button" className="chip" onClick={() => { setPeriod('maand'); setPeriodStart(previousMonth); }}>Vorige maand selecteren</button>
+          <a className="chip" href="/groei/doelen">Doelen bekijken</a>
+          <a className="chip" href="/financien/cashflow">Cashflow bekijken</a>
+        </div>
+        <p className="item-subtitle">Welke doelen kwamen dichterbij? Welke gewoontes hielpen? Wat krijgt volgende maand prioriteit? Je concepttekst blijft behouden.</p>
       </Card>
       <Card title="Nieuwe evaluatie">
         <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
