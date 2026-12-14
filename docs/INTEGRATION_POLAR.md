@@ -1,0 +1,5 @@
+# ING-04 — Polar Flow
+
+Verified 2026-12-14: https://support.polar.com/en/export-training-sessions-flow and https://www.polar.com/accesslink-api/ . Polar exports FIT, TCX, GPX, CSV and ZIP. Existing Duur supports the first three, not CSV or ZIP. Prefer FIT; TCX alternative; GPX primarily routes. Exported values may differ due to recalculation. Use one format per session: file hashes cannot detect all cross-format duplicates. Multisport handling is not certified; validate with synthetic fixtures and approved sample before claiming support.
+
+AccessLink v3 requires registered OAuth2 client and user consent. Exercise FIT endpoint documents availability only for uploads in last 30 days and after registration with client. Historical backfill needs separate manual exports. Automated access requires explicit revision of B-9, server-side secret handling, token lifecycle/revocation, privacy and retention design, license review, and isolated tests. No credentials, account registration, backend changes or real data import in this PR. Existing parser compatibility with actual Polar files remains unverified.

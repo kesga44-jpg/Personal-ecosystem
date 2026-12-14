@@ -1,5 +1,14 @@
 # Changelog
 
+## INTEGRATION — importveiligheid en agenda
+
+- Duur: duidelijkere importcontrole, duplicaatstatus en Polar-exportinstructies.
+- Sport: lokale ICS-export van geplande trainingen, met synthetische tests.
+- Notion: verouderde proefresultaten wissen en instellingen blokkeren tijdens verwerking.
+- Apple Health en Fitdays: haalbaarheidsdocumentatie, geen werkende koppeling.
+- Geen automatische externe synchronisatie of echte Notion-import vrijgegeven.
+
+
 ## CONNECTION
 
 - Directe navigatie tussen kennis, acties, gewoontes, training, maaltijdplanning en evaluaties.

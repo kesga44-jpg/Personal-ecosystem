@@ -329,12 +329,15 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
   const known = useMemo(() => new Set(workouts.map((workout) => workout.fingerprint).filter(Boolean)), [workouts]);
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, 20);
+    const selected = Array.from(event.target.files ?? []);
+    const files = selected.slice(0, 20);
     event.target.value = '';
     if (!files.length) return;
     setBusy(true);
+    setPending([]);
+    setProblems([]);
     const next: Pending[] = [];
-    const errors: string[] = [];
+    const errors: string[] = selected.length > 20 ? [`${selected.length - 20} bestanden niet gelezen: maximaal 20 per selectie.`] : [];
     for (const file of files) {
       try {
         const { parsed, source, fingerprint } = await readActivityFile(file);
@@ -350,8 +353,9 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
   }
 
   async function save() {
+    if (busy || error) return;
     const items = pending
-      .filter((item) => !item.duplicate)
+      .filter((item) => !item.duplicate && !known.has(item.fingerprint))
       .map((item) => workoutFromParsed({ ...item.parsed, sport: item.sport }, { id: newId(), fileName: item.fileName, fingerprint: item.fingerprint, source: item.source }));
     try {
       for (const item of items) validateWorkout(item.workout, todayKey());
@@ -359,10 +363,18 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
       setProblems([message(cause, 'Een training bevat ongeldige gegevens.')]);
       return;
     }
-    if (await onSave(items)) navigate(items.length === 1 ? `/activiteit/${encodeURIComponent(items[0]!.workout.id)}` : '/geschiedenis');
+    if (!items.length) return;
+    setBusy(true);
+    try {
+      if (await onSave(items)) navigate(items.length === 1 ? `/activiteit/${encodeURIComponent(items[0]!.workout.id)}` : '/geschiedenis');
+    } catch (cause) {
+      setProblems([message(cause, 'Opslaan mislukt.')]);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const saveable = pending.filter((item) => !item.duplicate).length;
+  const saveable = pending.filter((item) => !item.duplicate && !known.has(item.fingerprint)).length;
 
   return (
     <div className="stack">
@@ -372,14 +384,18 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
         <Field label="Bestanden kiezen" hint="Bijvoorbeeld een export uit Garmin Connect, Strava, Wahoo, Polar of Suunto.">
           <input type="file" accept={ACCEPT} multiple onChange={(event) => void choose(event)} disabled={busy} />
         </Field>
+        <details><summary>Importeren vanuit Polar Flow</summary><p>Open je training in het dagboek van Polar Flow op het web en kies Exporteren. Kies bij voorkeur FIT, of TCX voor trainingsgegevens. GPX is vooral geschikt voor routes. Pak een ZIP eerst uit. Kies één formaat per training om dubbele registraties te vermijden.</p><p className="item-subtitle">CSV wordt hier niet ondersteund. Controleer sport, afstand en duur vóór het opslaan.</p></details>
         {busy && <p className="item-subtitle" role="status">Bestanden lezen…</p>}
         {problems.map((problem) => <p key={problem} className="item-subtitle" role="alert">{problem}</p>)}
       </Card>
       {pending.length > 0 && (
         <Card title="Controleren">
+          <p role="status">{saveable} nieuw · {pending.length - saveable} dubbel</p>
+          <p className="item-subtitle">Identieke bestanden worden overgeslagen. Dezelfde training in een ander bestandsformaat kan alsnog dubbel zijn. Controleer datum, duur en afstand.</p>
           <div className="list">
             {pending.map((item) => {
               const summary = summarize(item.parsed);
+              const duplicate = item.duplicate || known.has(item.fingerprint);
               return (
                 <div className="list-item import-item" key={item.key}>
                   <div>
@@ -389,9 +405,10 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
                       {summary.avgHr ? ` · ♥ ${summary.avgHr}` : ''}
                       {hasRoute(item.parsed.points) ? ' · met route' : ' · zonder GPS'}
                     </p>
-                    {item.duplicate && <StatusPill tone="warning">Al geïmporteerd</StatusPill>}
+                    <StatusPill tone={duplicate ? "warning" : "good"}>{duplicate ? "Al geïmporteerd" : "Nieuw bestand"}</StatusPill>
+                    <p className="item-subtitle">Bestandsformaat: {item.source.toUpperCase()}</p>
                   </div>
-                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={item.duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
+                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={busy || duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
                     {SPORTS.map((sport) => <option key={sport} value={sport}>{sportLabels[sport]}</option>)}
                   </select>
                 </div>
@@ -399,8 +416,8 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
             })}
           </div>
           <div className="form-actions">
-            <Button type="button" variant="secondary" onClick={() => setPending([])}>Annuleren</Button>
-            <Button type="button" disabled={!saveable} onClick={() => void save()}>{saveable === 1 ? 'Training opslaan' : `${saveable} trainingen opslaan`}</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setPending([])}>Annuleren</Button>
+            <Button type="button" disabled={busy || !!error || !saveable} onClick={() => void save()}>{saveable === 1 ? 'Training opslaan' : `${saveable} trainingen opslaan`}</Button>
           </div>
         </Card>
       )}

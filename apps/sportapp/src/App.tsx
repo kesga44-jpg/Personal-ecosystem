@@ -41,6 +41,7 @@ import {
   type SessionDay,
   type WeekGoal
 } from './planning';
+import { downloadTrainingCalendar } from './calendarExport';
 import { CoachPage } from './CoachPage';
 import type { CoachLog, CoachRecord } from './coach';
 
@@ -496,6 +497,7 @@ function PlanningPage({
         </form>
       </Card>
       <Card title="Deze en volgende week">
+        <p className="item-subtitle">Agenda-export maakt een losse dagafspraak zonder starttijd. Open het bestand zelf in je agenda; wijzigingen worden niet gesynchroniseerd.</p>
         <ul className="plan-calendar">
           {calendar.map((day) => (
             <li key={day.date} className={day.date === today ? 'plan-day today' : 'plan-day'}>
@@ -509,6 +511,7 @@ function PlanningPage({
                   <div className="plan-item" key={plan.id}>
                     <span>{plan.title} · {plan.minutes} min</span>
                     <StatusPill tone={status === 'gedaan' ? 'good' : status === 'gemist' ? 'warning' : 'neutral'}>{statusLabels[status]}</StatusPill>
+                    <Button type="button" variant="secondary" onClick={() => { try { downloadTrainingCalendar(plan); } catch { setFormError('Agenda-export mislukt.'); } }}>Agenda (.ics)</Button>
                     <ConfirmAction label={`${plan.title} op ${shortDay(plan.date)} verwijderen`} confirmMessage={`Geplande training "${plan.title}" verwijderen?`} onConfirm={() => void onDelete(plan.id)}>×</ConfirmAction>
                   </div>
                 );
