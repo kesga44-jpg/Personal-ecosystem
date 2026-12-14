@@ -374,7 +374,7 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
     }
   }
 
-  const saveable = pending.filter((item) => !item.duplicate).length;
+  const saveable = pending.filter((item) => !item.duplicate && !known.has(item.fingerprint)).length;
 
   return (
     <div className="stack">
@@ -390,9 +390,12 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
       </Card>
       {pending.length > 0 && (
         <Card title="Controleren">
+          <p role="status">{saveable} nieuw · {pending.length - saveable} dubbel</p>
+          <p className="item-subtitle">Identieke bestanden worden overgeslagen. Dezelfde training in een ander bestandsformaat kan alsnog dubbel zijn. Controleer datum, duur en afstand.</p>
           <div className="list">
             {pending.map((item) => {
               const summary = summarize(item.parsed);
+              const duplicate = item.duplicate || known.has(item.fingerprint);
               return (
                 <div className="list-item import-item" key={item.key}>
                   <div>
@@ -402,9 +405,10 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
                       {summary.avgHr ? ` · ♥ ${summary.avgHr}` : ''}
                       {hasRoute(item.parsed.points) ? ' · met route' : ' · zonder GPS'}
                     </p>
-                    {item.duplicate && <StatusPill tone="warning">Al geïmporteerd</StatusPill>}
+                    <StatusPill tone={duplicate ? "warning" : "good"}>{duplicate ? "Al geïmporteerd" : "Nieuw bestand"}</StatusPill>
+                    <p className="item-subtitle">Bestandsformaat: {item.source.toUpperCase()}</p>
                   </div>
-                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={busy || item.duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
+                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={busy || duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
                     {SPORTS.map((sport) => <option key={sport} value={sport}>{sportLabels[sport]}</option>)}
                   </select>
                 </div>
