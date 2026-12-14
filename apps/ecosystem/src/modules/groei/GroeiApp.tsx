@@ -237,6 +237,8 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
   const active = data.goals.filter((goal) => goal.status === 'actief');
   const open = sortActions(data.actions.filter((action) => action.status !== 'klaar'), today);
   const overdue = open.filter((action) => isOverdue(action, today));
+  const withoutAction = active.filter((goal) => !open.some((action) => action.goalId === goal.id));
+  const pastTarget = active.filter((goal) => goal.targetDate && goal.targetDate < today && goal.progress < 100);
   const habits = data.habits.filter((habit) => !habit.archived);
   const doneToday = habits.filter((habit) => data.checks.some((check) => check.id === checkId(habit.id, today)));
 
@@ -250,6 +252,13 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
         <Metric label="Gewoontes vandaag" value={`${doneToday.length}/${habits.length}`} note="Afgevinkt" />
         <Metric label="Evaluaties" value={String(data.evaluations.length)} note={data.evaluations[0] ? `Laatste: ${formatDate(data.evaluations[0].periodStart)}` : 'Nog geen'} />
       </div>
+      <Card title="Aandacht voor je doelen">
+        <p className="item-subtitle">Gebaseerd op actieve doelen, hun streefdatum en rechtstreeks gekoppelde open acties, op {formatDate(today)}.</p>
+        <p>{withoutAction.length} actieve doelen zonder rechtstreeks gekoppelde open actie · {pastTarget.length} doelen voorbij hun streefdatum met minder dan 100% voortgang.</p>
+        {withoutAction.length > 0 && <div className="list">{withoutAction.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`}>{goal.title}</Link><span className="item-subtitle">Geen open actie</span></div>)}</div>}
+        {pastTarget.length > 0 && <div className="list">{pastTarget.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`}>{goal.title}</Link><span className="item-subtitle">Streefdatum {formatDate(goal.targetDate)}</span></div>)}</div>}
+        <p className="item-subtitle">Maximaal vijf doelen per aandachtspunt. Een ontbrekende actie betekent niet dat je geen voortgang maakt.</p>
+      </Card>
       <div className="grid grid-2">
         <Card title="Gewoontes vandaag">
           {habits.length ? (
