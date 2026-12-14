@@ -125,8 +125,9 @@ export default function NotionImportPage() {
   }
 
   async function dryRun() {
-    if (!scan) return;
+    if (!scan || busy) return;
     setError('');
+    setAnalyses(null);
     setBusy(true);
     try {
       if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Vul een geldige exportdatum in.');
@@ -155,14 +156,17 @@ export default function NotionImportPage() {
   }
 
   async function importProfiles(file: File | undefined) {
-    if (!file) return;
+    if (!file || busy) return;
     setError('');
+    setBusy(true);
     try {
       if (file.size > 1024 * 1024) throw new Error('Een importprofiel is hooguit 1 MB.');
       const imported = parseProfiles(JSON.parse(await file.text()));
       updateProfiles({ ...profiles, databases: { ...profiles.databases, ...imported.databases } });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Dit importprofiel kan niet worden gelezen.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -186,9 +190,10 @@ export default function NotionImportPage() {
       <PageHeader
         eyebrow="Beheer"
         title="Notion-import"
-        description="Lees een uitgepakte Notion-export in, kies per database een mapping en bekijk in een droogloop wat er zou gebeuren. Alles gebeurt in deze browser, zonder netwerk. Deze versie schrijft niets: een echte import kan pas na P-6, als inloggen en lokale versleuteling actief zijn."
+        description="Lees een uitgepakte Notion-export in, kies per database een mapping en bekijk in een droogloop wat er zou gebeuren. Alles gebeurt in deze browser, zonder netwerk. De proefimport schrijft geen domeinrecords. Een echte import is nog niet vrijgegeven."
       />
       {error && <ErrorBanner message={error} />}
+      {busy && <p role="status">Bezig met verwerken…</p>}
 
       <Card title="1. Export kiezen">
         <p className="item-subtitle">Pak de ZIP van Notion eerst uit en kies dan de map. Alleen CSV- en Markdown-bestanden worden gelezen; bijlagen worden geteld. Het bestand in Notion en de map blijven ongewijzigd.</p>
@@ -203,7 +208,7 @@ export default function NotionImportPage() {
           />
         </Field>
         <Field label="Exportdatum" hint="De datum waarop je de export in Notion hebt gemaakt.">
-          <input type="date" value={exportedAt} onChange={(event) => setExportedAt(event.target.value)} />
+          <input type="date" value={exportedAt} disabled={busy} onChange={(event) => { setExportedAt(event.target.value); setAnalyses(null); }} />
         </Field>
       </Card>
 
@@ -244,12 +249,12 @@ export default function NotionImportPage() {
             Kies per database waar de rijen heen gaan. Voor Groei en Kennis koppel je daarna zelf welke kolom bij welk veld hoort en welke waarde bij welke status. Die koppeling heet het importprofiel: het blijft op dit apparaat en je kunt het als bestand bewaren bij je inventaris.
           </p>
           <div className="row" style={{ justifyContent: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-            <Button variant="secondary" onClick={exportProfiles} disabled={!Object.keys(profiles.databases).length}>Importprofiel downloaden</Button>
+            <Button variant="secondary" onClick={exportProfiles} disabled={busy || !Object.keys(profiles.databases).length}>Importprofiel downloaden</Button>
             <Field label="Importprofiel inlezen">
-              <input type="file" accept="application/json,.json" onChange={(event) => void importProfiles(event.currentTarget.files?.[0])} />
+              <input type="file" accept="application/json,.json" disabled={busy} onChange={(event) => void importProfiles(event.currentTarget.files?.[0])} />
             </Field>
           </div>
-          <div className="stack">
+          <fieldset disabled={busy} className="stack" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {scan.databases.map((database) => {
               const mapper = MAPPERS.find((candidate) => candidate.id === mapping[database.databaseId]);
               const csv = readColumns(database.csv.content);
@@ -281,7 +286,7 @@ export default function NotionImportPage() {
                 </div>
               );
             })}
-          </div>
+          </fieldset>
           <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
             <Button onClick={() => void dryRun()} disabled={busy}>Droogloop uitvoeren</Button>
           </div>
@@ -289,8 +294,8 @@ export default function NotionImportPage() {
       )}
 
       {analyses && (
-        <Card title="4. Overzicht" action={<Button variant="secondary" onClick={download}>Download overzicht</Button>}>
-          <p><StatusPill tone="good">Droogloop</StatusPill> Er is niets geschreven.</p>
+        <Card title="4. Overzicht" action={<Button variant="secondary" onClick={download} disabled={busy}>Download overzicht</Button>}>
+          <p><StatusPill tone="good">Droogloop</StatusPill> Er zijn geen domeinrecords geïmporteerd.</p>
           {analyses.map((analysis) => (
             <section key={analysis.databaseId} className="stack" aria-label={`Overzicht ${analysis.databaseName}`}>
               <h3>{analysis.databaseName}</h3>
@@ -335,10 +340,10 @@ export default function NotionImportPage() {
 
       <Card title="5. Importeren">
         <p className="item-subtitle">
-          Een echte import maakt eerst automatisch een back-up, schrijft daarna en controleert alles na. Dat kan pas na P-6: inloggen en lokale versleuteling moeten actief zijn (ADR 0031 § 7).
+          Een echte import maakt eerst automatisch een back-up, schrijft daarna en controleert alles na. Uitvoering blijft geblokkeerd totdat de inventaris, proefimport, herstelcontrole en expliciete toestemming zijn afgerond (ADR 0025 en 0031).
         </p>
         <div className="row" style={{ justifyContent: 'flex-start' }}>
-          <Button disabled>Importeren (na P-6)</Button>
+          <Button disabled>Importeren (nog niet vrijgegeven)</Button>
         </div>
       </Card>
     </div>
