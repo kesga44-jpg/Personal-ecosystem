@@ -255,8 +255,8 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
       <Card title="Aandacht voor je doelen">
         <p className="item-subtitle">Gebaseerd op actieve doelen, hun streefdatum en rechtstreeks gekoppelde open acties, op {formatDate(today)}.</p>
         <p>{withoutAction.length} actieve doelen zonder rechtstreeks gekoppelde open actie · {pastTarget.length} doelen voorbij hun streefdatum met minder dan 100% voortgang.</p>
-        {withoutAction.length > 0 && <div className="list">{withoutAction.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`} aria-label={`Aandachtspunt: ${goal.title}`}>{goal.title}</Link><span className="item-subtitle">Geen open actie</span></div>)}</div>}
-        {pastTarget.length > 0 && <div className="list">{pastTarget.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`} aria-label={`Aandachtspunt: ${goal.title}`}>{goal.title}</Link><span className="item-subtitle">Streefdatum {formatDate(goal.targetDate)}</span></div>)}</div>}
+        {withoutAction.length > 0 && <div className="list">{withoutAction.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`}>Aandachtspunt: {goal.title}</Link><span className="item-subtitle">Geen open actie</span></div>)}</div>}
+        {pastTarget.length > 0 && <div className="list">{pastTarget.slice(0, 5).map((goal) => <div className="list-item" key={goal.id}><Link to={`/doelen/${goal.id}`}>Aandachtspunt: {goal.title}</Link><span className="item-subtitle">Streefdatum {formatDate(goal.targetDate)}</span></div>)}</div>}
         <p className="item-subtitle">Maximaal vijf doelen per aandachtspunt. Een ontbrekende actie betekent niet dat je geen voortgang maakt.</p>
       </Card>
       <div className="grid grid-2">
