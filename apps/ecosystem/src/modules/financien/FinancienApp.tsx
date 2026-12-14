@@ -1567,10 +1567,13 @@ function CashflowPage({ data }: { data: Data }) {
     const entries = inMonth(data.transactions, key);
     return { key, actual: entries.filter((entry) => entry.kind === 'actual').length, ...totals(entries) };
   });
+  const registered = rows.filter((row) => row.actual > 0);
+  const period = registered.reduce((sum, row) => ({ inCents: sum.inCents + row.inCents, outCents: sum.outCents + row.outCents, balanceCents: sum.balanceCents + row.balanceCents }), { inCents: 0, outCents: 0, balanceCents: 0 });
   return (
     <div className="stack">
       <PageHeader eyebrow="Financiën" title="Cashflow" description="Vergelijk zes maanden geregistreerde inkomsten en uitgaven. Geplande transacties tellen niet mee; spaarpotstortingen en opnames volgen de bestaande boekingsregels." />
       <Card><MonthPicker month={month} onChange={setMonth} /></Card>
+      {registered.length > 0 && <Card title="Geregistreerde cashflow over zes maanden"><div className="grid grid-2"><div><p className="item-subtitle">Inkomsten</p><p className="item-title">{formatEuros(period.inCents)}</p></div><div><p className="item-subtitle">Uitgaven</p><p className="item-title">{formatEuros(period.outCents)}</p></div><div><p className="item-subtitle">Saldo</p><StatusPill tone={period.balanceCents < 0 ? 'warning' : 'neutral'}>{formatEuros(period.balanceCents)}</StatusPill></div><div><p className="item-subtitle">Registraties in {registered.length} van 6 maanden. Ontbrekende registraties zijn geen bewijs van nul inkomsten of uitgaven.</p></div></div></Card>}
       {!rows.some((row) => row.actual > 0) ? <EmptyState title="Geen werkelijke transacties">Kies een andere periode of registreer transacties.</EmptyState> : (
         <Card title="Maandvergelijking">
           <div className="list">
