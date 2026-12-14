@@ -1247,9 +1247,10 @@ function ApplicationPage({ data }: { data: Data }) {
       {visible.map(({ insight, actions, open }) => (
         <Card key={insight.id} title={insight.title}>
           <p className="item-subtitle">{titleOf(data.sources, insight.sourceId)} · {categoryLabel[insight.category]}</p>
+          <div className="row"><a className="text-button" href={`/groei/acties?nieuw=1&inzicht=${encodeURIComponent(insight.id)}`}>＋ Actie in Groei</a><Link className="text-button" to={`/inzichten?bewerk=${encodeURIComponent(insight.id)}`}>Inzicht aanpassen</Link></div>
           <StatusPill tone={actions.length && !open.length ? 'good' : 'neutral'}>{actions.length ? `${actions.length - open.length}/${actions.length} acties afgerond` : 'Zonder actie'}</StatusPill>
           <div className="list">
-            {actions.map((action) => <div className="list-item" key={action.id}><span>{action.title}</span><StatusPill>{action.status}</StatusPill></div>)}
+            {actions.map((action) => <div className="list-item" key={action.id}><a className="text-button" href={`/groei/acties?bewerk=${encodeURIComponent(action.id)}`}>{action.title}</a><StatusPill>{action.status}</StatusPill></div>)}
           </div>
         </Card>
       ))}
