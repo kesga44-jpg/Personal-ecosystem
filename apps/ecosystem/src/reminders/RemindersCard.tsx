@@ -44,6 +44,12 @@ export function RemindersCard({ input, now, today, loaded }: { input: ReminderIn
       {configuring ? (
         <>
           <p className="item-subtitle">Alleen binnen de app en alleen op dit apparaat. Er gaan geen meldingen naar je telefoon of ergens anders heen.</p>
+          <p role="status">{REMINDER_KINDS.filter((kind) => settings.enabled[kind]).length} van {REMINDER_KINDS.length} herinneringssoorten ingeschakeld.</p>
+          <div className="chip-row">
+            <Button type="button" variant="secondary" onClick={() => update({ ...settings, enabled: { ...settings.enabled, ...Object.fromEntries(REMINDER_KINDS.map((kind) => [kind, false])) } })}>Alle herinneringen uit</Button>
+            <Button type="button" variant="secondary" onClick={() => update({ ...settings, enabled: { ...settings.enabled, ...Object.fromEntries(REMINDER_KINDS.map((kind) => [kind, true])) } })}>Alle herinneringen aan</Button>
+          </div>
+          <p className="item-subtitle">Vandaag verborgen soorten blijven verborgen totdat je ze herstelt of een nieuwe dag begint.</p>
           <div className="list">
             {REMINDER_KINDS.map((kind) => (
               <label className="list-item reminder-toggle" key={kind}>
