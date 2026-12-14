@@ -230,6 +230,7 @@ function DayPage({ entries, settings, error, onDelete }: { entries: FoodEntry[];
         action={<Button onClick={() => navigate(`/toevoegen${date === today ? '' : `?datum=${date}`}`)}>＋ Toevoegen</Button>}
       />
       <SecondaryLinks />
+      <Card><Field label="Registratiedatum"><input type="date" aria-label="Registratiedatum" value={date} max={today} onChange={(event) => { const next = event.target.value; if (isDateKey(next) && next <= today) { const query = new URLSearchParams(params); if (next === today) query.delete('datum'); else query.set('datum', next); navigate({ search: query.toString() }, { replace: true }); } }} /></Field>{date !== today && <Button variant="secondary" onClick={() => { const query = new URLSearchParams(params); query.delete('datum'); navigate({ search: query.toString() }, { replace: true }); }}>Terug naar vandaag</Button>}</Card>
       {!dayEntries.length && <p role="status" className="notice">Geen registraties op deze dag. De onderstaande nullen betekenen niet dat je niets hebt gegeten.</p>}
       <div className="grid grid-4">
         <Card className="metric">
@@ -276,7 +277,7 @@ function DayPage({ entries, settings, error, onDelete }: { entries: FoodEntry[];
             <EmptyState title="Nog niets geregistreerd">Zoek een product, scan een barcode of voer zelf iets in.</EmptyState>
           )}
         </Card>
-        <Card title="Energie (14 dagen)">
+        <Card title="Energie (laatste 14 dagen vanaf vandaag)">
           <BarChart title="Energie per dag in kcal, laatste 14 dagen" points={kcalSeries(entries, today, 14)} unit="kcal" />
           <p className="widget-foot">{week ? `Gemiddeld ${format(week.value, 'kcal')} over ${week.days} ${week.days === 1 ? 'dag' : 'dagen'} met registraties.` : 'Na je eerste registratie zie je hier je week.'}</p>
         </Card>
