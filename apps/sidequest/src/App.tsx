@@ -667,6 +667,7 @@ function HabitsPage({
                     <p className="item-subtitle">{count}/{target} deze {habit.frequency === 'daily' ? 'dag' : 'week'} · streak {calculateHabitStreak(habit, checks, today)} {habit.frequency === 'daily' ? 'dagen' : 'weken'}</p>
                     <div className="progress-track" style={{ marginTop: 9 }}><span style={{ width: `${Math.min(100, (count / target) * 100)}%` }} /></div>
                   </div>
+                  {growthOwned && <a className="text-button" href={`/groei/gewoontes?gewoonte=${encodeURIComponent(habit.id)}`}>Open in Groei</a>}
                   {!growthOwned && <div className="row">
                     <Button disabled={doneToday} onClick={() => void onCheck(habit)}>{doneToday ? 'Vandaag gedaan' : 'Vink vandaag af'}</Button>
                     <Button variant="secondary" onClick={() => { setEditing(habit); setShowForm(true); }}>Bewerk</Button>
