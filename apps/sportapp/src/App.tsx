@@ -977,7 +977,7 @@ function WeekHistory({ sessions, ownSessions, otherSessions, integrated, error }
       <p className="item-title">{registeredWeeks.length} van {completed.length} afgeronde weken met trainingsregistraties</p>
       <progress max={completed.length} value={registeredWeeks.length} aria-label="Afgeronde weken met trainingsregistraties" />
       <p>{averageMinutes === null ? "Geen geregistreerde afgeronde weken om een gemiddelde te berekenen." : `${averageMinutes} minuten gemiddeld per afgeronde week met registraties.`}</p>
-      <p className="item-subtitle">Bron: geselecteerde trainingsbron, vanaf {shortDay(rows[rows.length - 1].weekStart)} tot de start van de lopende week ({shortDay(rows[0].weekStart)}, exclusief). De lopende week en weken zonder registraties tellen niet mee in het minutengemiddelde. Dit is geen maat voor fitheid of herstel.</p>
+      <p className="item-subtitle">Bron: geselecteerde trainingsbron, vanaf {shortDay(rows[rows.length - 1]?.weekStart ?? today)} tot de start van de lopende week ({shortDay(rows[0]?.weekStart ?? today)}, exclusief). De lopende week en weken zonder registraties tellen niet mee in het minutengemiddelde. Dit is geen maat voor fitheid of herstel.</p>
     </Card>
     <Card title="Trainingsweken"><p className="item-subtitle">De lopende week is nog niet compleet. Geen registraties betekent niet dat je niet hebt getraind.</p><div className="list">
       {rows.map((row, i) => <div className="list-item" key={row.weekStart}><div><p className="item-title">Week van {shortDay(row.weekStart)}{i === 0 ? ' · lopende week' : ''}</p><p className="item-subtitle">{row.sessions ? `${row.sessions} registraties · ${row.minutes} min` : 'Geen geregistreerde trainingen'}</p></div></div>)}
