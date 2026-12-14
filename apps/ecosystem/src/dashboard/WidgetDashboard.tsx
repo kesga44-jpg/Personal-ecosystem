@@ -162,6 +162,8 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
     <>
       <div className="stack">
         <p className="item-title">Daily Briefing</p>
+        <p className="item-subtitle">{new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${today}T12:00:00`))}</p>
+        {(!data.groei || !data.maaltijden) && <p className="item-subtitle" role="status">Niet alle bronnen zijn beschikbaar. Het overzicht kan onvolledig zijn.</p>}
         {attention.length ? <ul>{attention.map((item) => <li key={item.href}><a href={item.href}>{item.text}</a></li>)}</ul> : <p className="item-subtitle">Geen aandachtspunten volgens deze drie controles.</p>}
         <p className="item-subtitle">Bron: huidige Groei-acties, dagelijkse gewoontes en maaltijdplanning van vandaag. Niet geregistreerd betekent niet dat iets niet is gedaan.</p>
       </div>
