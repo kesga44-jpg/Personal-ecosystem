@@ -604,20 +604,20 @@ function RelatedRow({ title, note }: { title: ReactNode; note: string }) {
 
 // ——— Acties ———
 
-function ActionEditor({ data, run, action, goalId, insightId, onDone }: { data: Data; run: Run; action?: Action; goalId?: string; insightId?: string; onDone: () => void }) {
-  const [title, setTitle] = useState(action?.title ?? '');
-  const [notes, setNotes] = useState(action?.notes ?? '');
-  const [goal, setGoal] = useState(action?.goalId ?? goalId ?? '');
-  const [skill, setSkill] = useState(action?.skillId ?? '');
+function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: { data: Data; run: Run; action?: Action; repeat?: Action; goalId?: string; insightId?: string; onDone: () => void }) {
+  const [title, setTitle] = useState(action?.title ?? repeat?.title ?? '');
+  const [notes, setNotes] = useState(action?.notes ?? repeat?.notes ?? '');
+  const [goal, setGoal] = useState(action?.goalId ?? repeat?.goalId ?? goalId ?? '');
+  const [skill, setSkill] = useState(action?.skillId ?? repeat?.skillId ?? '');
   const [dueDate, setDueDate] = useState(action?.dueDate ?? '');
-  const [insight, setInsight] = useState(action?.insightId ?? insightId ?? '');
+  const [insight, setInsight] = useState(action?.insightId ?? repeat?.insightId ?? insightId ?? '');
   const [formError, setFormError] = useState('');
   const concept = useFormConcept(
     'groei.actie',
-    action?.id ?? `nieuw:${goalId ?? ''}:${insightId ?? ''}`,
+    action?.id ?? `nieuw:${goalId ?? ''}:${insightId ?? ''}:${repeat?.id ?? ''}`,
     'Actie',
     { title, notes, goal, skill, dueDate, insight },
-    { title: action?.title ?? '', notes: action?.notes ?? '', goal: action?.goalId ?? goalId ?? '', skill: action?.skillId ?? '', dueDate: action?.dueDate ?? '', insight: action?.insightId ?? insightId ?? '' },
+    { title: action?.title ?? repeat?.title ?? '', notes: action?.notes ?? repeat?.notes ?? '', goal: action?.goalId ?? repeat?.goalId ?? goalId ?? '', skill: action?.skillId ?? repeat?.skillId ?? '', dueDate: action?.dueDate ?? '', insight: action?.insightId ?? repeat?.insightId ?? insightId ?? '' },
     (value) => {
       setTitle(value.title);
       setNotes(value.notes);
@@ -661,6 +661,7 @@ function ActionEditor({ data, run, action, goalId, insightId, onDone }: { data: 
     <Card title={action ? 'Actie aanpassen' : 'Nieuwe actie'}>
       <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
         <ConceptNotice concept={concept} />
+        {repeat && <p className="item-subtitle">Nieuwe actie op basis van een afgeronde actie. Kies zelf een nieuwe streefdatum en sla expliciet op. De oorspronkelijke actie blijft behouden.</p>}
         <Field label="Actie">
           <input value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} required />
         </Field>
@@ -707,6 +708,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
   const [query, setQuery] = useState('');
   const today = todayKey();
   const editing = data.actions.find((action) => action.id === params.get('bewerk'));
+  const repeat = !editing ? data.actions.find((action) => action.id === params.get('herhaal') && action.status === 'klaar') : undefined;
   const needle = query.trim().toLocaleLowerCase('nl-NL');
   const list = sortActions(
     data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar')).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
@@ -720,8 +722,8 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Groei" title="Acties" description="Concrete stappen richting je doelen." action={!params.get('nieuw') && !editing && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Actie</Button>} />
-      {(params.get('nieuw') === '1' || editing) && <ActionEditor key={editing?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { action: editing } : {})} goalId={params.get('doel') ?? ''} insightId={params.get('inzicht') ?? ''} onDone={() => setParams({})} />}
+      <PageHeader eyebrow="Groei" title="Acties" description="Concrete stappen richting je doelen." action={!params.get('nieuw') && !editing && !repeat && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Actie</Button>} />
+      {(params.get('nieuw') === '1' || editing || repeat) && <ActionEditor key={editing?.id ?? repeat?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { action: editing } : {})} {...(repeat ? { repeat } : {})} goalId={params.get('doel') ?? ''} insightId={params.get('inzicht') ?? ''} onDone={() => setParams({})} />}
       <Card>
         <div className="form-grid">
           <Field label="Zoeken">
@@ -753,6 +755,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
                     {ACTION_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                   <button type="button" className="text-button" onClick={() => setParams({ bewerk: action.id })}>Aanpassen</button>
+                  {action.status === 'klaar' && <button type="button" className="text-button" onClick={() => setParams({ herhaal: action.id })}>Opnieuw plannen</button>}
                   <ConfirmAction label={`Actie ${action.title} verwijderen`} confirmMessage="Deze actie verwijderen? Dit kan niet ongedaan worden gemaakt." onConfirm={() => void run((db) => db.remove('actions', action.id))}>
                     Verwijderen
                   </ConfirmAction>
