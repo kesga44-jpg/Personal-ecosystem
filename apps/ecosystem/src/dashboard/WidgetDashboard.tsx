@@ -160,12 +160,17 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
         {habits.total > 0 ? <ProgressRing label="Gewoontes vandaag" value={habits.done} max={habits.total} /> : <span className="tile-icon" aria-hidden="true">✦</span>}
         <div>
           <p className="item-title">{habits.total ? `${habits.done} van ${habits.total} gewoontes gedaan` : 'Nog geen dagelijkse gewoontes'}</p>
-          <p className="item-subtitle">{minutes ? `${minutes} min bewogen vandaag` : 'Vandaag nog geen activiteit vastgelegd'}</p>
+          <p className="item-subtitle">{minutes ? `${minutes} min geregistreerd in Sport vandaag` : 'Vandaag nog geen activiteit in Sport vastgelegd'}</p>
         </div>
       </div>
       {habits.open.length > 0 && <p className="item-subtitle">Nog open: {habits.open.slice(0, 3).join(', ')}{habits.open.length > 3 ? ` en ${habits.open.length - 3} meer` : ''}</p>}
+      <div className="list">
+        {data.groei && <div className="list-item"><div><p className="item-title">Acties in Groei</p><p className="item-subtitle">{data.groei.openActions} open in totaal · {data.groei.overdueActions} te laat</p></div><a className="text-button" href="/groei/acties">Bekijk acties</a></div>}
+        {data.maaltijden && <div className="list-item"><div><p className="item-title">Maaltijdplanning vandaag</p><p className="item-subtitle">{data.maaltijden.plannedToday ? `${data.maaltijden.eatenToday} van ${data.maaltijden.plannedToday} geplande maaltijden geregistreerd als gegeten` : 'Geen maaltijden gepland'}</p></div><a className="text-button" href="/voeding/planning">Bekijk planning</a></div>}
+        <div className="list-item"><div><p className="item-title">Training plannen</p><p className="item-subtitle">Bekijk je bestaande sportplanning.</p></div><a className="text-button" href="/sport/planning">Bekijk trainingen</a></div>
+      </div>
       <div className="chip-row">
-        <a className="chip" href="/quest/gewoontes">✓ Gewoonte afvinken</a>
+        <a className="chip" href="/groei/gewoontes">✓ Gewoonte afvinken</a>
         <a className="chip" href="/sport/activiteiten">＋ Activiteit</a>
       </div>
     </>
