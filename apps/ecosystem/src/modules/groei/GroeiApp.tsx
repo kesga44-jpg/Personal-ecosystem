@@ -604,20 +604,20 @@ function RelatedRow({ title, note }: { title: ReactNode; note: string }) {
 
 // ——— Acties ———
 
-function ActionEditor({ data, run, action, goalId, insightId, onDone }: { data: Data; run: Run; action?: Action; goalId?: string; insightId?: string; onDone: () => void }) {
-  const [title, setTitle] = useState(action?.title ?? '');
-  const [notes, setNotes] = useState(action?.notes ?? '');
-  const [goal, setGoal] = useState(action?.goalId ?? goalId ?? '');
-  const [skill, setSkill] = useState(action?.skillId ?? '');
+function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: { data: Data; run: Run; action?: Action; repeat?: Action; goalId?: string; insightId?: string; onDone: () => void }) {
+  const [title, setTitle] = useState(action?.title ?? repeat?.title ?? '');
+  const [notes, setNotes] = useState(action?.notes ?? repeat?.notes ?? '');
+  const [goal, setGoal] = useState(action?.goalId ?? repeat?.goalId ?? goalId ?? '');
+  const [skill, setSkill] = useState(action?.skillId ?? repeat?.skillId ?? '');
   const [dueDate, setDueDate] = useState(action?.dueDate ?? '');
-  const [insight, setInsight] = useState(action?.insightId ?? insightId ?? '');
+  const [insight, setInsight] = useState(action?.insightId ?? repeat?.insightId ?? insightId ?? '');
   const [formError, setFormError] = useState('');
   const concept = useFormConcept(
     'groei.actie',
-    action?.id ?? `nieuw:${goalId ?? ''}:${insightId ?? ''}`,
+    action?.id ?? `nieuw:${goalId ?? ''}:${insightId ?? ''}:${repeat?.id ?? ''}`,
     'Actie',
     { title, notes, goal, skill, dueDate, insight },
-    { title: action?.title ?? '', notes: action?.notes ?? '', goal: action?.goalId ?? goalId ?? '', skill: action?.skillId ?? '', dueDate: action?.dueDate ?? '', insight: action?.insightId ?? insightId ?? '' },
+    { title: action?.title ?? repeat?.title ?? '', notes: action?.notes ?? repeat?.notes ?? '', goal: action?.goalId ?? repeat?.goalId ?? goalId ?? '', skill: action?.skillId ?? repeat?.skillId ?? '', dueDate: action?.dueDate ?? '', insight: action?.insightId ?? repeat?.insightId ?? insightId ?? '' },
     (value) => {
       setTitle(value.title);
       setNotes(value.notes);
@@ -661,6 +661,7 @@ function ActionEditor({ data, run, action, goalId, insightId, onDone }: { data: 
     <Card title={action ? 'Actie aanpassen' : 'Nieuwe actie'}>
       <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
         <ConceptNotice concept={concept} />
+        {repeat && <p className="item-subtitle">Nieuwe actie op basis van een afgeronde actie. Kies zelf een nieuwe streefdatum en sla expliciet op. De oorspronkelijke actie blijft behouden.</p>}
         <Field label="Actie">
           <input value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} required />
         </Field>
@@ -707,6 +708,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
   const [query, setQuery] = useState('');
   const today = todayKey();
   const editing = data.actions.find((action) => action.id === params.get('bewerk'));
+  const repeat = !editing ? data.actions.find((action) => action.id === params.get('herhaal') && action.status === 'klaar') : undefined;
   const needle = query.trim().toLocaleLowerCase('nl-NL');
   const list = sortActions(
     data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar')).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
@@ -720,8 +722,8 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Groei" title="Acties" description="Concrete stappen richting je doelen." action={!params.get('nieuw') && !editing && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Actie</Button>} />
-      {(params.get('nieuw') === '1' || editing) && <ActionEditor key={editing?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { action: editing } : {})} goalId={params.get('doel') ?? ''} insightId={params.get('inzicht') ?? ''} onDone={() => setParams({})} />}
+      <PageHeader eyebrow="Groei" title="Acties" description="Concrete stappen richting je doelen." action={!params.get('nieuw') && !editing && !repeat && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Actie</Button>} />
+      {(params.get('nieuw') === '1' || editing || repeat) && <ActionEditor key={editing?.id ?? repeat?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { action: editing } : {})} {...(repeat ? { repeat } : {})} goalId={params.get('doel') ?? ''} insightId={params.get('inzicht') ?? ''} onDone={() => setParams({})} />}
       <Card>
         <div className="form-grid">
           <Field label="Zoeken">
@@ -753,6 +755,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
                     {ACTION_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                   <button type="button" className="text-button" onClick={() => setParams({ bewerk: action.id })}>Aanpassen</button>
+                  {action.status === 'klaar' && <button type="button" className="text-button" onClick={() => setParams({ herhaal: action.id })}>Opnieuw plannen</button>}
                   <ConfirmAction label={`Actie ${action.title} verwijderen`} confirmMessage="Deze actie verwijderen? Dit kan niet ongedaan worden gemaakt." onConfirm={() => void run((db) => db.remove('actions', action.id))}>
                     Verwijderen
                   </ConfirmAction>
@@ -782,6 +785,7 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
   const [goalId, setGoalId] = useState('');
   const [formError, setFormError] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const [routine, setRoutine] = useState<'alle' | 'open' | 'gedaan'>('alle');
   const concept = useFormConcept('groei.gewoonte', 'nieuw', 'Gewoonte', { title, frequency, weeklyTarget, goalId }, { title: '', frequency: 'dagelijks' as 'dagelijks' | 'wekelijks', weeklyTarget: '3', goalId: '' }, (value) => {
     setTitle(value.title);
     setFrequency(value.frequency === 'wekelijks' ? 'wekelijks' : 'dagelijks');
@@ -808,12 +812,21 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
     }
   }
 
-  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit));
+  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit) && (showArchived || routine === 'alle' || (habit.frequency === 'dagelijks' && data.checks.some((check) => check.id === checkId(habit.id, today)) === (routine === 'gedaan'))));
 
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Gewoontes" description="Vink af wat je vandaag deed. Groei is eigenaar van gewoontes (K-A)." />
       {selectedHabit && <Card title="Gewoonte uit SIDEQUEST"><p>{data.habits.find((habit) => habit.id === selectedHabit)?.title ?? "Deze gewoonte is niet meer beschikbaar."}</p><Button variant="secondary" onClick={() => setParams({})}>Alle gewoontes tonen</Button></Card>}
+      <Card title="Dagelijkse routine">
+        <p className="item-subtitle">Gebruik dezelfde dagelijkse gewoontes bij je ochtendstart en avondafsluiting. Er worden geen aparte tijdstippen of afvinkingen opgeslagen.</p>
+        <div className="chip-row">
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'open' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('open'); }}>Ochtend · nog open</button>
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'gedaan' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('gedaan'); }}>Avond · gedaan</button>
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'alle' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('alle'); }}>Alle gewoontes</button>
+        </div>
+        <p role="status">{list.length} gewoontes in de huidige selectie.</p>
+      </Card>
       <Card title="Nieuwe gewoonte">
         <form className="stack" noValidate onSubmit={(event) => void add(event)}>
           <ConceptNotice concept={concept} />
@@ -877,7 +890,7 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
             })}
           </div>
         ) : (
-          <EmptyState title="Geen gewoontes">{showArchived ? 'Er zijn geen gearchiveerde gewoontes.' : 'Voeg hierboven een gewoonte toe.'}</EmptyState>
+          <EmptyState title="Geen gewoontes">{showArchived ? 'Er zijn geen gearchiveerde gewoontes.' : routine !== 'alle' ? 'Geen dagelijkse gewoontes in deze selectie. Kies Alle gewoontes om alles te bekijken.' : 'Voeg hierboven een gewoonte toe.'}</EmptyState>
         )}
       </Card>
     </div>
@@ -1036,6 +1049,16 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
     }
   );
 
+  const previousMonday = new Date(todayKey() + 'T12:00:00Z');
+  previousMonday.setUTCDate(previousMonday.getUTCDate() - ((previousMonday.getUTCDay() + 6) % 7) - 7);
+  const previousWeek = previousMonday.toISOString().slice(0, 10);
+  const existingWeek = data.evaluations.some((item) => item.period === 'week' && item.periodStart === previousWeek);
+  const previousMonthDate = new Date(todayKey() + 'T12:00:00Z');
+  previousMonthDate.setUTCDate(1);
+  previousMonthDate.setUTCMonth(previousMonthDate.getUTCMonth() - 1);
+  const previousMonth = previousMonthDate.toISOString().slice(0, 10);
+  const existingMonth = data.evaluations.some((item) => item.period === 'maand' && item.periodStart === previousMonth);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setFormError('');
@@ -1062,12 +1085,29 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Evaluaties" description="Kijk terug per week, maand, kwartaal of jaar." />
       {requestedWeek && <p className="item-subtitle">Controleer de begindatum voordat je je weekevaluatie opslaat. Een eerder opgeslagen concept kan je invoer herstellen.</p>}
+      <Card title="Week voorbereiden">
+        <p className="item-subtitle">Vorige volledige week vanaf {formatDate(previousWeek)}. {existingWeek ? 'Er bestaat al een evaluatie met deze begindatum.' : 'Nog geen evaluatie met deze begindatum.'}</p>
+        <div className="chip-row">
+          <button type="button" className="chip" onClick={() => { setPeriod('week'); setPeriodStart(previousWeek); }}>Vorige week selecteren</button>
+          <a className="chip" href="/sport/weekhistorie">Trainingen bekijken</a>
+        </div>
+        <p className="item-subtitle">Wat hielp je vooruit? Wat wil je aanpassen? Kies één concrete volgende stap. Je bestaande concepttekst blijft staan; er wordt niets automatisch opgeslagen.</p>
+      </Card>
+      <Card title="Maand voorbereiden">
+        <p className="item-subtitle">Vorige volledige maand vanaf {formatDate(previousMonth)}. {existingMonth ? 'Er bestaat al een evaluatie met deze begindatum.' : 'Nog geen evaluatie met deze begindatum.'}</p>
+        <div className="chip-row">
+          <button type="button" className="chip" onClick={() => { setPeriod('maand'); setPeriodStart(previousMonth); }}>Vorige maand selecteren</button>
+          <a className="chip" href="/groei/doelen">Doelen bekijken</a>
+          <a className="chip" href="/financien/cashflow">Cashflow bekijken</a>
+        </div>
+        <p className="item-subtitle">Welke doelen kwamen dichterbij? Welke gewoontes hielpen? Wat krijgt volgende maand prioriteit? Je concepttekst blijft behouden.</p>
+      </Card>
       <Card title="Nieuwe evaluatie">
         <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
           <ConceptNotice concept={concept} />
           <div className="form-grid">
             <Field label="Periode">
-              <select value={period} onChange={(event) => setPeriod(event.target.value as EvaluationPeriod)}>
+              <select aria-label="Periode" value={period} onChange={(event) => setPeriod(event.target.value as EvaluationPeriod)}>
                 {EVALUATION_PERIODS.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </Field>

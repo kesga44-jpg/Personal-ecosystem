@@ -1,5 +1,13 @@
 # Changelog
 
+## AUTOPILOT
+
+- Dagbriefing, routinefilters en afgeronde acties opnieuw plannen met expliciete bevestiging.
+- Week- en maandreflectie voorbereiden zonder concepttekst te wissen.
+- Herinneringen herstellen en gezamenlijk aan/uit zetten; back-upouderdom verduidelijkt.
+- Geen automatische herhaling, achtergrondtaken, live synchronisatiecontrole of nieuwe opslagstructuur. Fysieke acceptatie blijft open.
+
+
 ## INTEGRATION — importveiligheid en agenda
 
 - Duur: duidelijkere importcontrole, duplicaatstatus en Polar-exportinstructies.
