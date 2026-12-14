@@ -238,13 +238,14 @@ function ReviewWidget({ data, today }: { data: DashboardData; today: string }) {
         {observations.length ? <ul>{observations.map((observation) => <li key={observation}>{observation}</li>)}</ul> : <p className="item-subtitle">Geen sport-, gewoonte- of questregistraties in beide weken om te vergelijken.</p>}
         <p className="item-subtitle">Bron: lokale Sport-, Kracht-, Duur-, Groei- en SIDEQUEST-registraties. Ontbrekende registraties betekenen niet dat je niets hebt gedaan. Dubbele trainingsregistraties kunnen meetellen.</p>
       </div>
+      <p className="item-subtitle">Vergelijkingsperiode: {day(before.start)} t/m {day(before.end)}. De aantallen hieronder zijn registraties, geen beoordeling van je prestaties.</p>
       <table className="review-table">
         <thead>
-          <tr><th scope="col">Onderdeel</th><th scope="col">Vorige week</th><th scope="col">Verschil</th></tr>
+          <tr><th scope="col">Onderdeel</th><th scope="col">Vorige week</th><th scope="col">Week daarvoor</th><th scope="col">Verschil</th></tr>
         </thead>
         <tbody>
           {rows.map(([label, current, previous]) => (
-            <tr key={label}><th scope="row">{label}</th><td>{current}</td><td className="muted">{difference(current, previous)}</td></tr>
+            <tr key={label}><th scope="row">{label}</th><td>{current}</td><td>{previous}</td><td className="muted">{difference(current, previous)}</td></tr>
           ))}
         </tbody>
       </table>
