@@ -466,7 +466,6 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
 .card details > summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .card details > summary:focus-visible, .button[aria-pressed]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--focus-ring); }
-.button[aria-pressed='true']::before { content: '✓'; margin-inline-end: 6px; }
 @media (hover: hover) and (pointer: fine) { .card details > summary:hover { text-decoration: underline; } }
 @media (prefers-reduced-motion: reduce) { .card details > summary, .button[aria-pressed] { transition: none; } }
 

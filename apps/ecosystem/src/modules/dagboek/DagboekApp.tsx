@@ -331,8 +331,14 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<Tag | ''>('');
   const [month, setMonth] = useState('');
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const months = [...new Set(entries.map((entry) => entry.date.slice(0, 7)))].sort().reverse();
   const results = searchEntries(entries, query, tag).filter((entry) => !month || entry.date.startsWith(month + '-'));
+
+  const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visible = results.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
   return (
     <div className="stack">
@@ -341,20 +347,21 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
       <Card>
         <div className="form-grid">
           <Field label="Zoeken">
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Woord in je notities" />
+            <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Woord in je notities" />
           </Field>
-          <Field label="Maand"><select aria-label="Maand" value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
+          <Field label="Maand"><select aria-label="Maand" value={month} onChange={(event) => { setMonth(event.target.value); setPage(0); }}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field>
           <Field label="Label">
-            <select value={tag} onChange={(event) => setTag(isTag(event.target.value) ? event.target.value : '')}>
+            <select value={tag} onChange={(event) => { setTag(isTag(event.target.value) ? event.target.value : ''); setPage(0); }}>
               <option value="">Alle labels</option>
               {TAGS.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </Field>
         </div>
       </Card>
-      {(query || tag || month) && <div className="chip-row"><span role="status">{results.length} van {entries.length} notities</span><Button variant="secondary" onClick={() => { setQuery(''); setTag(''); setMonth(''); }}>Filters wissen</Button></div>}
+      {(query || tag || month) && <div className="chip-row"><span role="status">{results.length} van {entries.length} notities</span><Button variant="secondary" onClick={() => { setQuery(''); setTag(''); setMonth(''); setPage(0); }}>Filters wissen</Button></div>}
+      {pageCount > 1 && <div className="row" style={{ flexWrap: 'wrap' }}><Button variant="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Vorige pagina</Button><span role="status">Pagina {currentPage + 1} van {pageCount} · {results.length} notities</span><Button variant="secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Volgende pagina</Button></div>}
       {results.length ? (
-        results.map((entry) => {
+        visible.map((entry) => {
           const info = moodInfo(entry.mood);
           return (
             <Card key={entry.id} title={formatDay(entry.date)} action={<StatusPill>{info.icon} {info.label}</StatusPill>}>
