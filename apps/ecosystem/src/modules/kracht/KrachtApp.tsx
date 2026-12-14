@@ -781,6 +781,7 @@ function ProgressPage({ sessions }: { sessions: Session[] }) {
             </Field>
             {weeks.some((week) => week.sessions > 0) ? (
               <>
+                <p className="item-title">{weeks.reduce((sum, week) => sum + week.sessions, 0)} trainingen · {nl(weeks.reduce((sum, week) => sum + week.volume, 0), 0)} kg geregistreerd volume</p>
                 <BarChart title="Geregistreerd trainingsvolume per week" points={weeks.map((week) => ({ label: week.label, value: week.volume }))} unit="kg" />
                 <div className="list">
                   {weeks.slice().reverse().map((week) => <div className="list-item" key={week.week}><span>{formatDay(week.week)}</span><span>{week.sessions ? `${week.sessions} trainingen · ${nl(week.volume, 0)} kg` : 'Geen trainingen geregistreerd'}</span></div>)}
