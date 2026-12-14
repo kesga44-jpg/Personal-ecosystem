@@ -439,3 +439,17 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
 .list-item, .module-switcher { border-color: var(--border); }
 .progress-track { background: var(--surface-2); }
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) { .app-tile:hover { transform: none; } }
+
+/* EXPERIENCE: compact shell, readable task headings and consistent surface tokens. */
+.page-header { gap: 20px; }
+.page-header > div { flex: 1 1 auto; }
+.page-description { max-width: 65ch; }
+.module-link { min-height: 44px; }
+@media (max-width: 640px) {
+  .mobile-header { margin-bottom: 12px; }
+  .module-switcher-compact { margin-bottom: 18px; padding-bottom: 8px; scrollbar-width: thin; }
+  .module-switcher-compact .module-link:not(.active) { background: var(--surface-2); color: var(--text); }
+  .page-header { gap: 12px; margin-bottom: 20px; }
+  .page-header > div { width: 100%; }
+  .page-description { margin-top: 6px; }
+}
