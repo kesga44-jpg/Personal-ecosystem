@@ -469,3 +469,15 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
 .button[aria-pressed='true']::before { content: '✓'; margin-inline-end: 6px; }
 @media (hover: hover) and (pointer: fine) { .card details > summary:hover { text-decoration: underline; } }
 @media (prefers-reduced-motion: reduce) { .card details > summary, .button[aria-pressed] { transition: none; } }
+
+/* EXP-14: keep card actions and form controls reachable on narrow displays. */
+@media (max-width: 640px) {
+  .card-heading { flex-wrap: wrap; align-items: flex-start; }
+  .card-heading > h2 { flex: 1 1 160px; }
+  .card-heading > :not(h2) { max-width: 100%; }
+  .widget-edit, .row-actions { flex-wrap: wrap; max-width: 100%; }
+  .widget-edit .button { min-width: 44px; }
+  .dashboard-actions .button { flex: 1 1 140px; white-space: normal; }
+  .form-grid > *, .field { min-width: 0; }
+  .field input:not([type='checkbox']):not([type='radio']), .field select, .field textarea { max-width: 100%; min-width: 0; }
+}
