@@ -63,6 +63,7 @@ test('bestaande onversleutelde gegevens: eerst back-up, dan per record overzette
   await page.getByRole('link', { name: /Lichaam/ }).first().click();
   await page.getByRole('navigation', { name: 'Lichaam navigatie' }).getByRole('link', { name: 'Dagboek' }).click();
   await page.getByRole('link', { name: /Archief/ }).first().click();
+  await page.locator('details').filter({ has: page.getByText(secret, { exact: true }) }).locator('summary').click();
   await expect(page.getByText(secret)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible();
 
