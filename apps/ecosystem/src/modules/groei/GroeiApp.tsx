@@ -1049,6 +1049,11 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
     }
   );
 
+  const previousMonday = new Date(todayKey() + 'T12:00:00Z');
+  previousMonday.setUTCDate(previousMonday.getUTCDate() - ((previousMonday.getUTCDay() + 6) % 7) - 7);
+  const previousWeek = previousMonday.toISOString().slice(0, 10);
+  const existingWeek = data.evaluations.some((item) => item.period === 'week' && item.periodStart === previousWeek);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setFormError('');
@@ -1075,6 +1080,14 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Evaluaties" description="Kijk terug per week, maand, kwartaal of jaar." />
       {requestedWeek && <p className="item-subtitle">Controleer de begindatum voordat je je weekevaluatie opslaat. Een eerder opgeslagen concept kan je invoer herstellen.</p>}
+      <Card title="Week voorbereiden">
+        <p className="item-subtitle">Vorige volledige week vanaf {formatDate(previousWeek)}. {existingWeek ? 'Er bestaat al een evaluatie met deze begindatum.' : 'Nog geen evaluatie met deze begindatum.'}</p>
+        <div className="chip-row">
+          <button type="button" className="chip" onClick={() => { setPeriod('week'); setPeriodStart(previousWeek); }}>Vorige week selecteren</button>
+          <a className="chip" href="/sport/weekhistorie">Trainingen bekijken</a>
+        </div>
+        <p className="item-subtitle">Wat hielp je vooruit? Wat wil je aanpassen? Kies één concrete volgende stap. Je bestaande concepttekst blijft staan; er wordt niets automatisch opgeslagen.</p>
+      </Card>
       <Card title="Nieuwe evaluatie">
         <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
           <ConceptNotice concept={concept} />
