@@ -1569,11 +1569,17 @@ function CashflowPage({ data }: { data: Data }) {
   });
   const registered = rows.filter((row) => row.actual > 0);
   const period = registered.reduce((sum, row) => ({ inCents: sum.inCents + row.inCents, outCents: sum.outCents + row.outCents, balanceCents: sum.balanceCents + row.balanceCents }), { inCents: 0, outCents: 0, balanceCents: 0 });
+  const completed = registered.filter((row) => row.key < monthOf(todayKey()));
+  const average = completed.length ? Math.round(completed.reduce((sum, row) => sum + row.balanceCents, 0) / completed.length) : null;
   return (
     <div className="stack">
       <PageHeader eyebrow="Financiën" title="Cashflow" description="Vergelijk zes maanden geregistreerde inkomsten en uitgaven. Geplande transacties tellen niet mee; spaarpotstortingen en opnames volgen de bestaande boekingsregels." />
       <Card><MonthPicker month={month} onChange={setMonth} /></Card>
       {registered.length > 0 && <Card title="Geregistreerde cashflow over zes maanden"><div className="grid grid-2"><div><p className="item-subtitle">Inkomsten</p><p className="item-title">{formatEuros(period.inCents)}</p></div><div><p className="item-subtitle">Uitgaven</p><p className="item-title">{formatEuros(period.outCents)}</p></div><div><p className="item-subtitle">Saldo</p><StatusPill tone={period.balanceCents < 0 ? 'warning' : 'neutral'}>{formatEuros(period.balanceCents)}</StatusPill></div><div><p className="item-subtitle">Registraties in {registered.length} van 6 maanden. Ontbrekende registraties zijn geen bewijs van nul inkomsten of uitgaven.</p></div></div></Card>}
+      <Card title="Historisch maandgemiddelde">
+        {average === null ? <p>Geen afgeronde maanden met werkelijke transacties in deze selectie.</p> : <><p className="item-title">{formatEuros(average)} gemiddeld geregistreerd saldo per maand</p><p>{completed.filter((row) => row.balanceCents < 0).length} van {completed.length} geregistreerde afgeronde maanden met een negatief saldo.</p></>}
+        <p className="item-subtitle">Bron: werkelijke transacties, {formatMonth(rows[0].key)} t/m {formatMonth(month)}. De lopende maand, toekomstige maanden en maanden zonder werkelijke transacties zijn uitgesloten. Dit is een historisch gemiddelde, geen voorspelling of vrij besteedbaar bedrag.</p>
+      </Card>
       {!rows.some((row) => row.actual > 0) ? <EmptyState title="Geen werkelijke transacties">Kies een andere periode of registreer transacties.</EmptyState> : (
         <Card title="Maandvergelijking">
           <div className="list">
