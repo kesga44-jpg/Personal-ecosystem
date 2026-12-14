@@ -113,6 +113,13 @@ function BackupPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const validationRequest = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  function clearSelection() {
+    validationRequest.current += 1;
+    setPlan(null);
+    setChecking(false);
+    if (fileInput.current) fileInput.current.value = '';
+  }
   const [checking, setChecking] = useState(false);
   const [plan, setPlan] = useState<RestorePlan | null>(null);
 
@@ -212,7 +219,7 @@ function BackupPage() {
         openDatabases,
         (id, value) => domainValidators[id as BackupModuleId](value)
       );
-      setPlan(null);
+      clearSelection();
       setMessage('Herstel lokaal voltooid. Controleer de synchronisatiestatus als je de kluis gebruikt.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Herstellen is mislukt.');
@@ -265,9 +272,10 @@ function BackupPage() {
           Kies een back-up van Personal Ecosystem, of een losse back-up van de oude Hub, Sportapp of SIDEQUEST. Het bestand wordt eerst volledig gecontroleerd; bij een fout wordt niets gewijzigd.
         </p>
         <Field label="Back-upbestand (JSON)">
-          <input type="file" disabled={busy} accept="application/json,.json" onChange={(event) => void checkFile(event.currentTarget.files?.[0])} />
+          <input ref={fileInput} type="file" disabled={busy} accept="application/json,.json" onChange={(event) => void checkFile(event.currentTarget.files?.[0])} />
         </Field>
         {checking && <p role="status">Back-upbestand controleren…</p>}
+        {checking && <Button type="button" variant="secondary" onClick={clearSelection}>Controle annuleren</Button>}
         {plan && !checking && (
           <div className="stack" style={{ marginTop: 15 }}>
             <p>
@@ -275,7 +283,7 @@ function BackupPage() {
             </p>
             <div className="row" style={{ justifyContent: 'flex-start' }}>
               <Button variant="danger" onClick={() => void restore()} disabled={busy || checking}>Herstel {planned.length === 1 ? 'deze module' : 'deze modules'}</Button>
-              <Button variant="secondary" onClick={() => setPlan(null)} disabled={busy || checking}>Annuleren</Button>
+              <Button variant="secondary" onClick={clearSelection} disabled={busy || checking}>Annuleren</Button>
             </div>
           </div>
         )}
