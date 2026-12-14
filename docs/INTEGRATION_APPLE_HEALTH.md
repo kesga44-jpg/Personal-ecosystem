@@ -1,0 +1,7 @@
+# ING-03 — Apple Health
+
+Feasibility only, 2026-12-14. Apple documents XML export in Health and native HealthKit entitlement and per-type authorization. Sources: https://support.apple.com/en-ca/guide/iphone/iph5ede58c3d/27/ios/27 and https://developer.apple.com/documentation/healthkit/setting-up-healthkit and https://developer.apple.com/documentation/HealthKit/authorizing-access-to-health-data?changes=_2 .
+
+The existing browser PWA cannot directly use HealthKit. Recommend a local file preview first, not native development or a third-party relay. A native companion would require a separate approved architecture and signing/distribution decision. Shortcuts-based selected export is a candidate, not verified on device.
+
+Proposed first scope: weight measurements only, in Lichaam, subject to owner approval and existing schema mapping. No clinical records, medication, GPS, sleep, heart rate or steps in this first scope. No dashboard expansion. Do not retain the raw archive or transmit it. XML parser must handle the actual Apple export format safely without external entity resolution; enforce size limits, validate units and dates, preserve source timezone, report rejected rows, detect repeated imports and same-day conflicts, never overwrite manual entries automatically. Preview counts and selected date range before any write. Large files need bounded-memory parsing or explicit rejection. Synthetic tests only until approved; test on physical iPhone and laptop. No new data flow or production mutation. No implementation or actual export inspected in this phase.
