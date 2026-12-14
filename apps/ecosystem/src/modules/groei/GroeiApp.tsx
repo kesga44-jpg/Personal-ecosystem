@@ -765,6 +765,8 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
 
 function HabitsPage({ data, run }: { data: Data; run: Run }) {
   const today = todayKey();
+  const [params, setParams] = useSearchParams();
+  const selectedHabit = params.get('gewoonte');
   const [title, setTitle] = useState('');
   const [frequency, setFrequency] = useState<'dagelijks' | 'wekelijks'>('dagelijks');
   const [weeklyTarget, setWeeklyTarget] = useState('3');
@@ -797,11 +799,12 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
     }
   }
 
-  const list = data.habits.filter((habit) => habit.archived === showArchived);
+  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit));
 
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Gewoontes" description="Vink af wat je vandaag deed. Groei is eigenaar van gewoontes (K-A)." />
+      {selectedHabit && <Card title="Gewoonte uit SIDEQUEST"><p>{data.habits.find((habit) => habit.id === selectedHabit)?.title ?? "Deze gewoonte is niet meer beschikbaar."}</p><Button variant="secondary" onClick={() => setParams({})}>Alle gewoontes tonen</Button></Card>}
       <Card title="Nieuwe gewoonte">
         <form className="stack" noValidate onSubmit={(event) => void add(event)}>
           <ConceptNotice concept={concept} />
