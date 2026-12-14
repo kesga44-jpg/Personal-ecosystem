@@ -499,7 +499,7 @@ test('Groei: doel met subdoel, actie, gewoonte, vaardigheid en 10/10; blijft bew
   await page.goto(`${base}/groei`);
   await expect(page.locator('.metric').filter({ hasText: 'Actieve doelen' }).locator('.metric-value')).toHaveText('2');
   await expect(page.locator('.metric').filter({ hasText: 'Gewoontes vandaag' }).locator('.metric-value')).toHaveText('1/1');
-  await page.getByRole('link', { name: 'Marathon lopen' }).click();
+  await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Actieve doelen', exact: true }) }).getByRole('link', { name: 'Marathon lopen', exact: true }).click();
   await expect(page.getByText('Halve marathon')).toBeVisible();
   await expect(page.getByText('Hardlooptechniek')).toBeVisible();
   await expect(page.locator('.metric').filter({ hasText: 'Acties' }).locator('.metric-value')).toHaveText('1/1');
