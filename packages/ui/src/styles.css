@@ -458,3 +458,6 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
 .dashboard-index > summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: var(--text); font-weight: 600; }
 .dashboard-index > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .dashboard-index > nav { padding-bottom: 12px; }
+
+.mobile-home-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: var(--radius-control); text-decoration: none; }
+.mobile-home-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
