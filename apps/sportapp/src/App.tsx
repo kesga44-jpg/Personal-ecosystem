@@ -184,7 +184,7 @@ function App({ basename = '/', moduleLinks = [], otherSessions = [] }: AppProps 
             path="/"
             element={<Dashboard activities={activities} trainings={trainings} sessions={sessions} goal={goal} error={error} />}
           />
-          <Route path="/weekhistorie" element={<WeekHistory sessions={sessions} error={error} />} />
+          <Route path="/weekhistorie" element={<WeekHistory sessions={sessions} ownSessions={sessions.slice(0, activities.length)} otherSessions={otherSessions} integrated={basename !== "/"} error={error} />} />
           <Route
             path="/activiteiten"
             element={
@@ -949,18 +949,21 @@ function SettingsPage({
 
 export default App;
 
-function WeekHistory({ sessions, error }: { sessions: SessionDay[]; error: string }) {
+function WeekHistory({ sessions, ownSessions, otherSessions, integrated, error }: { sessions: SessionDay[]; ownSessions: SessionDay[]; otherSessions: SessionDay[]; integrated: boolean; error: string }) {
+  const [source, setSource] = useState("all");
+  const selected = source === "sport" ? ownSessions : source === "other" ? otherSessions : sessions;
   const [period, setPeriod] = useState(4);
   const today = localDay();
   const rows = Array.from({ length: period }, (_, i) => {
     const date = new Date(`${today}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() - i * 7);
-    return weekProgress(sessions, emptyWeekGoal, date.toISOString().slice(0, 10));
+    return weekProgress(selected, emptyWeekGoal, date.toISOString().slice(0, 10));
   });
   return <div className="stack">
     <PageHeader eyebrow="Sport" title="Weekhistorie" description="Geregistreerde trainingen en minuten per week uit de bestaande Sport-, Kracht- en Duur-samenvattingen. Duur is geen maat voor intensiteit; dubbele registraties kunnen meetellen." />
     {error && <ErrorBanner message={error} />}
     <Card><Field label="Periode"><select aria-label="Periode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={4}>4 weken</option><option value={8}>8 weken</option><option value={12}>12 weken</option></select></Field></Card>
+    {integrated && <Card title="Trainingsbron"><Field label="Bron"><select value={source} onChange={(event) => setSource(event.target.value)}><option value="all">Alle registraties</option><option value="sport">Sport</option><option value="other">Kracht en Duur</option></select></Field><div className="chip-row"><a className="chip" href="/kracht/">Naar Kracht</a><a className="chip" href="/duur/">Naar Duur</a></div></Card>}
     <Card title="Geregistreerde periode"><div className="grid grid-2"><div><p className="item-title">{rows.reduce((sum, row) => sum + row.sessions, 0)} registraties</p><p className="item-subtitle">{rows.reduce((sum, row) => sum + row.minutes, 0)} minuten</p></div><div><p className="item-title">{rows.filter((row) => row.sessions > 0).length} van {period} weken</p><p className="item-subtitle">Met geregistreerde trainingen</p></div></div></Card>
     <Card title="Trainingsweken"><p className="item-subtitle">De lopende week is nog niet compleet. Geen registraties betekent niet dat je niet hebt getraind.</p><div className="list">
       {rows.map((row, i) => <div className="list-item" key={row.weekStart}><div><p className="item-title">Week van {shortDay(row.weekStart)}{i === 0 ? ' · lopende week' : ''}</p><p className="item-subtitle">{row.sessions ? `${row.sessions} registraties · ${row.minutes} min` : 'Geen geregistreerde trainingen'}</p></div></div>)}
