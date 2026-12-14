@@ -1,5 +1,6 @@
 /** Gegevens voor het dashboard en de herinneringen: alleen samenvattingen (ADR 0020 § 2). */
 import { openLocalDatabase } from '@ecosystem/storage';
+import { openResources } from './openResources';
 import { databaseConfig as hubConfig } from '@ecosystem/hub/App';
 import { databaseConfig as sportConfig } from '@ecosystem/sportapp/App';
 import { databaseConfig as questConfig } from '@ecosystem/sidequest/App';
@@ -71,17 +72,17 @@ export function lastBackup(): string {
 
 /** Leest alleen samenvattingen uit de modules (ADR 0020 § 2); het dashboard schrijft nooit in andere modules. */
 export async function loadData(): Promise<DashboardData> {
-  const [hub, sport, quest, lichaam, dagboek, voeding, kracht, duur, groei, financien] = await Promise.all([
-    openLocalDatabase(hubConfig),
-    openLocalDatabase(sportConfig),
-    openLocalDatabase(questConfig),
-    openLocalDatabase(lichaamConfig),
-    openLocalDatabase(dagboekConfig),
-    openLocalDatabase(voedingConfig),
-    openLocalDatabase(krachtConfig),
-    openLocalDatabase(duurConfig),
-    openLocalDatabase(groeiConfig),
-    openLocalDatabase(financienConfig)
+  const [hub, sport, quest, lichaam, dagboek, voeding, kracht, duur, groei, financien] = await openResources([
+    () => openLocalDatabase(hubConfig),
+    () => openLocalDatabase(sportConfig),
+    () => openLocalDatabase(questConfig),
+    () => openLocalDatabase(lichaamConfig),
+    () => openLocalDatabase(dagboekConfig),
+    () => openLocalDatabase(voedingConfig),
+    () => openLocalDatabase(krachtConfig),
+    () => openLocalDatabase(duurConfig),
+    () => openLocalDatabase(groeiConfig),
+    () => openLocalDatabase(financienConfig)
   ]);
   try {
     const [shortcuts, activities, quests, sportLink, bodyDays, journal, food, strength, endurance] = await Promise.all([
