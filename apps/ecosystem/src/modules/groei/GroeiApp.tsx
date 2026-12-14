@@ -1260,6 +1260,7 @@ function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Vision Board" description="Je actieve doelen per levensgebied. Pas je visie aan via je bestaande doelen." action={<Link className="button button-primary" to="/doelen?nieuw=1">＋ Doel</Link>} />
       <Link className="chip" to="/doelen">Alle doelen bekijken</Link>
+      {active.length > 0 && <Card title="Je visie in één oogopslag"><div className="grid grid-2"><div><p className="item-title">{active.length} actieve doelen</p><p className="item-subtitle">{areas.length} levensgebieden</p></div><div><p className="item-title">{active.reduce((total, goal) => total + (overview.get(goal.id)?.actionsOpen ?? 0), 0)} open acties bij doelen</p><p className="item-subtitle">Bekijk per doel wat je volgende stap is.</p></div></div></Card>}
       {areas.length > 1 && <div className="chip-row" role="group" aria-label="Levensgebieden"><Button variant="secondary" aria-pressed={selectedArea === null} onClick={() => setSelectedArea(null)}>Alle gebieden</Button>{areas.map((area) => <Button key={area} variant="secondary" aria-pressed={selectedArea === area} onClick={() => setSelectedArea(area)}>{area || 'Zonder levensgebied'}</Button>)}</div>}
       {!active.length && <EmptyState title="Nog geen actieve doelen">Voeg een doel toe om je persoonlijke overzicht op te bouwen.</EmptyState>}
       {areas.filter((area) => selectedArea === null || !areas.includes(selectedArea) || area === selectedArea).map((area) => (
@@ -1268,7 +1269,7 @@ function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
           <div className="grid grid-2">
             {filterGoals(active.filter((goal) => goal.area.trim() === area), { sort: 'streefdatum' }).map((goal) => (
               <Card key={goal.id} title={goal.title}>
-                {goal.description && <p style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{goal.description}</p>}
+                {goal.description && <details><summary>Waarom dit doel?</summary><p style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{goal.description}</p></details>}
                 {goal.parentId && <p className="item-subtitle">Subdoel van <GoalRef goals={goals} id={goal.parentId} /></p>}
                 <p className="item-subtitle">Streefdatum: {formatDate(goal.targetDate)}</p>
                 <progress max={100} value={goal.progress} aria-label={`Voortgang ${goal.title}`} />
