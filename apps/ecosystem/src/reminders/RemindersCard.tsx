@@ -18,6 +18,7 @@ export function RemindersCard({ input, now, today, loaded }: { input: ReminderIn
   const [settings, setSettings] = useState<ReminderSettings>(() => readReminderSettings());
   const [configuring, setConfiguring] = useState(false);
   const reminders = loaded ? visibleReminders(input, now, today, settings) : [];
+  const hiddenToday = REMINDER_KINDS.filter((kind) => settings.dismissed[kind] === today);
 
   function update(next: ReminderSettings) {
     setSettings(next);
@@ -51,6 +52,10 @@ export function RemindersCard({ input, now, today, loaded }: { input: ReminderIn
               </label>
             ))}
           </div>
+          {hiddenToday.length > 0 && <div className="stack">
+            <p className="item-subtitle">{hiddenToday.length} soorten vandaag verborgen.</p>
+            <Button type="button" variant="secondary" onClick={() => update({ ...settings, dismissed: Object.fromEntries(Object.entries(settings.dismissed).filter(([, date]) => date !== today)) })}>Vandaag verborgen herstellen</Button>
+          </div>}
           <p className="item-subtitle">Dagboek, Lichaam en Voeding herinneren alleen als je die module de afgelopen 14 dagen hebt gebruikt.</p>
         </>
       ) : (
