@@ -26,7 +26,7 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
 
   await page.goto(`${base}/back-up/notion-import`);
   await expect(page.getByRole('heading', { level: 1, name: 'Notion-import' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Importeren (na P-6)' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Importeren (nog niet vrijgegeven)' })).toBeDisabled();
   await page.getByLabel('Exportmap').setInputFiles(folder);
 
   const recognition = page.locator('section.card', { has: page.getByRole('heading', { name: '2. Herkenning' }) });
@@ -41,7 +41,7 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
 
   await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
   const overview = page.locator('section.card', { has: page.getByRole('heading', { name: '4. Overzicht' }) });
-  await expect(overview).toContainText('Er is niets geschreven.');
+  await expect(overview).toContainText('Er zijn geen domeinrecords geïmporteerd.');
   await expect(overview.getByRole('region', { name: 'Overzicht Recepten' })).toContainText('1 bronrij; 1 met Notion-pagina-ID');
   await expect(overview.getByRole('region', { name: 'Overzicht Doelen' })).toContainText('Overgeslagen: 1');
 
@@ -50,6 +50,13 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
   const report = await readFile((await download.path())!, 'utf8');
   expect(report).toContain('Voorbeeldpap');
   expect(report).not.toContain('12,34');
+
+  // Changing the export date invalidates the previous report.
+  await page.getByLabel('Exportdatum').fill('2026-01-01');
+  await expect(overview).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Importeren (nog niet vrijgegeven)' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  await expect(overview).toBeVisible();
 
   // Nothing was written: the Voeding database has no recipes.
   const recipes = await page.evaluate(() => new Promise<number>((resolve, reject) => {
