@@ -77,6 +77,7 @@ test('bestaande onversleutelde gegevens: eerst back-up, dan per record overzette
   await page.getByLabel('Kluiswachtwoord').fill(password);
   await page.getByRole('button', { name: 'Openen', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Gegevens versleutelen' })).toHaveCount(0);
+  await page.locator('details').filter({ has: page.getByText(secret, { exact: true }) }).locator('summary').click({ timeout: 15_000 });
   await expect(page.getByText(secret)).toBeVisible({ timeout: 15_000 });
 });
 
