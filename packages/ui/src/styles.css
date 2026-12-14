@@ -453,3 +453,8 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
   .page-header > div { width: 100%; }
   .page-description { margin-top: 6px; }
 }
+
+.dashboard-index { border: 1px solid var(--border); border-radius: var(--radius-control, 10px); background: var(--surface); padding: 0 12px; }
+.dashboard-index > summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: var(--text); font-weight: 600; }
+.dashboard-index > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.dashboard-index > nav { padding-bottom: 12px; }
