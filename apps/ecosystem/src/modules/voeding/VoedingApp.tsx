@@ -667,7 +667,7 @@ function NutritionTrends({ entries, error }: { entries: FoodEntry[]; error: stri
         <p>{logged.length} van {period} dagen met minstens één voedingsregistratie ({Math.round(logged.length / period * 100)}%).</p>
         <progress max={period} value={logged.length} aria-label="Dagen met voedingsregistraties" />
         <p>{period - logged.length} dagen zonder registratie.</p>
-        <p className="item-subtitle">Bron: voedingsdagboek, {formatDay(dates[dates.length - 1])} t/m {formatDay(today)}. Vandaag kan nog onvolledig zijn. Dit percentage meet registratie, niet voedingskwaliteit of volledigheid.</p>
+        <p className="item-subtitle">Bron: voedingsdagboek, {formatDay(dates[dates.length - 1] ?? today)} t/m {formatDay(today)}. Vandaag kan nog onvolledig zijn. Dit percentage meet registratie, niet voedingskwaliteit of volledigheid.</p>
       </Card>}
       {!error && (logged.length ? <>
         <p className="item-subtitle">{logged.length} van {period} dagen met registraties</p>
