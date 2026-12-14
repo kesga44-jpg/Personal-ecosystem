@@ -782,6 +782,7 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
   const [goalId, setGoalId] = useState('');
   const [formError, setFormError] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const [routine, setRoutine] = useState<'alle' | 'open' | 'gedaan'>('alle');
   const concept = useFormConcept('groei.gewoonte', 'nieuw', 'Gewoonte', { title, frequency, weeklyTarget, goalId }, { title: '', frequency: 'dagelijks' as 'dagelijks' | 'wekelijks', weeklyTarget: '3', goalId: '' }, (value) => {
     setTitle(value.title);
     setFrequency(value.frequency === 'wekelijks' ? 'wekelijks' : 'dagelijks');
@@ -808,12 +809,21 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
     }
   }
 
-  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit));
+  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit) && (showArchived || routine === 'alle' || (habit.frequency === 'dagelijks' && data.checks.some((check) => check.id === checkId(habit.id, today)) === (routine === 'gedaan'))));
 
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Gewoontes" description="Vink af wat je vandaag deed. Groei is eigenaar van gewoontes (K-A)." />
       {selectedHabit && <Card title="Gewoonte uit SIDEQUEST"><p>{data.habits.find((habit) => habit.id === selectedHabit)?.title ?? "Deze gewoonte is niet meer beschikbaar."}</p><Button variant="secondary" onClick={() => setParams({})}>Alle gewoontes tonen</Button></Card>}
+      <Card title="Dagelijkse routine">
+        <p className="item-subtitle">Gebruik dezelfde dagelijkse gewoontes bij je ochtendstart en avondafsluiting. Er worden geen aparte tijdstippen of afvinkingen opgeslagen.</p>
+        <div className="chip-row">
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'open' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('open'); }}>Ochtend · nog open</button>
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'gedaan' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('gedaan'); }}>Avond · gedaan</button>
+          <button type="button" className="chip chip-toggle" aria-pressed={routine === 'alle' && !showArchived} onClick={() => { setShowArchived(false); setParams({}); setRoutine('alle'); }}>Alle gewoontes</button>
+        </div>
+        <p role="status">{list.length} gewoontes in de huidige selectie.</p>
+      </Card>
       <Card title="Nieuwe gewoonte">
         <form className="stack" noValidate onSubmit={(event) => void add(event)}>
           <ConceptNotice concept={concept} />
@@ -877,7 +887,7 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
             })}
           </div>
         ) : (
-          <EmptyState title="Geen gewoontes">{showArchived ? 'Er zijn geen gearchiveerde gewoontes.' : 'Voeg hierboven een gewoonte toe.'}</EmptyState>
+          <EmptyState title="Geen gewoontes">{showArchived ? 'Er zijn geen gearchiveerde gewoontes.' : routine !== 'alle' ? 'Geen dagelijkse gewoontes in deze selectie. Kies Alle gewoontes om alles te bekijken.' : 'Voeg hierboven een gewoonte toe.'}</EmptyState>
         )}
       </Card>
     </div>
