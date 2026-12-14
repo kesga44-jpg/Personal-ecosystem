@@ -1001,7 +1001,9 @@ function SkillEditor({ data, run, skill, onDone }: { data: Data; run: Run; skill
 
 function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
   const [period, setPeriod] = useState<EvaluationPeriod>('week');
-  const [periodStart, setPeriodStart] = useState(todayKey());
+  const [params] = useSearchParams();
+  const requestedWeek = params.get('week') ?? '';
+  const [periodStart, setPeriodStart] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(requestedWeek) && Number.isFinite(Date.parse(requestedWeek)) && new Date(requestedWeek).toISOString().slice(0, 10) === requestedWeek && requestedWeek <= todayKey() ? requestedWeek : todayKey());
   const [wentWell, setWentWell] = useState('');
   const [toImprove, setToImprove] = useState('');
   const [nextSteps, setNextSteps] = useState('');
@@ -1050,6 +1052,7 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Evaluaties" description="Kijk terug per week, maand, kwartaal of jaar." />
+      {requestedWeek && <p className="item-subtitle">Controleer de begindatum voordat je je weekevaluatie opslaat. Een eerder opgeslagen concept kan je invoer herstellen.</p>}
       <Card title="Nieuwe evaluatie">
         <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
           <ConceptNotice concept={concept} />
