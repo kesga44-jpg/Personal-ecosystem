@@ -154,8 +154,17 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
   const habits = habitsToday(data.habits, data.checks, today);
   const activitiesToday = data.activities.filter((activity) => localDateKey(new Date(activity.startedAt)) === today);
   const minutes = activitiesToday.reduce((sum, activity) => sum + activity.durationMinutes, 0);
+  const attention: { text: string; href: string }[] = [];
+  if (data.groei && data.groei.overdueActions > 0) attention.push({ text: `${data.groei.overdueActions} acties zijn over de geplande datum. Bekijk je prioriteiten.`, href: '/groei/acties' });
+  if (habits.total > habits.done) attention.push({ text: `${habits.total - habits.done} dagelijkse gewoontes nog niet afgevinkt.`, href: '/groei/gewoontes' });
+  if (data.maaltijden && data.maaltijden.plannedToday > data.maaltijden.eatenToday) attention.push({ text: `${data.maaltijden.plannedToday - data.maaltijden.eatenToday} geplande maaltijden nog niet als gegeten geregistreerd.`, href: '/voeding/planning' });
   return (
     <>
+      <div className="stack">
+        <p className="item-title">Daily Briefing</p>
+        {attention.length ? <ul>{attention.map((item) => <li key={item.href}><a href={item.href}>{item.text}</a></li>)}</ul> : <p className="item-subtitle">Geen aandachtspunten volgens deze drie controles.</p>}
+        <p className="item-subtitle">Bron: huidige Groei-acties, dagelijkse gewoontes en maaltijdplanning van vandaag. Niet geregistreerd betekent niet dat iets niet is gedaan.</p>
+      </div>
       <div className="widget-row">
         {habits.total > 0 ? <ProgressRing label="Gewoontes vandaag" value={habits.done} max={habits.total} /> : <span className="tile-icon" aria-hidden="true">✦</span>}
         <div>
