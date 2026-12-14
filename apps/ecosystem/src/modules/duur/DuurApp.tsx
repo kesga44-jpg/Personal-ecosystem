@@ -384,6 +384,7 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
         <Field label="Bestanden kiezen" hint="Bijvoorbeeld een export uit Garmin Connect, Strava, Wahoo, Polar of Suunto.">
           <input type="file" accept={ACCEPT} multiple onChange={(event) => void choose(event)} disabled={busy} />
         </Field>
+        <details><summary>Importeren vanuit Polar Flow</summary><p>Open je training in het dagboek van Polar Flow op het web en kies Exporteren. Kies bij voorkeur FIT, of TCX voor trainingsgegevens. GPX is vooral geschikt voor routes. Pak een ZIP eerst uit. Kies één formaat per training om dubbele registraties te vermijden.</p><p className="item-subtitle">CSV wordt hier niet ondersteund. Controleer sport, afstand en duur vóór het opslaan.</p></details>
         {busy && <p className="item-subtitle" role="status">Bestanden lezen…</p>}
         {problems.map((problem) => <p key={problem} className="item-subtitle" role="alert">{problem}</p>)}
       </Card>
