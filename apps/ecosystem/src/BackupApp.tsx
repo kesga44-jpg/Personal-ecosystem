@@ -222,6 +222,9 @@ function BackupPage() {
   }
 
   const planned = plan ? MODULE_IDS.filter((id) => plan.modules[id]) : [];
+  const exportTime = Date.parse(lastExport);
+  const validExport = Number.isFinite(exportTime) && exportTime <= Date.now();
+  const exportAge = validExport ? Math.floor((Date.now() - exportTime) / 86_400_000) : null;
 
   return (
     <div className="stack">
@@ -232,11 +235,16 @@ function BackupPage() {
       />
       {error && <ErrorBanner message={error} />}
       {message && <p role="status"><StatusPill tone="good">{message}</StatusPill></p>}
+      <Card title="Back-upcontrole">
+        <p><StatusPill tone={exportAge !== null && exportAge <= 14 ? 'good' : 'warning'}>{exportAge === null ? 'Geen geldige exportdatum' : exportAge > 14 ? 'Nieuwe back-up aanbevolen' : 'Recent exportbestand aangemaakt'}</StatusPill></p>
+        <p className="item-subtitle">{exportAge !== null ? `Laatste export: ${exportAge} dagen geleden.` : 'Op dit apparaat is geen geldige eerdere exportdatum bekend.'} Dit bewijst niet dat het bestand nog aanwezig of herstelbaar is.</p>
+        <p className="item-subtitle">Controleer de synchronisatiestatus afzonderlijk in de kluisinterface. Een exportdatum zegt niets over de laatste succesvolle synchronisatie.</p>
+      </Card>
       <Card title="Exporteren">
         <p><strong>Let op:</strong> deze JSON-exports zijn niet versleuteld, ook wanneer je de kluis gebruikt. Bewaar ze op een beveiligde locatie en deel ze niet onbeveiligd.</p>
         <p className="item-subtitle">
           Laatste aangemaakte back-up op dit apparaat:{' '}
-          {lastExport ? new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastExport)) : 'nog niet gemaakt'}
+          {validExport ? new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(lastExport)) : 'nog niet gemaakt'}
         </p>
         <div className="row" style={{ justifyContent: 'flex-start', marginTop: 15 }}>
           <Button onClick={() => void exportAll()} disabled={busy || checking}>Download back-up</Button>
