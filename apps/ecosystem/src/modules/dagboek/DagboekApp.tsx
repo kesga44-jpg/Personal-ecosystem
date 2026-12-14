@@ -358,6 +358,10 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
           </Field>
         </div>
       </Card>
+      {!error && <Card title="Archiefoverzicht">
+        <p>{results.length} notities op {new Set(results.map((entry) => entry.date)).size} verschillende dagen in deze selectie.</p>
+        <p className="item-subtitle">Bron: je eigen dagboek, {month || 'alle maanden'}, met de huidige zoek- en labelfilters. Dit zegt niets over je stemming of welzijn.</p>
+      </Card>}
       {(query || tag || month) && <div className="chip-row"><span role="status">{results.length} van {entries.length} notities</span><Button variant="secondary" onClick={() => { setQuery(''); setTag(''); setMonth(''); setPage(0); }}>Filters wissen</Button></div>}
       {pageCount > 1 && <div className="row" style={{ flexWrap: 'wrap' }}><Button variant="secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Vorige pagina</Button><span role="status">Pagina {currentPage + 1} van {pageCount} · {results.length} notities</span><Button variant="secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Volgende pagina</Button></div>}
       {results.length ? (

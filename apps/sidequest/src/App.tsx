@@ -1019,6 +1019,7 @@ function RewardsPage({
   const [formError, setFormError] = useState('');
   const available = availablePoints(earned, rewards);
   const affordable = rewards.filter((reward) => available >= reward.cost);
+  const nextReward = rewards.filter((reward) => reward.cost > available).sort((a, b) => a.cost - b.cost || a.title.localeCompare(b.title))[0];
   const visibleRewards = affordableOnly ? affordable : rewards;
   const history = rewards
     .flatMap((reward) => reward.redemptions.map((redemption) => ({ ...redemption, title: reward.title })))
@@ -1056,6 +1057,11 @@ function RewardsPage({
       <Card title="Beschikbare punten">
         <p><strong>{available}</strong> punten beschikbaar ({earned} verdiend, {earned - available} besteed)</p>
       </Card>
+      {!error && <Card title="Beloningsinzicht">
+        <p>{affordable.length} van {rewards.length} beloningen nu inwisselbaar.</p>
+        {nextReward ? <p>Volgende bereikbare beloning: <strong>{nextReward.title}</strong> · nog {nextReward.cost - available} punten nodig.</p> : <p className="item-subtitle">{rewards.length ? "Alle beloningen zijn afzonderlijk inwisselbaar met je huidige saldo." : "Maak een beloning aan om je voortgang te volgen."}</p>}
+        <p className="item-subtitle">Bron: huidig puntensaldo en ingestelde beloningsprijzen. Elke beloning wordt afzonderlijk vergeleken met hetzelfde saldo; je kunt niet noodzakelijk alle beloningen tegelijk inwisselen.</p>
+      </Card>}
       <Card title="Nieuwe beloning">
         <form onSubmit={(event) => void submit(event)}>
           <div className="form-grid">

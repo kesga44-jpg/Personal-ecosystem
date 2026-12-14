@@ -154,8 +154,17 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
   const habits = habitsToday(data.habits, data.checks, today);
   const activitiesToday = data.activities.filter((activity) => localDateKey(new Date(activity.startedAt)) === today);
   const minutes = activitiesToday.reduce((sum, activity) => sum + activity.durationMinutes, 0);
+  const attention: { text: string; href: string }[] = [];
+  if (data.groei && data.groei.overdueActions > 0) attention.push({ text: `${data.groei.overdueActions} acties zijn over de geplande datum. Bekijk je prioriteiten.`, href: '/groei/acties' });
+  if (habits.total > habits.done) attention.push({ text: `${habits.total - habits.done} dagelijkse gewoontes nog niet afgevinkt.`, href: '/groei/gewoontes' });
+  if (data.maaltijden && data.maaltijden.plannedToday > data.maaltijden.eatenToday) attention.push({ text: `${data.maaltijden.plannedToday - data.maaltijden.eatenToday} geplande maaltijden nog niet als gegeten geregistreerd.`, href: '/voeding/planning' });
   return (
     <>
+      <div className="stack">
+        <p className="item-title">Daily Briefing</p>
+        {attention.length ? <ul>{attention.map((item) => <li key={item.href}><a href={item.href}>{item.text}</a></li>)}</ul> : <p className="item-subtitle">Geen aandachtspunten volgens deze drie controles.</p>}
+        <p className="item-subtitle">Bron: huidige Groei-acties, dagelijkse gewoontes en maaltijdplanning van vandaag. Niet geregistreerd betekent niet dat iets niet is gedaan.</p>
+      </div>
       <div className="widget-row">
         {habits.total > 0 ? <ProgressRing label="Gewoontes vandaag" value={habits.done} max={habits.total} /> : <span className="tile-icon" aria-hidden="true">✦</span>}
         <div>
@@ -229,13 +238,14 @@ function ReviewWidget({ data, today }: { data: DashboardData; today: string }) {
         {observations.length ? <ul>{observations.map((observation) => <li key={observation}>{observation}</li>)}</ul> : <p className="item-subtitle">Geen sport-, gewoonte- of questregistraties in beide weken om te vergelijken.</p>}
         <p className="item-subtitle">Bron: lokale Sport-, Kracht-, Duur-, Groei- en SIDEQUEST-registraties. Ontbrekende registraties betekenen niet dat je niets hebt gedaan. Dubbele trainingsregistraties kunnen meetellen.</p>
       </div>
+      <p className="item-subtitle">Vergelijkingsperiode: {day(before.start)} t/m {day(before.end)}. De aantallen hieronder zijn registraties, geen beoordeling van je prestaties.</p>
       <table className="review-table">
         <thead>
-          <tr><th scope="col">Onderdeel</th><th scope="col">Vorige week</th><th scope="col">Verschil</th></tr>
+          <tr><th scope="col">Onderdeel</th><th scope="col">Vorige week</th><th scope="col">Week daarvoor</th><th scope="col">Verschil</th></tr>
         </thead>
         <tbody>
           {rows.map(([label, current, previous]) => (
-            <tr key={label}><th scope="row">{label}</th><td>{current}</td><td className="muted">{difference(current, previous)}</td></tr>
+            <tr key={label}><th scope="row">{label}</th><td>{current}</td><td>{previous}</td><td className="muted">{difference(current, previous)}</td></tr>
           ))}
         </tbody>
       </table>

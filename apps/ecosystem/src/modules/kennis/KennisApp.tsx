@@ -1222,6 +1222,8 @@ function ApplicationPage({ data }: { data: Data }) {
     const open = actions.filter((action) => action.status !== 'klaar');
     return { insight, actions, open };
   });
+  const linkedCount = rows.filter((row) => row.actions.length > 0).length;
+  const completedCount = rows.filter((row) => row.actions.length > 0 && !row.open.length).length;
   const visible = rows.filter(({ actions, open }) => filter === 'alle' || (filter === 'zonder' && !actions.length) || (filter === 'open' && open.length > 0) || (filter === 'afgerond' && actions.length > 0 && !open.length));
   return (
     <div className="stack">
@@ -1232,6 +1234,15 @@ function ApplicationPage({ data }: { data: Data }) {
         <Metric label="In uitvoering" value={String(rows.filter((row) => row.open.length).length)} note="Minstens één open actie" />
         <Metric label="Acties afgerond" value={String(rows.filter((row) => row.actions.length && !row.open.length).length)} note="Alle gekoppelde acties klaar" />
       </div>
+      <Card title="Van kennis naar toepassing">
+        {rows.length ? <>
+          <p>{linkedCount} van {rows.length} inzichten hebben een gekoppelde actie ({Math.round(linkedCount / rows.length * 100)}%).</p>
+          <progress max={rows.length} value={linkedCount} aria-label="Inzichten met gekoppelde actie" />
+          <p>{completedCount} van {rows.length} inzichten hebben uitsluitend afgeronde gekoppelde acties.</p>
+          <div className="chip-row"><button type="button" className="chip" onClick={() => setFilter('zonder')}>Bekijk inzichten zonder actie</button><button type="button" className="chip" onClick={() => setFilter('open')}>Bekijk open acties</button></div>
+        </> : <p className="item-subtitle">Nog geen inzichten geregistreerd om toepassingsvoortgang te berekenen.</p>}
+        <p className="item-subtitle">Bron: alle vastgelegde inzichten en hun rechtstreeks gekoppelde Groei-acties. Een afgeronde actie bewijst niet dat kennis is beheerst of toegepast.</p>
+      </Card>
       <Card>
         <Field label="Toepassingsstatus">
           <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
