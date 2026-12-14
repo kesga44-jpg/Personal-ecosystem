@@ -329,12 +329,15 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
   const known = useMemo(() => new Set(workouts.map((workout) => workout.fingerprint).filter(Boolean)), [workouts]);
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []).slice(0, 20);
+    const selected = Array.from(event.target.files ?? []);
+    const files = selected.slice(0, 20);
     event.target.value = '';
     if (!files.length) return;
     setBusy(true);
+    setPending([]);
+    setProblems([]);
     const next: Pending[] = [];
-    const errors: string[] = [];
+    const errors: string[] = selected.length > 20 ? [`${selected.length - 20} bestanden niet gelezen: maximaal 20 per selectie.`] : [];
     for (const file of files) {
       try {
         const { parsed, source, fingerprint } = await readActivityFile(file);
@@ -350,8 +353,9 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
   }
 
   async function save() {
+    if (busy || error) return;
     const items = pending
-      .filter((item) => !item.duplicate)
+      .filter((item) => !item.duplicate && !known.has(item.fingerprint))
       .map((item) => workoutFromParsed({ ...item.parsed, sport: item.sport }, { id: newId(), fileName: item.fileName, fingerprint: item.fingerprint, source: item.source }));
     try {
       for (const item of items) validateWorkout(item.workout, todayKey());
@@ -359,7 +363,15 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
       setProblems([message(cause, 'Een training bevat ongeldige gegevens.')]);
       return;
     }
-    if (await onSave(items)) navigate(items.length === 1 ? `/activiteit/${encodeURIComponent(items[0]!.workout.id)}` : '/geschiedenis');
+    if (!items.length) return;
+    setBusy(true);
+    try {
+      if (await onSave(items)) navigate(items.length === 1 ? `/activiteit/${encodeURIComponent(items[0]!.workout.id)}` : '/geschiedenis');
+    } catch (cause) {
+      setProblems([message(cause, 'Opslaan mislukt.')]);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const saveable = pending.filter((item) => !item.duplicate).length;
@@ -391,7 +403,7 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
                     </p>
                     {item.duplicate && <StatusPill tone="warning">Al geïmporteerd</StatusPill>}
                   </div>
-                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={item.duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
+                  <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={busy || item.duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>
                     {SPORTS.map((sport) => <option key={sport} value={sport}>{sportLabels[sport]}</option>)}
                   </select>
                 </div>
@@ -399,8 +411,8 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
             })}
           </div>
           <div className="form-actions">
-            <Button type="button" variant="secondary" onClick={() => setPending([])}>Annuleren</Button>
-            <Button type="button" disabled={!saveable} onClick={() => void save()}>{saveable === 1 ? 'Training opslaan' : `${saveable} trainingen opslaan`}</Button>
+            <Button type="button" variant="secondary" disabled={busy} onClick={() => setPending([])}>Annuleren</Button>
+            <Button type="button" disabled={busy || !!error || !saveable} onClick={() => void save()}>{saveable === 1 ? 'Training opslaan' : `${saveable} trainingen opslaan`}</Button>
           </div>
         </Card>
       )}
