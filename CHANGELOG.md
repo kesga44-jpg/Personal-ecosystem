@@ -7,6 +7,8 @@ Elke app in de monorepo krijgt een eigen sectie zodra die bestaat. Bestaande app
 
 ### Toegevoegd
 
+- EXPERIENCE (#244–257): compact dashboardindex, mobiele thuislink, visieoverzicht, inzichtfilter, cashflow- en trainingsperiodetotalen, voedingsdatumkiezer, beloningsfilter, privéarchieven, widgetzoekfunctie en gedeelde responsive interactiestyling. Bestaande opslag en gegevenscontracten ongewijzigd. Fysieke apparaatacceptatie blijft open.
+
 - QUALITY (#225–240): documentatie bijgewerkt; lege dashboardfocus herstelbaar; bibliotheek-, doel- en dagboekfilters herstelbaar; cashflow-maanden linken naar transacties; ontbrekende voedingsregistraties en onvolledige trainingsweken verduidelijkt; bevestiging bij beloningen en herstel; gedeelde thematokens toegepast. Geen nieuwe gegevensstromen of schemawijzigingen. Acceptatie en regressietests nog vereist.
 
 - POL-08: subtiele keuze-feedback en knopbeweging afgestemd op muis, touch en verminderde beweging.

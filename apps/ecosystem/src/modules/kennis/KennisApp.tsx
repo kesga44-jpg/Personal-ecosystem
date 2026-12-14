@@ -875,8 +875,9 @@ function InsightsPage({ data, run }: { data: Data; run: Run }) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
+  const [withoutAction, setWithoutAction] = useState(false);
   const editing = data.insights.find((item) => item.id === params.get('bewerk'));
-  const list = searchText(data.insights, query).filter((item) => !category || item.category === category);
+  const list = searchText(data.insights, query).filter((item) => (!category || item.category === category) && (!withoutAction || !data.actions.some((action) => action.insightId === item.id)));
 
   return (
     <div className="stack">
@@ -896,6 +897,7 @@ function InsightsPage({ data, run }: { data: Data; run: Run }) {
             </select>
           </Field>
         </div>
+        <div className="chip-row"><Button variant="secondary" aria-pressed={withoutAction} onClick={() => setWithoutAction((value) => !value)}>Zonder gekoppelde actie</Button>{(query || category || withoutAction) && <Button variant="secondary" onClick={() => { setQuery(''); setCategory(''); setWithoutAction(false); }}>Filters wissen</Button>}<span role="status" className="item-subtitle">{list.length} van {data.insights.length} inzichten</span></div>
       </Card>
       {list.length ? (
         list.map((insight) => {

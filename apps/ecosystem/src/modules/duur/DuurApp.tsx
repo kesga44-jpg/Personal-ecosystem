@@ -278,6 +278,7 @@ function AnalysePage({ workouts, error }: { workouts: Workout[]; error: string }
       </Card>
       {selected.length ? (
         <>
+          <Card title={`Geregistreerde duurtraining · ${period} weken`}><div className="grid grid-2"><div><p className="item-title">{formatDuration(weeks.reduce((sum, week) => sum + week.minutes, 0) * 60)}</p><p className="item-subtitle">Geregistreerde duur</p></div><div><p className="item-title">{nl(weeks.reduce((sum, week) => sum + week.km, 0))} km</p><p className="item-subtitle">Geregistreerde afstand</p></div></div><p className="item-subtitle">De lopende week is mogelijk onvolledig; ontbrekende registraties tellen niet mee.</p></Card>
           <Card title="Minuten per week">
             <BarChart title={`Minuten per week, laatste ${period} weken`} points={weeks.map((item) => ({ label: item.label, value: item.minutes }))} unit="min" />
             <p className="widget-foot">Week begint op maandag.</p>

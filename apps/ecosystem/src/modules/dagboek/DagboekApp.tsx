@@ -365,7 +365,7 @@ function ArchivePage({ entries, error, onDelete }: { entries: JournalEntry[]; er
                   {entry.gratitude.map((line) => <li key={line}>{line}</li>)}
                 </ul>
               )}
-              {entry.text && <p className="journal-text">{entry.text}</p>}
+              {entry.text && <details open={query.trim() ? true : undefined}><summary>Notitie lezen</summary><p className="journal-text">{entry.text}</p></details>}
               <div className="row" style={{ justifyContent: 'flex-start' }}>
                 <Link className="text-button" to={`/schrijven?datum=${entry.date}`}>Aanpassen</Link>
                 <ConfirmAction label={`Notitie van ${formatDay(entry.date)} verwijderen`} confirmMessage="Deze notitie verwijderen? Dit kan niet ongedaan worden gemaakt." onConfirm={() => onDelete(entry.id)}>

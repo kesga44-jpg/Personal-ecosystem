@@ -439,3 +439,45 @@ h1, .card-heading h2, .metric-value, .item-title, .empty-state strong, .field, .
 .list-item, .module-switcher { border-color: var(--border); }
 .progress-track { background: var(--surface-2); }
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) { .app-tile:hover { transform: none; } }
+
+/* EXPERIENCE: compact shell, readable task headings and consistent surface tokens. */
+.page-header { gap: 20px; }
+.page-header > div { flex: 1 1 auto; }
+.page-description { max-width: 65ch; }
+.module-link { min-height: 44px; }
+@media (max-width: 640px) {
+  .mobile-header { margin-bottom: 12px; }
+  .module-switcher-compact { margin-bottom: 18px; padding-bottom: 8px; scrollbar-width: thin; }
+  .module-switcher-compact .module-link:not(.active) { background: var(--surface-2); color: var(--text); }
+  .page-header { gap: 12px; margin-bottom: 20px; }
+  .page-header > div { width: 100%; }
+  .page-description { margin-top: 6px; }
+}
+
+.dashboard-index { border: 1px solid var(--border); border-radius: var(--radius-control, 10px); background: var(--surface); padding: 0 12px; }
+.dashboard-index > summary { cursor: pointer; min-height: 44px; padding: 12px 0; color: var(--text); font-weight: 600; }
+.dashboard-index > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.dashboard-index > nav { padding-bottom: 12px; }
+
+.mobile-home-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: var(--radius-control); text-decoration: none; }
+.mobile-home-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* EXP-12: consistent disclosure and toggle feedback, without motion dependency. */
+.card details > summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.card details > summary:focus-visible, .button[aria-pressed]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.button[aria-pressed='true']::before { content: '✓'; margin-inline-end: 6px; }
+@media (hover: hover) and (pointer: fine) { .card details > summary:hover { text-decoration: underline; } }
+@media (prefers-reduced-motion: reduce) { .card details > summary, .button[aria-pressed] { transition: none; } }
+
+/* EXP-14: keep card actions and form controls reachable on narrow displays. */
+@media (max-width: 640px) {
+  .card-heading { flex-wrap: wrap; align-items: flex-start; }
+  .card-heading > h2 { flex: 1 1 160px; }
+  .card-heading > :not(h2) { max-width: 100%; }
+  .widget-edit, .row-actions { flex-wrap: wrap; max-width: 100%; }
+  .widget-edit .button { min-width: 44px; }
+  .dashboard-actions .button { flex: 1 1 140px; white-space: normal; }
+  .form-grid > *, .field { min-width: 0; }
+  .field input:not([type='checkbox']):not([type='radio']), .field select, .field textarea { max-width: 100%; min-width: 0; }
+}

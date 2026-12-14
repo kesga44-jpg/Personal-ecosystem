@@ -328,14 +328,18 @@ function summarize(day: BodyDay): string {
 }
 
 function HistoryPage({ days, error, onDelete }: { days: BodyDay[]; error: string; onDelete: (id: string) => void }) {
+  const [month, setMonth] = useState('');
+  const months = [...new Set(days.map((day) => day.date.slice(0, 7)))].sort().reverse();
+  const visible = days.filter((day) => !month || day.date.startsWith(month + '-'));
   return (
     <div className="stack">
       {error && <ErrorBanner message={error} />}
       <PageHeader eyebrow="Lichaam" title="Geschiedenis" description="Al je registraties, nieuwste eerst." />
+      <Card><Field label="Maand"><select aria-label="Maand" value={month} onChange={(event) => setMonth(event.target.value)}><option value="">Alle maanden</option>{months.map((item) => <option key={item} value={item}>{item}</option>)}</select></Field><p role="status" className="item-subtitle">{visible.length} van {days.length} registraties</p></Card>
       <Card>
-        {days.length ? (
+        {visible.length ? (
           <div className="list">
-            {days.map((day) => (
+            {visible.map((day) => (
               <div className="list-item" key={day.id}>
                 <div>
                   <p className="item-title">{formatDay(day.date)}</p>
@@ -352,7 +356,7 @@ function HistoryPage({ days, error, onDelete }: { days: BodyDay[]; error: string
             ))}
           </div>
         ) : (
-          <EmptyState title="Nog geen registraties">Je eerste meting verschijnt hier.</EmptyState>
+          <EmptyState title={days.length ? "Geen registraties in deze maand" : "Nog geen registraties"}>{days.length ? "Kies een andere maand." : "Je eerste meting verschijnt hier."}</EmptyState>
         )}
       </Card>
     </div>

@@ -1011,11 +1011,14 @@ function RewardsPage({
   onDelete: (reward: Reward) => Promise<boolean>;
   error: string;
 }) {
+  const [affordableOnly, setAffordableOnly] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
   const [title, setTitle] = useState('');
   const [cost, setCost] = useState('50');
   const [formError, setFormError] = useState('');
   const available = availablePoints(earned, rewards);
+  const affordable = rewards.filter((reward) => available >= reward.cost);
+  const visibleRewards = affordableOnly ? affordable : rewards;
   const history = rewards
     .flatMap((reward) => reward.redemptions.map((redemption) => ({ ...redemption, title: reward.title })))
     .sort((a, b) => b.at.localeCompare(a.at));
@@ -1064,9 +1067,10 @@ function RewardsPage({
       </Card>
       <Card title="Mijn beloningen">
         {redeeming && <p role="status">Beloning wordt ingewisseld…</p>}
-        {rewards.length ? (
+        {rewards.length > 0 && <div className="chip-row"><Button variant="secondary" aria-pressed={affordableOnly} onClick={() => setAffordableOnly((value) => !value)}>Nu inwisselbaar ({affordable.length})</Button><span className="item-subtitle" role="status">{visibleRewards.length} van {rewards.length} beloningen</span></div>}
+        {visibleRewards.length ? (
           <div className="list">
-            {rewards.map((reward) => (
+            {visibleRewards.map((reward) => (
               <div className="list-row" key={reward.id}>
                 <div>
                   <strong>{reward.title}</strong>
@@ -1086,7 +1090,7 @@ function RewardsPage({
             ))}
           </div>
         ) : (
-          <EmptyState title="Nog geen beloningen">Bedenk iets wat je motiveert, zoals een avondje uit of een nieuw boek.</EmptyState>
+          <EmptyState title={rewards.length ? "Nog geen inwisselbare beloningen" : "Nog geen beloningen"}>{rewards.length ? "Zet het filter uit om je overige beloningen en voortgang te bekijken." : "Bedenk iets wat je motiveert, zoals een avondje uit of een nieuw boek."}</EmptyState>
         )}
       </Card>
       <Card title="Ingewisseld">
