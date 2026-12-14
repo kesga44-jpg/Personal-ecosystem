@@ -239,6 +239,8 @@ function ReviewWidget({ data, today }: { data: DashboardData; today: string }) {
           ))}
         </tbody>
       </table>
+      <div className="chip-row"><a className="chip" href={`/groei/evaluaties?week=${encodeURIComponent(last.start)}`}>Week evalueren in Groei</a><a className="chip" href="/sport/weekhistorie">Trainingshistorie</a></div>
+      <p className="item-subtitle">Je reflectie blijft in Groei. Er worden geen dashboardgegevens automatisch overgenomen.</p>
     </>
   );
 }
