@@ -41,6 +41,7 @@ export default function WidgetDashboard() {
   const [layout, setLayout] = useState<WidgetLayout>(() => readLayout());
   const [editing, setEditing] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [widgetQuery, setWidgetQuery] = useState('');
   const now = useMemo(() => new Date(), []);
   const today = localDateKey(now);
 
@@ -86,7 +87,7 @@ export default function WidgetDashboard() {
     apps: <AppsWidget shortcuts={data.shortcuts} />
   };
   const focusIds: WidgetId[] = ['today', 'groei', 'inspiration', 'apps'];
-  const visible = editing ? layout.order : layout.order.filter((id) => !layout.hidden.includes(id) && (!compact || focusIds.includes(id)));
+  const visible = editing ? layout.order.filter((id) => widgetLabels[id].toLocaleLowerCase('nl-NL').includes(widgetQuery.trim().toLocaleLowerCase('nl-NL'))) : layout.order.filter((id) => !layout.hidden.includes(id) && (!compact || focusIds.includes(id)));
 
   return (
     <div className="dashboard-page stack">
@@ -98,7 +99,7 @@ export default function WidgetDashboard() {
           <div className="dashboard-actions">
             {!editing && <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>{compact ? 'Alle widgets tonen' : 'Focusweergave'}</Button>}
             {editing && <Button variant="secondary" onClick={() => update(resetLayout())}>Standaardindeling</Button>}
-            <Button variant="secondary" onClick={() => setEditing((value) => !value)} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>
+            <Button variant="secondary" onClick={() => { setWidgetQuery(''); setEditing((value) => !value); }} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>
           </div>
         }
       />
@@ -106,6 +107,7 @@ export default function WidgetDashboard() {
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
       {compact && !editing && visible.length === 0 && <div role="status"><p>Geen focuswidgets zichtbaar in je huidige indeling.</p><Button variant="secondary" onClick={() => setCompact(false)}>Terug naar alle widgets</Button></div>}
       {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
+      {editing && <Card><Field label="Widget zoeken"><input type="search" value={widgetQuery} onChange={(event) => setWidgetQuery(event.target.value)} /></Field><p role="status" className="item-subtitle">{visible.length} van {layout.order.length} widgets. Wis de zoekterm om de volgorde aan te passen.</p>{widgetQuery && <Button variant="secondary" onClick={() => setWidgetQuery('')}>Zoekterm wissen</Button>}</Card>}
       <details className="dashboard-index" open={editing || undefined}>
         <summary>Snel naar een widget ({visible.filter((id) => !layout.hidden.includes(id)).length})</summary>
         <nav className="chip-row" aria-label="Dashboard snelnavigatie">
@@ -130,8 +132,8 @@ export default function WidgetDashboard() {
               action={
                 editing ? (
                   <div className="widget-edit">
-                    <Button variant="secondary" onClick={() => update(moveWidget(layout, id, -1))} disabled={index === 0} aria-label={`${widgetLabels[id]} omhoog`}>↑</Button>
-                    <Button variant="secondary" onClick={() => update(moveWidget(layout, id, 1))} disabled={index === visible.length - 1} aria-label={`${widgetLabels[id]} omlaag`}>↓</Button>
+                    <Button variant="secondary" onClick={() => update(moveWidget(layout, id, -1))} disabled={Boolean(widgetQuery.trim()) || index === 0} aria-label={`${widgetLabels[id]} omhoog`}>↑</Button>
+                    <Button variant="secondary" onClick={() => update(moveWidget(layout, id, 1))} disabled={Boolean(widgetQuery.trim()) || index === visible.length - 1} aria-label={`${widgetLabels[id]} omlaag`}>↓</Button>
                     <Button variant="secondary" onClick={() => update(toggleWidget(layout, id))} aria-pressed={!hidden}>{hidden ? 'Tonen' : 'Verbergen'}</Button>
                   </div>
                 ) : undefined
