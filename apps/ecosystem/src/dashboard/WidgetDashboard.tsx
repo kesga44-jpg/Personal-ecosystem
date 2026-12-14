@@ -106,7 +106,9 @@ export default function WidgetDashboard() {
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
       {compact && !editing && visible.length === 0 && <div role="status"><p>Geen focuswidgets zichtbaar in je huidige indeling.</p><Button variant="secondary" onClick={() => setCompact(false)}>Terug naar alle widgets</Button></div>}
       {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
-      <nav className="chip-row" aria-label="Dashboard snelnavigatie">
+      <details className="dashboard-index" open={editing || undefined}>
+        <summary>Snel naar een widget ({visible.filter((id) => !layout.hidden.includes(id)).length})</summary>
+        <nav className="chip-row" aria-label="Dashboard snelnavigatie">
         {visible.filter((id) => !layout.hidden.includes(id)).map((id) => (
           <button key={id} type="button" className="chip" onClick={() => {
             const target = document.getElementById(`dashboard-widget-${id}`);
@@ -114,7 +116,8 @@ export default function WidgetDashboard() {
             target?.scrollIntoView({ block: 'start' });
           }}>{widgetLabels[id]}</button>
         ))}
-      </nav>
+        </nav>
+      </details>
       {!loaded && <p role="status">{error ? 'Dashboardgegevens niet beschikbaar.' : 'Dashboardgegevens laden…'}</p>}
       <div className="widget-grid">
         {visible.map((id, index) => {
