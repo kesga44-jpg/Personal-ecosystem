@@ -60,7 +60,7 @@ Deze regels gelden in elke repository van het persoonlijke ecosysteem (Samen Thu
 3. Tests eerst of tegelijk. Draai de volledige testsuite van de repo vóór je klaar meldt:
    - Samen Thuis: `node --test *.test.js` (SQL-tests vereisen PostgreSQL en een niet-root-gebruiker)
    - Coach: `npm test`
-   - personal-ecosystem: `npm test` (alle workspaces) en `npm run test:db`
+   - personal-ecosystem: `npm test` (alle workspaces), `npm run test:auth`, `npm run test:p5:integration` en `npm run test:p5` (lokale testomgeving); daarnaast `npm run typecheck`, `npm run build:all`, `npm run check:dist` en `npm run test:e2e`. Zie `.github/workflows/ci.yml` voor de volledige CI-volgorde.
 4. Werk documentatie bij (minimaal `CHANGELOG.md`).
 5. Rapporteer eerlijk: wat is getest, wat niet, wat is aangenomen.
 

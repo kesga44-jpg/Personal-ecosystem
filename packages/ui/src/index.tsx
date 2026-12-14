@@ -41,7 +41,7 @@ export function AppFrame({
       <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Direct naar inhoud</a>
       <aside className="sidebar">
         <a className="brand" href="/">
-          <span className="brand-mark">{appMark}</span>
+          <span className="brand-mark" aria-hidden="true">{appMark}</span>
           <span>{appName}</span>
         </a>
         {moduleLinks.length > 0 && <ModuleSwitcher links={moduleLinks} />}
@@ -237,9 +237,9 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty = 'Nog geen
       <thead>
         <tr>
           {columns.map((item) => (
-            <th key={item.key} scope="col" aria-sort={sort?.key === item.key ? sort.direction : item.sortValue ? 'none' : undefined}>
+            <th key={item.key} scope="col" aria-sort={sort?.key === item.key ? sort.direction : undefined}>
               {item.sortValue ? (
-                <button type="button" className="data-table-sort" onClick={() => setSort({ key: item.key, direction: sort?.key === item.key && sort.direction === 'ascending' ? 'descending' : 'ascending' })}>
+                <button type="button" className="data-table-sort" title={`Sorteren op ${item.header}`} onClick={() => setSort({ key: item.key, direction: sort?.key === item.key && sort.direction === 'ascending' ? 'descending' : 'ascending' })}>
                   {item.header}
                 </button>
               ) : item.header}

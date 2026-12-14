@@ -1,5 +1,13 @@
 # Changelog
 
+## MASTERY — release candidate
+
+- Dashboard resource cleanup on failed opens and parallel reads (performance measurement pending).
+- Normal-build module navigation and native anchors; vault navigation retained.
+- Shared accessibility semantics and backup selection cancellation/reset.
+- Security source review, corrected maintenance commands and physical-device acceptance checklist.
+- CI, physical acceptance and live deployment verification remain release gates.
+
 ## AUTOPILOT
 
 - Dagbriefing, routinefilters en afgeronde acties opnieuw plannen met expliciete bevestiging.

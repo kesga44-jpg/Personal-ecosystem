@@ -1,5 +1,6 @@
 /** Gegevens voor het dashboard en de herinneringen: alleen samenvattingen (ADR 0020 § 2). */
 import { openLocalDatabase } from '@ecosystem/storage';
+import { openResources } from './openResources';
 import { databaseConfig as hubConfig } from '@ecosystem/hub/App';
 import { databaseConfig as sportConfig } from '@ecosystem/sportapp/App';
 import { databaseConfig as questConfig } from '@ecosystem/sidequest/App';
@@ -71,20 +72,21 @@ export function lastBackup(): string {
 
 /** Leest alleen samenvattingen uit de modules (ADR 0020 § 2); het dashboard schrijft nooit in andere modules. */
 export async function loadData(): Promise<DashboardData> {
-  const [hub, sport, quest, lichaam, dagboek, voeding, kracht, duur, groei, financien] = await Promise.all([
-    openLocalDatabase(hubConfig),
-    openLocalDatabase(sportConfig),
-    openLocalDatabase(questConfig),
-    openLocalDatabase(lichaamConfig),
-    openLocalDatabase(dagboekConfig),
-    openLocalDatabase(voedingConfig),
-    openLocalDatabase(krachtConfig),
-    openLocalDatabase(duurConfig),
-    openLocalDatabase(groeiConfig),
-    openLocalDatabase(financienConfig)
+  const [hub, sport, quest, lichaam, dagboek, voeding, kracht, duur, groei, financien] = await openResources([
+    () => openLocalDatabase(hubConfig),
+    () => openLocalDatabase(sportConfig),
+    () => openLocalDatabase(questConfig),
+    () => openLocalDatabase(lichaamConfig),
+    () => openLocalDatabase(dagboekConfig),
+    () => openLocalDatabase(voedingConfig),
+    () => openLocalDatabase(krachtConfig),
+    () => openLocalDatabase(duurConfig),
+    () => openLocalDatabase(groeiConfig),
+    () => openLocalDatabase(financienConfig)
   ]);
   try {
-    const [shortcuts, activities, quests, sportLink, bodyDays, journal, food, strength, endurance] = await Promise.all([
+    const today = todayKey();
+    const [shortcuts, activities, quests, sportLink, bodyDays, journal, food, strength, endurance, goals, actions, growthHabits, growthChecks, sources, insights, learningLog, transactions, budgets, categories, investmentPlans, nutritionPlans, plannedMeals] = await Promise.all([
       hub.list<Shortcut>('shortcuts'),
       sport.list<Activity>('activities'),
       quest.list<Quest>('quests'),
@@ -93,17 +95,20 @@ export async function loadData(): Promise<DashboardData> {
       dagboek.list<JournalEntry>('entries'),
       voeding.list<FoodEntry>('entries'),
       kracht.list<StrengthSession>('sessions'),
-      duur.list<EnduranceWorkout>('workouts')
-    ]);
-    const today = todayKey();
-    const [goals, actions, growthHabits, growthChecks, sources, insights, learningLog] = await Promise.all([
+      duur.list<EnduranceWorkout>('workouts'),
       groei.list<Goal>('goals'),
       groei.list<Action>('actions'),
       groei.list<GrowthHabit>('habits'),
       groei.list<GrowthCheck>('habitChecks'),
       groei.list<Source>('sources'),
       groei.list<Insight>('insights'),
-      groei.list<LearningLog>('learningLog')
+      groei.list<LearningLog>('learningLog'),
+      financien.list<Transaction>('transactions'),
+      financien.list<Budget>('budgets'),
+      financien.list<Category>('categories'),
+      financien.list<InvestmentPlan>('investmentPlans'),
+      voeding.list<NutritionPlan>('nutritionPlans'),
+      voeding.list<PlannedMeal>('plannedMeals')
     ]);
     const habits: Habit[] = growthHabits.map((habit) => ({
       id: habit.id,
@@ -113,14 +118,6 @@ export async function loadData(): Promise<DashboardData> {
       archived: habit.archived,
       createdAt: habit.createdAt
     }));
-    const [transactions, budgets, categories, investmentPlans, nutritionPlans, plannedMeals] = await Promise.all([
-      financien.list<Transaction>('transactions'),
-      financien.list<Budget>('budgets'),
-      financien.list<Category>('categories'),
-      financien.list<InvestmentPlan>('investmentPlans'),
-      voeding.list<NutritionPlan>('nutritionPlans'),
-      voeding.list<PlannedMeal>('plannedMeals')
-    ]);
     const summaries = {
       groei: groeiSummary({ goals, actions, habits: growthHabits, checks: growthChecks }, today),
       kennis: { ...kennisSummary({ sources, insights, log: learningLog }, today), insightsThisWeek: insightsThisWeek(insights, today) },
