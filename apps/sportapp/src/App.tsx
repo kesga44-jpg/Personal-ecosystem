@@ -628,6 +628,7 @@ function ActivitiesPage({
       {showForm && (
         <ActivityForm
           initial={editing}
+          activities={activities}
           onCancel={() => { setShowForm(false); setEditing(null); }}
           onSave={async (activity) => {
             const saved = await onSave(activity);
@@ -674,10 +675,12 @@ function ActivitiesPage({
 
 function ActivityForm({
   initial,
+  activities,
   onCancel,
   onSave
 }: {
   initial: Activity | null;
+  activities: Activity[];
   onCancel: () => void;
   onSave: (activity: Activity) => Promise<boolean>;
 }) {
@@ -714,6 +717,8 @@ function ActivityForm({
     };
     try {
       validateSportActivity(activity);
+      const possibleDuplicate = activities.some((existing) => existing.id !== activity.id && existing.type === activity.type && Math.abs(Date.parse(existing.startedAt) - Date.parse(activity.startedAt)) < 60_000 && existing.durationMinutes === activity.durationMinutes);
+      if (possibleDuplicate && !window.confirm('Er bestaat al een vergelijkbare activiteit met dezelfde startminuut en duur. Toch opslaan?')) return;
       if (await onSave(activity)) navigate('/activiteiten');
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Activiteit bevat ongeldige gegevens.');
