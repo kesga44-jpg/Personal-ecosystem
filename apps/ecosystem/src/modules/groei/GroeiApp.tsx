@@ -1107,7 +1107,7 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
           <ConceptNotice concept={concept} />
           <div className="form-grid">
             <Field label="Periode">
-              <select value={period} onChange={(event) => setPeriod(event.target.value as EvaluationPeriod)}>
+              <select aria-label="Periode" value={period} onChange={(event) => setPeriod(event.target.value as EvaluationPeriod)}>
                 {EVALUATION_PERIODS.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </Field>
