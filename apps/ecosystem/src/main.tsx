@@ -62,7 +62,7 @@ const lazyModules = Object.fromEntries(
 /**
  * P-6: de gegevenssleutel staat alleen in het geheugen (ADR 0031 § 2). In de kluisbuild wisselt een link
  * naar een andere module daarom binnen de pagina in plaats van met een herlaad; anders zou elke
- * modulewissel de kluis sluiten. De gewone build blijft volledige paginanavigatie gebruiken.
+ * modulewissel de kluis sluiten. De gewone build gebruikt volledige paginanavigatie bij modulewissels.
  */
 function useActiveModule(): ModuleId {
   const [active, setActive] = useState<ModuleId>(() => moduleForPath(window.location.pathname));
@@ -74,7 +74,9 @@ function useActiveModule(): ModuleId {
       const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
       const url = new URL(anchor.href, window.location.href);
-      if (url.origin !== window.location.origin || /^\/(manifests|icons|assets)\//.test(url.pathname)) return;
+      if (url.origin !== window.location.origin || /^\/(manifests|icons|assets|api)\//.test(url.pathname)) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return;
+      if (!VAULT_MODE && moduleForPath(url.pathname) !== moduleForPath(window.location.pathname)) return;
       event.preventDefault();
       window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
       // De router van de module luistert naar popstate; zo volgt hij ook een link binnen dezelfde module.
