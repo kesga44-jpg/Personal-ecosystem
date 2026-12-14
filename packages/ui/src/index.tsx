@@ -69,7 +69,7 @@ export function AppFrame({
       </aside>
       <main className="main-content" id="main-content" tabIndex={-1}>
         <header className="mobile-header">
-          <span className="brand-mark">{appMark}</span>
+          <a className="mobile-home-link" href="/" aria-label="Naar Personal Ecosystem dashboard"><span className="brand-mark" aria-hidden="true">{appMark}</span></a>
           <strong>{appName}</strong>
         </header>
         {moduleLinks.length > 0 && <ModuleSwitcher links={moduleLinks} compact />}
