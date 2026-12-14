@@ -663,6 +663,12 @@ function NutritionTrends({ entries, error }: { entries: FoodEntry[]; error: stri
       <PageHeader eyebrow="Voeding" title="Voedingstrends" description="Gemiddelden over dagen met registraties. Een geregistreerde dag is niet noodzakelijk volledig." />
       {error && <ErrorBanner message={error} />}
       <Card><Field label="Periode"><select aria-label="Periode" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={7}>7 dagen</option><option value={14}>14 dagen</option><option value={30}>30 dagen</option></select></Field></Card>
+      {!error && <Card title="Registratieoverzicht">
+        <p>{logged.length} van {period} dagen met minstens één voedingsregistratie ({Math.round(logged.length / period * 100)}%).</p>
+        <progress max={period} value={logged.length} aria-label="Dagen met voedingsregistraties" />
+        <p>{period - logged.length} dagen zonder registratie.</p>
+        <p className="item-subtitle">Bron: voedingsdagboek, {formatDay(dates[dates.length - 1])} t/m {formatDay(today)}. Vandaag kan nog onvolledig zijn. Dit percentage meet registratie, niet voedingskwaliteit of volledigheid.</p>
+      </Card>}
       {!error && (logged.length ? <>
         <p className="item-subtitle">{logged.length} van {period} dagen met registraties</p>
         <div className="grid grid-4">
