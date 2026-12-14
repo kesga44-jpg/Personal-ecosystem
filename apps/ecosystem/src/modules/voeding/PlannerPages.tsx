@@ -463,6 +463,8 @@ export function PlanPage({ data, run, database }: { data: PlannerData; run: Run;
         {average && <p className="item-subtitle">Gemiddeld over geplande dagen: {average.kcal} kcal en {average.protein} g eiwit.</p>}
       </Card>
       <Card title={`Planning voor ${formatDay(selected)}`}>
+        {selected <= todayKey() && <Link className="chip" to={`/?datum=${encodeURIComponent(selected)}`}>Bekijk geregistreerde voeding op deze dag</Link>}
+        <p className="item-subtitle">Geplande maaltijden zijn geen gegeten maaltijden. Alleen geregistreerde voeding telt mee in je dagboek.</p>
         <div className="row" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
           <StatusPill>{fmt(day.total.kcal, 'kcal')}</StatusPill>
           {targetCheck(day.total, plan.targets).map((check) => (

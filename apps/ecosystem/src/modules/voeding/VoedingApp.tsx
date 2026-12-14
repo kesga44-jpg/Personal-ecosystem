@@ -231,6 +231,7 @@ function DayPage({ entries, settings, error, onDelete }: { entries: FoodEntry[];
       />
       <SecondaryLinks />
       <Card><Field label="Registratiedatum"><input type="date" aria-label="Registratiedatum" value={date} max={today} onChange={(event) => { const next = event.target.value; if (isDateKey(next) && next <= today) { const query = new URLSearchParams(params); if (next === today) query.delete('datum'); else query.set('datum', next); navigate({ search: query.toString() }, { replace: true }); } }} /></Field>{date !== today && <Button variant="secondary" onClick={() => { const query = new URLSearchParams(params); query.delete('datum'); navigate({ search: query.toString() }, { replace: true }); }}>Terug naar vandaag</Button>}</Card>
+      <div className="chip-row"><button type="button" className="chip" onClick={() => navigate("/planning")}>Maaltijdplanning bekijken</button></div>
       {!dayEntries.length && <p role="status" className="notice">Geen registraties op deze dag. De onderstaande nullen betekenen niet dat je niets hebt gegeten.</p>}
       <div className="grid grid-4">
         <Card className="metric">

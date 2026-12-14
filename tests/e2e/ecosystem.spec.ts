@@ -254,7 +254,7 @@ test('widgetdashboard toont samenvattingen uit Sport en SIDEQUEST', async ({ pag
   await expect(sportWidget.locator('.widget-stat')).toContainText('35');
   await expect(sportWidget.getByRole('img', { name: /Beweegminuten per dag/ })).toBeVisible();
   await expect(page.getByText('Nog geen dagelijkse gewoontes')).toBeVisible();
-  await expect(page.getByText('35 min bewogen vandaag')).toBeVisible();
+  await expect(page.getByText('35 min geregistreerd in Sport vandaag')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Back-up' })).toBeVisible();
 });
 

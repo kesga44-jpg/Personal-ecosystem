@@ -765,6 +765,8 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
 
 function HabitsPage({ data, run }: { data: Data; run: Run }) {
   const today = todayKey();
+  const [params, setParams] = useSearchParams();
+  const selectedHabit = params.get('gewoonte');
   const [title, setTitle] = useState('');
   const [frequency, setFrequency] = useState<'dagelijks' | 'wekelijks'>('dagelijks');
   const [weeklyTarget, setWeeklyTarget] = useState('3');
@@ -797,11 +799,12 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
     }
   }
 
-  const list = data.habits.filter((habit) => habit.archived === showArchived);
+  const list = data.habits.filter((habit) => habit.archived === showArchived && (!selectedHabit || habit.id === selectedHabit));
 
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Gewoontes" description="Vink af wat je vandaag deed. Groei is eigenaar van gewoontes (K-A)." />
+      {selectedHabit && <Card title="Gewoonte uit SIDEQUEST"><p>{data.habits.find((habit) => habit.id === selectedHabit)?.title ?? "Deze gewoonte is niet meer beschikbaar."}</p><Button variant="secondary" onClick={() => setParams({})}>Alle gewoontes tonen</Button></Card>}
       <Card title="Nieuwe gewoonte">
         <form className="stack" noValidate onSubmit={(event) => void add(event)}>
           <ConceptNotice concept={concept} />
@@ -998,7 +1001,9 @@ function SkillEditor({ data, run, skill, onDone }: { data: Data; run: Run; skill
 
 function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
   const [period, setPeriod] = useState<EvaluationPeriod>('week');
-  const [periodStart, setPeriodStart] = useState(todayKey());
+  const [params] = useSearchParams();
+  const requestedWeek = params.get('week') ?? '';
+  const [periodStart, setPeriodStart] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(requestedWeek) && Number.isFinite(Date.parse(requestedWeek)) && new Date(requestedWeek).toISOString().slice(0, 10) === requestedWeek && requestedWeek <= todayKey() ? requestedWeek : todayKey());
   const [wentWell, setWentWell] = useState('');
   const [toImprove, setToImprove] = useState('');
   const [nextSteps, setNextSteps] = useState('');
@@ -1047,6 +1052,7 @@ function EvaluationsPage({ data, run }: { data: Data; run: Run }) {
   return (
     <div className="stack">
       <PageHeader eyebrow="Groei" title="Evaluaties" description="Kijk terug per week, maand, kwartaal of jaar." />
+      {requestedWeek && <p className="item-subtitle">Controleer de begindatum voordat je je weekevaluatie opslaat. Een eerder opgeslagen concept kan je invoer herstellen.</p>}
       <Card title="Nieuwe evaluatie">
         <form className="stack" noValidate onSubmit={(event) => void submit(event)}>
           <ConceptNotice concept={concept} />
@@ -1129,9 +1135,10 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
   useEffect(() => {
     let active = true;
     setIncomeError('');
+    setIncomeByMonth(null);
     void loadIncomeByMonth(monthsKey.split(','))
       .then((result) => active && setIncomeByMonth(result))
-      .catch(() => { if (active) { setIncomeByMonth({}); setIncomeError('Het inkomen uit Financiën kon niet worden gelezen.'); } });
+      .catch(() => { if (active) { setIncomeByMonth(null); setIncomeError('Het inkomen uit Financiën kon niet worden gelezen.'); } });
     return () => { active = false; };
   }, [monthsKey, data.tenTen]);
   const income = tenTenIncome(existing?.incomeCents ?? 0, incomeByMonth?.[month] ?? 0);
@@ -1154,6 +1161,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
     event.preventDefault();
     setFormError('');
     try {
+      if (incomeError) throw new Error(incomeError);
       if (incomeByMonth === null) throw new Error('Het inkomen uit Financiën wordt nog geladen.');
       const record: TenTenMonth = { id: month, incomeCents: income.cents, othersCents: parseEuros(others), developmentCents: parseEuros(development), note: note.trim(), updatedAt: nowIso() };
       validateTenTen(record);
@@ -1192,7 +1200,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
             <div>
               <p className="item-title">Inkomen uit Financiën</p>
               <p className="item-subtitle" role="status">
-                {incomeByMonth === null
+                {incomeError ? 'Inkomen niet beschikbaar.' : incomeByMonth === null
                   ? 'Laden…'
                   : income.source === 'financien'
                     ? formatEuros(income.cents)
@@ -1200,7 +1208,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
                       ? `Geen inkomsten in Financiën; eerder zelf ingevuld: ${formatEuros(income.cents)}`
                       : 'Geen werkelijke inkomsten in Financiën voor deze maand.'}
               </p>
-              <a className="text-button" href="/financien/transacties?nieuw=1">Inkomsten boeken in Financiën</a>
+              <a className="text-button" href={`/financien/transacties?nieuw=1&maand=${encodeURIComponent(month)}`}>Inkomsten boeken in Financiën</a>
             </div>
             <Field label="Anderen helpen (€)">
               <input inputMode="decimal" value={others} onChange={(event) => setOthers(event.target.value)} />
@@ -1215,7 +1223,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
           {incomeError && <ErrorBanner message={incomeError} />}
           {formError && <ErrorBanner message={formError} />}
           <div className="form-actions">
-            <Button type="submit">Maand opslaan</Button>
+            <Button type="submit" disabled={incomeByMonth === null || !!incomeError}>Maand opslaan</Button>
           </div>
         </form>
         {data.tenTen.length > 0 && (
@@ -1235,7 +1243,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
                 const result = tenTenResult({ ...item, incomeCents: rowIncome.cents });
                 return (
                   <tr key={item.id}>
-                    <th scope="row">{item.id}</th>
+                    <th scope="row"><button type="button" className="text-button" onClick={() => setMonth(item.id)}>{item.id}</button></th>
                     <td>{formatEuros(rowIncome.cents)}{rowIncome.source === 'handmatig' ? ' (zelf ingevuld)' : ''}</td>
                     <td>{formatEuros(item.othersCents)} {result.othersPct !== null && <StatusPill tone={result.othersReached ? 'good' : 'warning'}>{result.othersPct.toLocaleString('nl-NL')}%</StatusPill>}</td>
                     <td>{formatEuros(item.developmentCents)} {result.developmentPct !== null && <StatusPill tone={result.developmentReached ? 'good' : 'warning'}>{result.developmentPct.toLocaleString('nl-NL')}%</StatusPill>}</td>
