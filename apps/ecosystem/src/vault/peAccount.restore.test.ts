@@ -62,3 +62,28 @@ describe('PE peer session revalidation', () => {
     }
   });
 });
+
+describe('expired PE restart', () => {
+  it.each(['test-user', 'another'])('checks the refreshed user %s before granting access', async (id) => {
+    verify.mockReset();
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const fresh = { data: { session: { user: { id }, access_token: 'fresh', expires_at: expiresAt } }, error: null };
+    const getSession = vi.fn().mockResolvedValueOnce({
+      data: { session: { user: { id: 'test-user' }, access_token: 'old', expires_at: 1 } }, error: null
+    }).mockResolvedValue(fresh);
+    const refreshSession = vi.fn().mockResolvedValue(fresh);
+    verify.mockResolvedValue({ userId: id, sessionId: 'original', assurance: 'aal2', expiresAt });
+    const account = new PeAccount({ auth: { getSession, refreshSession } } as unknown as SupabaseClient, true);
+    const restored = await account.restoreSession();
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    if (id === 'test-user') {
+      expect(restored).toEqual({ userId: id, expiresAt });
+      expect(verify).toHaveBeenCalledWith('fresh');
+      expect(account.continuityId).toBe('original');
+    } else {
+      expect(restored).toBeNull();
+      expect(account.continuityId).toBeUndefined();
+      expect(verify).not.toHaveBeenCalled();
+    }
+  });
+});

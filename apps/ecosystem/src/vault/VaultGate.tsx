@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
-import { remember, recall, forget } from './continuity';
+import { remember, recall, forget, touch } from './localData';
 import { useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
@@ -52,6 +52,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   const binding = useCallback((vault: VaultRecord) => userId && continuityId
     ? JSON.stringify([userId, continuityId, vault]) : '', [userId, continuityId]);
   const consumeLoginKey = useLoginKey();
+  const activityId = useRef<string | undefined>(undefined);
   const lifetime = useRef(0);
   const attemptedLoginUnlock = useRef(false);
   const [phase, setPhase] = useState<Phase>({ name: 'starting' });
@@ -88,7 +89,10 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     prepareToLock: async () => {
       await savePendingInput();
       await sealedValues.current?.flush();
-      if (continuityId) await forget();
+      if (continuityId) {
+        activityId.current = undefined;
+        await forget().catch(() => undefined);
+      }
     },
     clearDecryptedState: () => {
       installDatabaseOpener(null);
@@ -110,6 +114,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
       if (now - last < 1000) return;
       last = now;
       session.recordActivity();
+      if (activityId.current) touch(activityId.current);
     };
     const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     for (const event of events) window.addEventListener(event, onActivity, { passive: true });
@@ -143,7 +148,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     const counts = await plaintextRecordCounts(configs);
     if (!session.isUnlocked) return;
     if (binding(vault)) {
-      await remember(binding(vault), session.getKey()).catch(() => undefined);
+      activityId.current = await remember(binding(vault), session.getKey()).catch(() => undefined);
       if (!session.isUnlocked) return;
     }
     attemptedLoginUnlock.current = true;

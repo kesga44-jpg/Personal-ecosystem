@@ -1,3 +1,5 @@
+import { VaultGate } from './VaultGate';
+import { remember, forget } from './localData';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountGate, useVerifiedAccountId, useLoginKey } from './AccountGate';
@@ -177,3 +179,34 @@ describe('createPeAccountFromEnv', () => {
     expect(createPeAccountFromEnv({ VITE_PE_AUTH_URL: 'https://example.invalid', VITE_PE_AUTH_KEY: 'sb_publishable_abc' })).not.toBeNull();
   });
 });
+
+it('reopens the bound vault after restart and respects a manual lock on the next restart', async () => {
+  const { vault, dek } = await createVault('synthetic-password-for-test');
+  const account = {
+    ...fakeAccount(),
+    continuityId: 'original',
+    restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
+  };
+  const open = () => render(<AccountGate account={account}><VaultGate><p>PE inhoud</p></VaultGate></AccountGate>);
+  try {
+    saveVaultRecord(vault);
+    bindVaultOwner('synthetic');
+    await remember(JSON.stringify(['synthetic', 'original', vault]), dek);
+    const first = open();
+    await screen.findByText('PE inhoud', {}, { timeout: 5000 });
+    first.unmount();
+    const second = open();
+    await screen.findByText('PE inhoud', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Vergrendelen' }));
+    await screen.findByText('Kluis openen');
+    second.unmount();
+    open();
+    await screen.findByText('Kluis openen');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Openen' })).toBeTruthy());
+    expect(screen.queryByText('PE inhoud')).toBeNull();
+  } finally {
+    cleanup();
+    await forget();
+    localStorage.clear();
+  }
+}, 20000);

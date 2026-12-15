@@ -78,7 +78,7 @@ export function PeLogin({ account, onVerified }: {
         }
       } else {
         await account.signIn(credentials);
-        if (alive.current && import.meta.env.VITE_PE_AUTH_PERSIST_SESSION === '1') {
+        if (alive.current && (import.meta.env.VITE_PE_AUTH_PERSIST_SESSION ?? '1') === '1') {
           preparedRecord.current = null;
           try {
             const owner = loadVaultOwner();

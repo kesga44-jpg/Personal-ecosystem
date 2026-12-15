@@ -1,10 +1,9 @@
-import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
-import { forget, recall, remember } from './continuity';
+import { forget, recall, remember, touch } from './localData';
 
 it('restores a non-exportable PE key only within its binding and idle window', async () => {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  await remember('owner/session/vault', key);
+  const id = await remember('owner/session/vault', key);
   const restored = await recall('owner/session/vault', 15);
   expect(restored?.extractable).toBe(false);
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -13,5 +12,6 @@ it('restores a non-exportable PE key only within its binding and idle window', a
   expect(await recall('owner/other/vault', 15)).toBeUndefined();
   expect(await recall('owner/session/vault', 0)).toBeUndefined();
   await forget();
+  touch(id!);
   expect(await recall('owner/session/vault', 15)).toBeUndefined();
 });
