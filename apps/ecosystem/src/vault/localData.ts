@@ -58,7 +58,8 @@ export const PERSONAL_ECOSYSTEM_LOCAL_STORAGE_KEYS = [
   ...SEALABLE_LOCAL_VALUE_KEYS,
   ...SEALABLE_LOCAL_VALUE_KEYS.map((key) => `${SEALED_VALUE_PREFIX}${key}`),
   'personal-ecosystem.vault.record',
-  'personal-ecosystem.vault.settings'
+  'personal-ecosystem.vault.settings',
+  'personal-ecosystem.vault.owner'
 ] as const;
 
 export interface LocalDataDeletionAdapters {
@@ -343,4 +344,21 @@ export async function openSealedValues(getKey: () => CryptoKey, storage: Pick<St
       }
     }
   };
+}
+
+
+/** Local ownership marker; not a substitute for cryptographic unlock or server authorization. */
+export const VAULT_OWNER_KEY = 'personal-ecosystem.vault.owner';
+
+export function loadVaultOwner(storage: Pick<Storage, 'getItem'> = globalThis.localStorage): string | null {
+  return storage.getItem(VAULT_OWNER_KEY);
+}
+
+/** Call only after verified account access and successful vault unlock. */
+export function bindVaultOwner(userId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = globalThis.localStorage): void {
+  if (!userId.trim()) throw new Error('De accountidentiteit ontbreekt.');
+  const owner = loadVaultOwner(storage);
+  if (owner !== null && owner !== userId) throw new Error('Deze lokale kluis hoort bij een ander account.');
+  storage.setItem(VAULT_OWNER_KEY, userId);
+  if (loadVaultOwner(storage) !== userId) throw new Error('De kluiseigenaar kon niet worden opgeslagen.');
 }
