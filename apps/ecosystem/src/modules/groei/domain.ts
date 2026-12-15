@@ -29,6 +29,7 @@ interface Base {
 }
 
 export interface Goal extends Base {
+  image?: string;
   title: string;
   description: string;
   /** Subdoel van een ander doel, of null. */
@@ -68,6 +69,7 @@ export interface HabitCheck {
 }
 
 export interface Action extends Base {
+  inbox?: boolean;
   title: string;
   notes: string;
   status: ActionStatus;
@@ -101,7 +103,23 @@ export interface TenTenMonth {
   updatedAt: string;
 }
 
+export interface LifePreferences {
+  mode: 'Normaal' | 'Rust' | 'Druk' | 'Review';
+  morningEnd: number;
+  evening: number;
+  reviewDay: number;
+  minutes: number;
+  suggestions: boolean;
+  insights: boolean;
+  selection: string;
+  day: string;
+  ignored: string[];
+  steps: Record<string, string[]>;
+  disabled: string[];
+}
+
 export interface GrowthSettings {
+  life?: LifePreferences;
   id: 'ugs';
   /** Vrij tekstveld "Betekenis" voor het onderdeel 35, zonder vooraf ingevulde uitleg. */
   meaning35: string;
@@ -170,6 +188,7 @@ function optionalDate(value: unknown, what: string): void {
 export function validateGoal(value: unknown): asserts value is Goal {
   const r = obj(value, 'doel');
   base(r, 'Doel');
+  if (r.image !== undefined && (typeof r.image !== 'string' || r.image.length > 180000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(r.image))) fail('Ongeldige afbeelding.');
   title(r.title, 'Doel');
   text(r.description, 'Doel');
   text(r.measure, 'Doel');
@@ -208,6 +227,7 @@ export function validateHabitCheck(value: unknown): asserts value is HabitCheck 
 export function validateAction(value: unknown): asserts value is Action {
   const r = obj(value, 'actie');
   base(r, 'Actie');
+  if (r.inbox !== undefined && typeof r.inbox !== 'boolean') fail('Ongeldige inboxstatus.');
   title(r.title, 'Actie');
   text(r.notes, 'Actie');
   oneOf(r.status, ACTION_STATUSES, 'Actie');
@@ -244,6 +264,17 @@ export function validateTenTen(value: unknown): asserts value is TenTenMonth {
 export function validateSettings(value: unknown): asserts value is GrowthSettings {
   const r = obj(value, 'instelling');
   if (r.id !== 'ugs') fail('Groei: onbekende instelling.');
+  if (r.life !== undefined) {
+    const p = obj(r.life, 'Voorkeuren');
+    const list = (v: unknown) => Array.isArray(v) && v.length <= 100 && v.every(i => typeof i === 'string' && i.length <= 250);
+    const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+    if (!['Normaal','Rust','Druk','Review'].includes(String(p.mode)) || typeof p.mode !== 'string' ||
+      !int(p.minutes, 0, 1440) || !int(p.reviewDay, 0, 6) || !int(p.morningEnd, 1, 15) || !int(p.evening, 16, 23) ||
+      typeof p.suggestions !== 'boolean' || typeof p.insights !== 'boolean' ||
+      typeof p.selection !== 'string' || p.selection.length > 250 || !isDateKey(p.day) ||
+      !list(p.ignored) || !list(p.disabled) || !p.steps || typeof p.steps !== 'object' || Array.isArray(p.steps) ||
+      Object.keys(p.steps).length > 400 || Object.entries(p.steps).some(([k,v]) => !/^[0-9-]{10}:[0-5]$/.test(k) || !list(v))) fail('Ongeldige voorkeuren voor vandaag.');
+  }
   text(r.meaning35, 'Betekenis van 35');
   if (typeof r.updatedAt !== 'string' || !Number.isFinite(Date.parse(r.updatedAt))) fail('Groei: ongeldig tijdstip.');
 }

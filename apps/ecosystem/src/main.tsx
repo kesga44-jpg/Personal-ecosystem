@@ -2,6 +2,8 @@ import { StrictMode, Suspense, lazy, useEffect, useState, type ComponentType } f
 import { createRoot } from 'react-dom/client';
 import '@ecosystem/ui/styles.css';
 import '@ecosystem/hub/theme.css';
+import './life.css';
+import { Capture } from './Capture';
 import { captureGlobalErrors, createLogger } from '@ecosystem/core';
 import { ErrorBoundary, LoadingState, type ModuleLink } from '@ecosystem/ui';
 import { moduleForPath, moduleLinksFor, type ModuleId } from './modules';
@@ -121,7 +123,7 @@ function Shell() {
   const links = moduleLinksFor(active).map((link) =>
     link.href === '/' && count > 0 ? { ...link, badge: count, badgeLabel: `${count} ${count === 1 ? 'herinnering' : 'herinneringen'}` } : link
   );
-  return <ActiveModule key={active} links={links} />;
+  return <><Capture/><ActiveModule key={active} links={links} /></>;
 }
 
 function RestoreRecoveryGate({ children }: { children: React.ReactNode }) {

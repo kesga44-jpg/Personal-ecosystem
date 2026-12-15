@@ -73,7 +73,13 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
         setRestart((value) => value + 1);
       }
     };
-    const expiry = window.setTimeout(checkExpiry, Math.max(0, remaining));
+    const expire = () => {
+      if (!active) return;
+      const left = verified.expiresAt * 1000 - Date.now();
+      if (left > 0) expiry = window.setTimeout(expire, left);
+      else checkExpiry();
+    };
+    let expiry = window.setTimeout(expire, Math.max(0, remaining));
     document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('pageshow', checkExpiry);
     window.addEventListener('focus', checkExpiry);

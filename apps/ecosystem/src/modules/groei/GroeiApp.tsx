@@ -171,6 +171,13 @@ function GroeiRoutes({ links }: { links: ModuleLink[] }) {
     };
   }, []);
 
+  useEffect(()=>{
+    if(!database) return;
+    const captured=()=>void refresh(database).catch(()=>setError('Acties laden mislukt.'));
+    window.addEventListener('pe-captured',captured);
+    return ()=>window.removeEventListener('pe-captured',captured);
+  },[database]);
+
   const run: Run = async (action) => {
     if (!database) {
       setError('Lokale opslag is niet beschikbaar.');
@@ -323,6 +330,7 @@ function OverviewPage({ data, run }: { data: Data; run: Run }) {
 // ——— Doelen ———
 
 interface GoalForm {
+  image: string;
   title: string;
   description: string;
   parentId: string;
@@ -335,6 +343,7 @@ interface GoalForm {
 
 function goalForm(goal?: Goal, parentId = ''): GoalForm {
   return {
+    image: goal?.image ?? '',
     title: goal?.title ?? '',
     description: goal?.description ?? '',
     parentId: goal?.parentId ?? parentId,
@@ -372,6 +381,8 @@ function GoalEditor({ data, run, goal, parentId, onDone }: { data: Data; run: Ru
         createdAt: goal?.createdAt ?? now,
         updatedAt: now
       };
+      if (form.image) next.image = form.image;
+      else delete next.image;
       validateGoal(next);
       if (findGoalCycle([...data.goals.filter((item) => item.id !== next.id), next])) throw new Error('Dit subdoel zou naar zichzelf terugverwijzen.');
       if (await run((db) => db.put('goals', next))) {
@@ -416,8 +427,21 @@ function GoalEditor({ data, run, goal, parentId, onDone }: { data: Data; run: Ru
           <input value={form.measure} onChange={(event) => set('measure', event.target.value)} />
         </Field>
         <Field label="Omschrijving">
-          <textarea value={form.description} onChange={(event) => set('description', event.target.value)} />
+          <textarea placeholder="Visie, waarden en gewenste ontwikkeling" value={form.description} onChange={(event) => set('description', event.target.value)} />
         </Field>
+        <Field label="Visionboard · afbeelding tot 125 kB">
+          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event=>{
+            const file=event.target.files?.[0];
+            if (!file) return;
+            if (file.size>125000) { setFormError('Kies een afbeelding tot 125 kB.'); return; }
+            const reader=new FileReader();
+            reader.onload=()=>set('image',String(reader.result));
+            reader.onerror=()=>setFormError('Afbeelding lezen mislukt.');
+            reader.readAsDataURL(file);
+          }}/>
+        </Field>
+        {form.image && <Button type="button" variant="secondary" onClick={()=>set('image','')}>Afbeelding verwijderen</Button>}
+
         {formError && <ErrorBanner message={formError} />}
         <div className="form-actions">
           <Button type="button" variant="secondary" onClick={onDone}>Annuleren</Button>
@@ -635,6 +659,7 @@ function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: 
       const now = nowIso();
       const next: Action = {
         ...(action ?? {}),
+        inbox: false,
         id: action?.id ?? newId(),
         title: title.trim(),
         notes: notes.trim(),
@@ -690,6 +715,7 @@ function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: 
           </Field>
         </div>
         <Field label="Notities">
+          {!notes && <button type="button" className="text-button" onClick={() => setNotes(['Hypothese','Meetpunt','Startdatum','Dagelijkse observaties (zie Dagboek)','Resultaat','Reflectie','Persoonlijke conclusie','Vervolgactie'].map(label => label + ' — ').join('\n'))}>Experiment voorbereiden</button>}
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
         {formError && <ErrorBanner message={formError} />}
@@ -1201,7 +1227,7 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
   async function saveMeaning(event: FormEvent) {
     event.preventDefault();
     setSaved('');
-    const settings: GrowthSettings = { id: 'ugs', meaning35: meaning, updatedAt: nowIso() };
+    const settings: GrowthSettings = { ...data.settings, id: 'ugs', meaning35: meaning, updatedAt: nowIso() };
     validateSettings(settings);
     if (await run((db) => db.put('settings', settings))) setSaved('Betekenis opgeslagen.');
   }
@@ -1326,6 +1352,8 @@ function VisionPage({ goals, actions }: { goals: Goal[]; actions: Action[] }) {
           <div className="grid grid-2">
             {filterGoals(active.filter((goal) => goal.area.trim() === area), { sort: 'streefdatum' }).map((goal) => (
               <Card key={goal.id} title={goal.title}>
+                {goal.image && <img loading="lazy" src={goal.image} alt="" style={{width:'100%',maxHeight:220,objectFit:'cover',borderRadius:12}} />}
+                {goal.parentId && <Link to={'/doelen/'+encodeURIComponent(goal.parentId)}>{goals.find(g=>g.id===goal.parentId)?.title}</Link>}
                 {goal.description && <details><summary>Waarom dit doel?</summary><p style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{goal.description}</p></details>}
                 {goal.parentId && <p className="item-subtitle">Subdoel van <GoalRef goals={goals} id={goal.parentId} /></p>}
                 <p className="item-subtitle">Streefdatum: {formatDate(goal.targetDate)}</p>

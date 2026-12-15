@@ -28,6 +28,14 @@ import { datesOnly, enduranceTotalsOnly } from './projections';
 import { readLocalValue } from '../localValues';
 
 export interface DashboardData {
+  dayPlan?: {
+    due: number;
+    stale: number;
+    upcoming: number;
+    inbox: string[];
+    plans: { date: string; minutes: number }[];
+    milestones: { date: string; source: string; href: string }[];
+  };
   activities: Activity[];
   habits: Habit[];
   checks: HabitCheck[];
@@ -86,7 +94,7 @@ export async function loadData(): Promise<DashboardData> {
   ]);
   try {
     const today = todayKey();
-    const [shortcuts, activities, quests, sportLink, bodyDays, journal, food, strength, endurance, goals, actions, growthHabits, growthChecks, sources, insights, learningLog, transactions, budgets, categories, investmentPlans, nutritionPlans, plannedMeals] = await Promise.all([
+    const [shortcuts, activities, quests, sportLink, bodyDays, journal, food, strength, endurance, goals, actions, growthHabits, growthChecks, sources, insights, learningLog, transactions, budgets, categories, investmentPlans, nutritionPlans, plannedMeals, planning] = await Promise.all([
       hub.list<Shortcut>('shortcuts'),
       sport.list<Activity>('activities'),
       quest.list<Quest>('quests'),
@@ -108,7 +116,8 @@ export async function loadData(): Promise<DashboardData> {
       financien.list<Category>('categories'),
       financien.list<InvestmentPlan>('investmentPlans'),
       voeding.list<NutritionPlan>('nutritionPlans'),
-      voeding.list<PlannedMeal>('plannedMeals')
+      voeding.list<PlannedMeal>('plannedMeals'),
+      sport.list<{kind:string;date:string;minutes:number}>('planning')
     ]);
     const habits: Habit[] = growthHabits.map((habit) => ({
       id: habit.id,
@@ -124,7 +133,23 @@ export async function loadData(): Promise<DashboardData> {
       financien: financienSummary({ transactions, budgets, categories, plans: investmentPlans }, today),
       maaltijden: plannedTodaySummary(nutritionPlans, plannedMeals, food as { plannedMealId?: string }[], today)
     };
-    return { activities, habits, checks: growthChecks, quests, sportLink, shortcuts, lichaamDates: datesOnly(bodyDays), dagboekDates: datesOnly(journal), voedingDates: datesOnly(food), krachtDates: datesOnly(strength), duurTotals: enduranceTotalsOnly(endurance), ...summaries };
+    const cutoff = new Date(today+'T12:00:00');
+    cutoff.setDate(cutoff.getDate()-14);
+    const soon = new Date(today+'T12:00:00');
+    soon.setDate(soon.getDate()+7);
+    const open = actions.filter(a=>a.status!=='klaar');
+    const dayPlan = {
+      due: open.filter(a=>a.dueDate===today).length,
+      inbox: open.filter(a=>a.inbox).map(a=>a.id),
+      stale: goals.filter(g=>g.status==='actief' && Date.parse(g.updatedAt)<cutoff.getTime()).length,
+      upcoming: goals.filter(g=>g.status==='actief' && g.targetDate && Date.parse(g.targetDate+'T00:00:00')<=soon.getTime()).length,
+      plans: planning.filter(p=>p.kind==='plan' && p.date>=today && Date.parse(p.date+'T00:00:00')<=soon.getTime()).map(({date,minutes})=>({date,minutes})),
+      milestones: [
+        ...actions.filter(a=>a.status==='klaar' && a.doneAt).map(a=>({date:a.doneAt!,source:'Actie afgerond',href:'/groei/acties'})),
+        ...sources.filter(s=>s.finishedAt).map(s=>({date:s.finishedAt!.slice(0,10),source:'Bron afgerond',href:'/kennis'}))
+      ]
+    };
+    return { dayPlan, activities, habits, checks: growthChecks, quests, sportLink, shortcuts, lichaamDates: datesOnly(bodyDays), dagboekDates: datesOnly(journal), voedingDates: datesOnly(food), krachtDates: datesOnly(strength), duurTotals: enduranceTotalsOnly(endurance), ...summaries };
   } finally {
     hub.close();
     sport.close();
