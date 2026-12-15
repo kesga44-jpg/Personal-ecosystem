@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
+import { useVerifiedAccountId } from './AccountGate';
+import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
 import { endLogoutBarrier, resumeInterruptedLogout } from './lifecycle';
 import { encryptedOpener, exportPlaintextBackup, migrateModulesToEncrypted, plaintextRecordCounts, defaultOpeners, type ModuleMigrationReport } from './encryptedModules';
@@ -44,6 +46,7 @@ function message(cause: unknown): string {
 }
 
 export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut?: () => Promise<void> }>) {
+  const userId = useVerifiedAccountId();
   const [phase, setPhase] = useState<Phase>({ name: 'starting' });
   const [showAccount, setShowAccount] = useState(false);
   const barrier = useMemo(() => browserLogoutBarrier(), []);
@@ -57,12 +60,14 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     })
       .then(() => {
         if (!alive) return;
+        const owner = loadVaultOwner();
+        if (owner !== null && owner !== userId) throw new Error('Deze lokale kluis hoort bij een ander account.');
         const vault = loadVaultRecord();
         setPhase(vault ? { name: 'locked', vault } : { name: 'setup' });
       })
       .catch((cause: unknown) => { if (alive) setError(message(cause)); });
     return () => { alive = false; };
-  }, [barrier]);
+  }, [barrier, userId]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [lockFailure, setLockFailure] = useState('');
@@ -117,6 +122,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
 
   /** Na openen: alle modules op versleutelde opslag; eerst overzetten als er nog onversleutelde records zijn. */
   const opened = useCallback(async (vault: VaultRecord) => {
+    if (userId) {
+      try { bindVaultOwner(userId); } catch (cause) { session.revoke(); throw cause; }
+    }
     // Na een afgeronde afmelding mogen schrijven en sync pas weer na een nieuwe, geopende kluis.
     if (barrier.read() === 'cleared') endLogoutBarrier(barrier);
     installDatabaseOpener(encryptedOpener({ getKey: () => session.getKey() }));
@@ -127,7 +135,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     const counts = await plaintextRecordCounts(configs);
     if (!session.isUnlocked) return;
     setPhase(totalOf(counts) > 0 ? { name: 'migrate', vault, counts, backedUp: false, reports: null } : { name: 'unlocked', vault });
-  }, [session, barrier]);
+  }, [session, barrier, userId]);
 
   useEffect(() => {
     installLocalValueBackend(lockedValues);
@@ -200,7 +208,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   }
 
   if (phase.name === 'starting') {
-    return <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}><p role="status">Kluis voorbereiden…</p>{error && <ErrorBanner message={error} />}</main>;
+    return <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}><p role="status">Kluis voorbereiden…</p>{error && <ErrorBanner message={error} />}{onSignOut && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onSignOut)}>Uitloggen</Button>}</main>;
   }
 
   return (
