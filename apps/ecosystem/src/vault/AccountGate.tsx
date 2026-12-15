@@ -33,18 +33,18 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account]);
 
   useEffect(() => {
-    if (!verified || verified.account !== account || !account.refreshSession) return;
+    if (!verified || verified.account !== account) return;
     let active = true;
-    const refresh = account.refreshSession.bind(account);
+    const refresh = account.refreshSession?.bind(account);
     const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
-    const timer = window.setTimeout(() => {
+    const timer = refresh ? window.setTimeout(() => {
       void refresh().then(
         (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
         () => { if (active) { loginKey.current = undefined; setVerified(null); } }
       );
-    }, delay);
-    const expiry = window.setTimeout(() => { if (active) setVerified(null); }, Math.max(0, verified.expiresAt * 1000 - Date.now()));
-    return () => { active = false; window.clearTimeout(timer); window.clearTimeout(expiry); };
+    }, delay) : undefined;
+    const expiry = window.setTimeout(() => { if (active) { active = false; loginKey.current = undefined; setVerified(null); } }, Math.max(0, verified.expiresAt * 1000 - Date.now()));
+    return () => { active = false; if (timer !== undefined) window.clearTimeout(timer); window.clearTimeout(expiry); };
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
