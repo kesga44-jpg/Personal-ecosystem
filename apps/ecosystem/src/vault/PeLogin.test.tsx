@@ -15,6 +15,22 @@ function fakeAccount() {
 }
 
 describe('PE-aanmeldscherm', () => {
+  it('annuleert de verificatie en meldt het gedeeltelijk aangemelde account af', async () => {
+    const account = { ...fakeAccount(), signOut: vi.fn(async () => {}) };
+    account.factors.mockResolvedValue([{ id: 'factor', name: 'Telefoon' }]);
+    const onVerified = vi.fn();
+    render(<PeLogin account={account} onVerified={onVerified} />);
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
+    fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await screen.findByLabelText('Zescijferige code');
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar inloggen' }));
+    await screen.findByRole('button', { name: 'Inloggen' });
+    expect(account.signOut).toHaveBeenCalledTimes(1);
+    expect(onVerified).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('Accountwachtwoord') as HTMLInputElement).value).toBe('');
+  });
+
   it('toont instelsleutel alleen tijdens TOTP-instelling en geeft pas toegang na controle', async () => {
     const account = fakeAccount();
     const onVerified = vi.fn();
