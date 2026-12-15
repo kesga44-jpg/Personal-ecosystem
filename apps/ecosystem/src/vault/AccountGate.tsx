@@ -44,7 +44,24 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
       );
     }, delay) : undefined;
     const expiry = window.setTimeout(() => { if (active) { active = false; loginKey.current = undefined; setVerified(null); } }, Math.max(0, verified.expiresAt * 1000 - Date.now()));
-    return () => { active = false; if (timer !== undefined) window.clearTimeout(timer); window.clearTimeout(expiry); };
+    const checkExpiry = () => {
+      if (active && Date.now() >= verified.expiresAt * 1000) {
+        active = false;
+        loginKey.current = undefined;
+        setVerified(null);
+      }
+    };
+    document.addEventListener('visibilitychange', checkExpiry);
+    window.addEventListener('pageshow', checkExpiry);
+    window.addEventListener('focus', checkExpiry);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearTimeout(expiry);
+      document.removeEventListener('visibilitychange', checkExpiry);
+      window.removeEventListener('pageshow', checkExpiry);
+      window.removeEventListener('focus', checkExpiry);
+    };
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
