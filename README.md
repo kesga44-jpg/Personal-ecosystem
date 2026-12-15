@@ -10,7 +10,7 @@ Sinds [ADR 0020](docs/adr/0020-een-app-met-modules.md) draaien Hub, Sportapp en 
 
 | App | Eigenaar van | Starten | Productiebuild |
 |---|---|---|---|
-| Personal Ecosystem | Eén app met de modules Dashboard, Sport, Kracht, Duur, SIDEQUEST, Lichaam, Voeding en Dagboek, plus centrale back-up | `npm run dev:ecosystem` | `npm run build:production` |
+| Personal Ecosystem | Eén app met de modules Dashboard, Groei, Kennis, Financiën, Voeding, Sport, Kracht, Duur, SIDEQUEST, Lichaam en Dagboek, plus centrale back-up | `npm run dev:ecosystem` | `npm run build:production` |
 | Hub | Startpagina, app-links, eigen snelkoppelingen en app-openingen | `npm run dev:hub` | `npm run build:hub` |
 | Sportapp | Sportactiviteiten, trainingsplannen, GPX-samenvattingen en statistieken | `npm run dev:sportapp` | `npm run build:sportapp` |
 | SIDEQUEST | Persoonlijke doelen, gewoontes, quests, punten en streaks | `npm run dev:sidequest` | `npm run build:sidequest` |
@@ -22,6 +22,7 @@ Sinds [ADR 0020](docs/adr/0020-een-app-met-modules.md) draaien Hub, Sportapp en 
 
 ```sh
 npm ci
+npm run dev:ecosystem # geïntegreerde lokale app
 npm run dev:hub       # http://localhost:5173
 npm run dev:sportapp  # http://localhost:5174
 npm run dev:sidequest # http://localhost:5175
@@ -59,6 +60,7 @@ GPX-bestanden worden lokaal geparseerd. Alleen route-naam, starttijd, duur, afst
 
 - [Audit en implementatiestatus](docs/implementation-audit.md)
 - [Architectuur](ARCHITECTURE.md) en [gegevensdomeinen](DATA_OWNERSHIP.md)
+- [Technische overdracht en open acceptatiepunten](docs/FINAL_HANDOVER.md)
 - [Deployment en tests](DEPLOYMENT.md), [API-/afhankelijkhedeninventaris](API_CATALOG.md), [licenties/audit](THIRD_PARTY_LICENSES.md)
 - [Supabase-readiness](docs/supabase-readiness.md)
 - [Roadmap](DEVELOPMENT_ROADMAP.md)

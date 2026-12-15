@@ -11,7 +11,7 @@ npm run dev:sportapp   # localhost:5174
 npm run dev:sidequest  # localhost:5175
 ```
 
-Elke workspace heeft een eigen Vite entrypoint, manifest, icon, service worker en build. Routes gebruiken root-base `/`. `npm run build:all` maakt alle drie `dist/`-mappen. Er zijn geen secrets of Supabase-variabelen nodig om te bouwen.
+Elke workspace heeft een eigen Vite entrypoint, manifest, icon, service worker en build. Routes gebruiken root-base `/`. `npm run build:all` maakt de vier workspace-builds. De gewone lokale builds vereisen geen productie-auth; de productiebuild gebruikt de eigen PE-authconfiguratie.
 
 ## Publieke landingspagina
 
@@ -23,35 +23,29 @@ De huidige GitHub Pages-bron is de repository-root. Daardoor blijven Markdown-do
 
 ## Cloudflare Workers met statische assets
 
-Stel in elk bestaand project onder **Settings → Build** de root directory leeg in (repository-root). De commando's gebruiken de vastgepinde lokale Wrangler-versie uit de lockfile.
+Actuele productieconfiguratie, gecontroleerd in december 2026:
 
-| Project | Build command | Deploy command |
+| Worker | Build command | Deploy command |
 |---|---|---|
-| `pe-hub` | `npm ci && npm run build:ecosystem` | `npx wrangler deploy --config apps/ecosystem/wrangler.jsonc` |
-| `pe-sportapp` | `npm ci && npm run build:sportapp` | `npx wrangler deploy --config apps/sportapp/wrangler.jsonc` |
-| `pe-sidequest` | `npm ci && npm run build:sidequest` | `npx wrangler deploy --config apps/sidequest/wrangler.jsonc` |
+| `pe-hub` | `npm run build:production` | `npx wrangler deploy --config apps/ecosystem/wrangler.jsonc` |
 
-**Overgang naar Personal Ecosystem (ADR 0020):** `pe-hub` bouwt sinds deze wijziging `apps/ecosystem` (Dashboard, Sport en SIDEQUEST op één origin). Pas na het mergen in Cloudflare bij `pe-hub` het build- en deploycommando aan zoals in de tabel; tot dat moment deployt `pe-hub` nog de oude Hub. De oude Hub-gegevens blijven beschikbaar, omdat de nieuwe app dezelfde IndexedDB-namen op dezelfde origin gebruikt. `pe-sportapp` en `pe-sidequest` blijven de oude losse apps deployen, met een verhuismelding; gegevens daarvan zet de gebruiker over via export en import op `/back-up`. Alle `wrangler.jsonc`-bestanden zetten `preview_urls` uit.
+Repository-root, main-branch, Node 24. Cloudflare installeert de afhankelijkheden tijdens de build. De productievariabelen zijn NODE_VERSION, VITE_PE_AUTH_URL en VITE_PE_AUTH_KEY; VITE-waarden zijn publiek en mogen geen servergeheimen bevatten. De oude Workers pe-sportapp en pe-sidequest zijn verwijderd na toestemming van de eigenaar; hun broncode blijft behouden. De oude URL-variabelen zijn uit de productietrigger verwijderd.
 
-**Worker op `pe-hub` (PR 5):** `apps/ecosystem/wrangler.jsonc` heeft nu `main: worker/index.ts` met `assets.binding: ASSETS` en `run_worker_first: ["/api/*"]`. Alleen `/api/*` gaat door de Worker (doorgeefroute Open Food Facts); alle andere paden blijven statische bestanden met `_headers`. Er is geen wijziging in de Cloudflare-instellingen nodig. Optioneel: zet bij `pe-hub` onder **Settings → Variables** de runtime variable `OFF_CONTACT` (e-mailadres of URL) die Open Food Facts in de User-Agent ziet; zonder variabele staat er de URL van de repository.
+De Worker behandelt /api/*; overige routes gebruiken statische assets met SPA-fallback. Zie apps/ecosystem/wrangler.jsonc. De productie gebruikt de accountgebonden versleutelde kluis. De gewone lokale build is geen productiebuild.
 
-Stel voor alle projecten de **build variable** `NODE_VERSION=24` in. De build variables `VITE_SPORTAPP_URL` en `VITE_SIDEQUEST_URL` zijn voor `apps/ecosystem` niet nodig (de modules staan op dezelfde origin) en mogen na de overgang bij `pe-hub` worden verwijderd; alleen de oude losse Hub gebruikt ze nog. Dit zijn geen runtime variables; `VITE_*`-waarden zijn publiek en mogen geen geheimen bevatten. Hub-instellingen kunnen de links ook lokaal aanpassen. De apps gebruiken momenteel geen Supabase-client, authenticatie, keys of netwerk-API's.
-
-Elke configuratie gebruikt `./dist` relatief aan het eigen `wrangler.jsonc` en `assets.not_found_handling: "single-page-application"`. `_redirects` wordt voor deze Workers niet gebruikt; `_headers` bevat de beveiligingsheaders en CSP. In de lokale Wrangler-preview gaven diepe links de app-shell met status 200. Ook een ontbrekend bestand onder `/assets/` gaf status 200 met `index.html`, niet 404; dit is een bewust geaccepteerde beperking. De service worker precachet alleen gegenereerde app-shellbestanden; er is geen runtimecache voor persoonlijke gegevens.
-
-De deploycommando's publiceren als Cloudflare ze uitvoert; deze wijziging voert geen productie- of previewdeploy uit. De werkelijke Cloudflare-instellingen en publieke adressen zijn niet door deze PR geverifieerd.
+De productietrigger sluit docs/**, README.md en CHANGELOG.md uit. Bij 50 opgehaalde historische previews van CONNECTION tot en met MASTERY is auto_build uitgeschakeld. Dit is geen globale uitschakeling voor toekomstige branches. Previewbuilds zijn eerder mislukt door ontbrekende previewconfiguratie; gebruik geen productiegegevens of productie-auth voor een experimentele preview.
 
 ## PWA en browsergrenzen
 
 - Hub, Sportapp en SIDEQUEST hebben ieder een eigen manifest en updatebare service worker.
 - Browserinstellingen bieden installatieprompt op ondersteunde browsers. Op iOS/iPadOS gebruik je Safari → Deel → Zet op beginscherm; push en WebGPU zijn niet nodig.
 - Alleen de statische shell wordt gecachet. IndexedDB-data en backups vallen buiten de service-worker-cache.
-- Browseropslag is niet versleuteld; apparaatbeveiliging en een veilige back-uplocatie blijven nodig.
+- De gewone lokale ontwikkelmodus gebruikt IndexedDB; productie gebruikt de versleutelde kluis. JSON-exports kunnen onversleuteld zijn; bewaar deze veilig.
 - De apps zijn niet op fysieke iOS-/Android-apparaten getest in deze wijziging. Safari kan IndexedDB/PWA-opslag opruimen; maak regelmatig exports.
 
 ## Supabase/database
 
-Niets is gekoppeld of gemigreerd. Er zijn geen SQL-migraties, productieclients of secrets. De bestaande schema's `hub`, `sport`, `quest` blijven een ontwerp totdat ADR 0013/AUTH- en ISO-isolatiepoorten zijn gehaald, een herstelbare backup is geverifieerd en er afzonderlijk expliciet akkoord is. Productiedata wordt niet benaderd.
+Productie gebruikt een eigen Personal Ecosystem-project met accountauthenticatie, TOTP en versleutelde kluis. Samen Thuis en Coach blijven gescheiden. De eerder goedgekeurde beperking van EXECUTE op public.rls_auto_enable() voor PUBLIC, anon en authenticated is live toegepast; de event trigger bleef ingeschakeld. De resterende gemelde waarschuwing betreft gelekt-wachtwoordcontrole; geen betaald abonnement geactiveerd. Geen nieuwe productie-SQL of migratie uitvoeren zonder afzonderlijk akkoord.
 
 ## Checks vóór een toekomstige release
 
@@ -63,8 +57,8 @@ npm run check:dist
 npm run test:e2e
 ```
 
-- [ ] Afzonderlijke Workers-projecten en app-URL's geconfigureerd en publiek gecontroleerd
+- [x] Eén productie-Worker en succesvolle productiebuild gecontroleerd (december 2026)
 - [ ] Offline herstart en updateprompt op desktop en Android gecontroleerd
 - [ ] PWA-installatie/gegevensbehoud op iOS/iPadOS fysiek gecontroleerd
-- [ ] Gebruiker heeft per app een export en getest herstelbestand
+- [ ] Centrale export en herstel met synthetische gegevens op geïsoleerde omgeving getest
 - [ ] Geen Supabase-migratie zonder aparte goedkeuring, hersteltest en isolatierapport
