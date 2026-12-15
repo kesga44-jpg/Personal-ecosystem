@@ -21,7 +21,7 @@ describe('PE-aanmeldscherm', () => {
     render(<PeLogin account={account} onVerified={onVerified} />);
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aanmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Authenticator instellen' }));
     expect((await screen.findByLabelText('Authenticator-instelsleutel')).textContent).toBe('SYNTHETICSECRET');
     expect(onVerified).not.toHaveBeenCalled();
@@ -40,7 +40,7 @@ describe('PE-aanmeldscherm', () => {
     render(<PeLogin account={account} onVerified={onVerified} />);
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aanmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Mijn authenticator' }));
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
@@ -70,7 +70,7 @@ describe('PE-aanmeldscherm', () => {
     const { unmount } = render(<PeLogin account={account} onVerified={onVerified} />);
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aanmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Mijn authenticator' }));
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
