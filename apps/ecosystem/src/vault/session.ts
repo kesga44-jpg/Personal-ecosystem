@@ -149,6 +149,12 @@ export class VaultSession {
     this.#activate(dek);
   }
 
+  /** Adopt a non-exportable key supplied by a trusted, verified in-memory session. */
+  unlockWithSessionKey(dek: CryptoKey): void {
+    this.#assertLocked();
+    this.#activate(dek);
+  }
+
   setInactivityTimeout(minutes: number): void {
     assertInactivityTimeout(minutes);
     this.#inactivityTimeoutMinutes = minutes;
