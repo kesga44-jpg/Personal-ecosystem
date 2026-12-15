@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
-import { useVerifiedAccountId } from './AccountGate';
+import { useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
 import { endLogoutBarrier, resumeInterruptedLogout } from './lifecycle';
@@ -47,6 +47,8 @@ function message(cause: unknown): string {
 
 export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut?: () => Promise<void> }>) {
   const userId = useVerifiedAccountId();
+  const consumeLoginKey = useLoginKey();
+  const attemptedLoginUnlock = useRef(false);
   const [phase, setPhase] = useState<Phase>({ name: 'starting' });
   const [showAccount, setShowAccount] = useState(false);
   const barrier = useMemo(() => browserLogoutBarrier(), []);
@@ -145,6 +147,22 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
       installLocalValueBackend(lockedValues);
     };
   }, [session]);
+
+  useEffect(() => {
+    if (phase.name !== 'locked' || attemptedLoginUnlock.current) return;
+    attemptedLoginUnlock.current = true;
+    const key = consumeLoginKey();
+    if (!key || !userId || loadVaultOwner() !== userId) return;
+    void run(async () => {
+      try {
+        session.unlockWithSessionKey(key);
+        await opened(phase.vault);
+      } catch (cause) {
+        session.revoke();
+        throw cause;
+      }
+    });
+  }, [phase, consumeLoginKey, userId, session, opened, run]);
 
   const lock = useCallback(async () => {
     setLockFailure('');
