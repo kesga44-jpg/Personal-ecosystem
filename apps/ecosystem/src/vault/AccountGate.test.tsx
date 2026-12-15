@@ -18,6 +18,28 @@ function fakeAccount() {
 }
 
 describe('AccountGate', () => {
+  it('closes restored access at expiry even without a refresh method', async () => {
+    const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({
+      userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 2
+    })) };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    expect(await screen.findByText('Kluisinhoud')).toBeTruthy();
+    await screen.findByRole('button', { name: 'Inloggen' }, { timeout: 5000 });
+    expect(screen.queryByText('Kluisinhoud')).toBeNull();
+  }, 10000);
+
+  it('closes restored access on a shared sign-out event', async () => {
+    let end: (() => void) | undefined;
+    const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({
+      userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600
+    })), onSessionEnded: (listener: () => void) => { end = listener; return () => { end = undefined; }; } };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    expect(await screen.findByText('Kluisinhoud')).toBeTruthy();
+    end?.();
+    await screen.findByRole('button', { name: 'Inloggen' });
+    expect(screen.queryByText('Kluisinhoud')).toBeNull();
+  });
+
   it('delivers the login key only once after verified identity', async () => {
     vi.stubEnv('VITE_PE_AUTH_PERSIST_SESSION', '1');
     const password = 'synthetic-password-for-test';
