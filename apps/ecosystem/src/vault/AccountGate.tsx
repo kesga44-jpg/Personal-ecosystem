@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { loadVaultRecord, loadVaultOwner } from './localData';
+import { forget } from './continuity';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'continuityId' | 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
 
+const ContinuityContext = createContext<string | undefined>(undefined);
+export const useContinuityId = () => useContext(ContinuityContext);
 const VerifiedAccountContext = createContext<string | null>(null);
 const LoginKeyContext = createContext<() => CryptoKey | undefined>(() => undefined);
 export const useLoginKey = () => useContext(LoginKeyContext);
@@ -29,7 +32,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account]);
 
   useEffect(() => {
-    return account?.onSessionEnded?.(() => { loginKey.current = undefined; setVerified(null); });
+    return account?.onSessionEnded?.(() => { void forget().catch(() => undefined); loginKey.current = undefined; setVerified(null); });
   }, [account]);
 
   useEffect(() => {
@@ -43,7 +46,13 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
         if (!active || !account.revalidateSession) throw cause;
         return account.revalidateSession(verified.userId);
       }).then(
-        (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
+        (session) => { if (!active) return;
+          if (session.userId === verified.userId && session.expiresAt > verified.expiresAt) {
+            setVerified({ account, userId: session.userId, expiresAt: session.expiresAt });
+          } else {
+            loginKey.current = undefined;
+            setVerified(null);
+          } },
         () => { if (active) { loginKey.current = undefined; setVerified(null); } }
       );
     }, delay) : undefined;
@@ -69,7 +78,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></VerifiedAccountContext.Provider></div>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><ContinuityContext.Provider value={account.continuityId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></ContinuityContext.Provider></VerifiedAccountContext.Provider></div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }

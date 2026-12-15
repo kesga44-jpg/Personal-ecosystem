@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
-import { useLoginKey, useVerifiedAccountId } from './AccountGate';
+import { remember, recall, forget } from './continuity';
+import { useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
 import { endLogoutBarrier, resumeInterruptedLogout } from './lifecycle';
@@ -14,7 +15,7 @@ import { MAX_INACTIVITY_TIMEOUT_MINUTES, MIN_INACTIVITY_TIMEOUT_MINUTES, VaultSe
 /**
  * P-6, stap 5 (deel 1): kluis aanmaken en openen in de app (ADR 0029 § 1, ADR 0031 § 2 en § 3).
  *
- * - De gegevenssleutel staat alleen in het geheugen van `VaultSession`; na herladen is de kluis dicht.
+ * - Sessieherstel vereist hetzelfde geverifieerde account, dezelfde sessie en dezelfde kluis.
  * - Zolang de kluis dicht is, wordt geen module geladen of getoond.
  * - Vergrendelen: knop, inactiviteit (standaard 15 min, instelbaar 5–60). Mislukt het opslaan van
  *   openstaande invoer, dan blijft de kluis open en kiest de gebruiker.
@@ -47,7 +48,11 @@ function message(cause: unknown): string {
 
 export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut?: () => Promise<void> }>) {
   const userId = useVerifiedAccountId();
+  const continuityId = useContinuityId();
+  const binding = useCallback((vault: VaultRecord) => userId && continuityId
+    ? JSON.stringify([userId, continuityId, vault]) : '', [userId, continuityId]);
   const consumeLoginKey = useLoginKey();
+  const lifetime = useRef(0);
   const attemptedLoginUnlock = useRef(false);
   const [phase, setPhase] = useState<Phase>({ name: 'starting' });
   const [showAccount, setShowAccount] = useState(false);
@@ -83,6 +88,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     prepareToLock: async () => {
       await savePendingInput();
       await sealedValues.current?.flush();
+      if (continuityId) await forget();
     },
     clearDecryptedState: () => {
       installDatabaseOpener(null);
@@ -94,7 +100,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     },
     onAutomaticLockFailure: (cause) => setLockFailure(message(cause)),
     inactivityTimeoutMinutes: loadInactivityMinutes()
-  }), []);
+  }), [continuityId]);
 
   useEffect(() => {
     if (phase.name !== 'unlocked') return;
@@ -136,12 +142,18 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     installLocalValueBackend(values);
     const counts = await plaintextRecordCounts(configs);
     if (!session.isUnlocked) return;
+    if (binding(vault)) {
+      await remember(binding(vault), session.getKey()).catch(() => undefined);
+      if (!session.isUnlocked) return;
+    }
+    attemptedLoginUnlock.current = true;
     setPhase(totalOf(counts) > 0 ? { name: 'migrate', vault, counts, backedUp: false, reports: null } : { name: 'unlocked', vault });
-  }, [session, barrier, userId]);
+  }, [session, barrier, userId, binding]);
 
   useEffect(() => {
     installLocalValueBackend(lockedValues);
     return () => {
+      lifetime.current++;
       session.revoke();
       installDatabaseOpener(null);
       installLocalValueBackend(lockedValues);
@@ -151,10 +163,13 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   useEffect(() => {
     if (phase.name !== 'locked' || attemptedLoginUnlock.current) return;
     attemptedLoginUnlock.current = true;
-    const key = consumeLoginKey();
-    if (!key || !userId || loadVaultOwner() !== userId) return;
+    const loginKey = consumeLoginKey();
+    if (!userId || loadVaultOwner() !== userId || (!loginKey && !continuityId)) return;
+    const signal = lifetime.current;
     void run(async () => {
       try {
+        const key = loginKey ?? await recall(binding(phase.vault), loadInactivityMinutes()).catch(() => undefined);
+        if (!key || signal !== lifetime.current) return;
         if (loadVaultOwner() !== userId || JSON.stringify(loadVaultRecord()) !== JSON.stringify(phase.vault)) {
           throw new Error('De lokale kluis is gewijzigd. Open de kluis opnieuw.');
         }
@@ -165,7 +180,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
         throw cause;
       }
     });
-  }, [phase, consumeLoginKey, userId, session, opened, run]);
+  }, [phase, consumeLoginKey, userId, session, opened, run, continuityId, binding]);
 
   const lock = useCallback(async () => {
     setLockFailure('');

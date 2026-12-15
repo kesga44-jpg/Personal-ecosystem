@@ -114,7 +114,8 @@ describe('Personal Ecosystem local data deletion adapter', () => {
       'personal-ecosystem-groei-encrypted',
       'personal-ecosystem-financien',
       'personal-ecosystem-financien-encrypted',
-      'personal-ecosystem-sync-encrypted'
+      'personal-ecosystem-sync-encrypted',
+      'personal-ecosystem-session-key'
     ]);
   });
 

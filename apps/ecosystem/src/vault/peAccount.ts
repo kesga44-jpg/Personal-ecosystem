@@ -6,7 +6,7 @@ type AccountCredentials = { email: string; password: string };
 type Factor = { id: string; name: string };
 
 /**
- * Nog niet aangesloten op de app. TOTP-secrets worden uitsluitend aan de gebruiker getoond;
+ * TOTP-secrets worden uitsluitend aan de gebruiker getoond;
  * de caller moet schermtoegang blokkeren en de kluis sluiten zodra toegang vervalt.
  */
 export class PeAccount {
@@ -15,7 +15,13 @@ export class PeAccount {
   private generation = 0;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly client: SupabaseClient) {
+  private identity: { userId: string; sessionId: string } | undefined;
+
+  get continuityId(): string | undefined {
+    return this.persistent ? this.identity?.sessionId : undefined;
+  }
+
+  constructor(private readonly client: SupabaseClient, private readonly persistent = false) {
     this.verify = peOnlineSessionVerifier(client);
   }
 
@@ -34,8 +40,25 @@ export class PeAccount {
   }
 
   private invalidate(): void {
+    this.identity = undefined;
     this.generation += 1;
     this.access.close();
+  }
+
+  private async confirm(token: string, generation: number, expectedUser?: string) {
+    let identity: typeof this.identity;
+    await this.access.confirmOnline(token, async (candidate) => {
+      const verified = await this.verify(candidate);
+      this.assertCurrent(generation);
+      if (expectedUser && verified.userId !== expectedUser) throw new Error('Het PE-account is gewijzigd.');
+      if (verified.sessionId) identity = { userId: verified.userId, sessionId: verified.sessionId };
+      return verified;
+    });
+    this.assertCurrent(generation);
+    const result = await this.access.requireAccess(token);
+    this.assertCurrent(generation);
+    this.identity = identity;
+    return result;
   }
 
   async signUp(credentials: AccountCredentials): Promise<{ emailConfirmationRequired: boolean }> {
@@ -92,9 +115,7 @@ export class PeAccount {
       const verified = await this.client.auth.mfa.verify({ factorId, challengeId: challenge.data.id, code });
       this.assertCurrent(generation);
       if (verified.error || !verified.data?.access_token) throw new Error('De TOTP-code kon niet worden bevestigd.');
-      await this.access.confirmOnline(verified.data.access_token, this.verify);
-      this.assertCurrent(generation);
-      return this.access.requireAccess(verified.data.access_token);
+      return this.confirm(verified.data.access_token, generation);
     });
   }
 
@@ -102,9 +123,11 @@ export class PeAccount {
   async restoreSession(): Promise<{ userId: string; expiresAt: number } | null> {
     return this.run(async (generation) => {
       this.access.close();
+      this.identity = undefined;
       let current = await this.client.auth.getSession();
       this.assertCurrent(generation);
       if (current.error || !current.data.session) return null;
+      const expectedUser = current.data.session.user?.id;
       const expiresAt = current.data.session.expires_at;
       if (typeof expiresAt === 'number' && expiresAt * 1000 <= Date.now()) {
         const previousUser = current.data.session.user.id;
@@ -117,13 +140,7 @@ export class PeAccount {
       }
       const token = current.data.session?.access_token;
       if (current.error || !token) return null;
-      await this.access.confirmOnline(token, async (candidate) => {
-        const verified = await this.verify(candidate);
-        this.assertCurrent(generation);
-        return verified;
-      });
-      this.assertCurrent(generation);
-      return this.access.requireAccess(token);
+      return this.confirm(token, generation, expectedUser);
     });
   }
 
@@ -190,11 +207,12 @@ export class PeAccount {
       const current = await this.client.auth.getSession();
       this.assertCurrent(generation);
       const token = current.data.session?.access_token;
-      if (current.error || !token || !expectedUserId) throw new Error('De PE-sessie ontbreekt.');
+      const previous = this.identity;
+      if (current.error || !token || !previous || previous.userId !== expectedUserId) throw new Error('De PE-sessie ontbreekt.');
       await this.access.confirmOnline(token, async (candidate) => {
         const verified = await this.verify(candidate);
         this.assertCurrent(generation);
-        if (verified.userId !== expectedUserId) throw new Error('Het PE-account is gewijzigd.');
+        if (verified.userId !== expectedUserId || verified.sessionId !== previous.sessionId) throw new Error('Het PE-account is gewijzigd.');
         return verified;
       });
       this.assertCurrent(generation);
@@ -204,8 +222,8 @@ export class PeAccount {
 
   /** Observe sign-out across clients sharing the PE auth storage namespace. */
   onSessionEnded(listener: () => void): () => void {
-    const { data } = this.client.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
+    const { data } = this.client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (this.identity && session && session.user.id !== this.identity.userId)) {
         this.invalidate();
         listener();
       }

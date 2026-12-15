@@ -46,13 +46,13 @@ describe('PE session restoration', () => {
 });
 
 describe('PE peer session revalidation', () => {
-  it.each(['same', 'other', 'aal1', 'offline'])('handles %s peer evidence', async (kind) => {
+  it.each(['same', 'other', 'replaced', 'aal1', 'offline'])('handles %s peer evidence', async (kind) => {
     const account = setup();
     const expiresAt = Math.floor(Date.now() / 1000) + 600;
-    verify.mockResolvedValue({ userId: 'test-user', assurance: 'aal2', expiresAt });
+    verify.mockResolvedValue({ userId: 'test-user', sessionId: 'original', assurance: 'aal2', expiresAt });
     await account.restoreSession();
     if (kind === 'offline') verify.mockRejectedValue(new Error('offline'));
-    else verify.mockResolvedValue({ userId: kind === 'other' ? 'other-user' : 'test-user', assurance: kind === 'aal1' ? 'aal1' : 'aal2', expiresAt });
+    else verify.mockResolvedValue({ sessionId: kind === 'replaced' ? 'different' : 'original', userId: kind === 'other' ? 'other-user' : 'test-user', assurance: kind === 'aal1' ? 'aal1' : 'aal2', expiresAt });
     if (kind === 'same') {
       await expect(account.revalidateSession('test-user')).resolves.toEqual({ userId: 'test-user', expiresAt });
       await expect(account.requireAccess()).resolves.toMatchObject({ userId: 'test-user' });

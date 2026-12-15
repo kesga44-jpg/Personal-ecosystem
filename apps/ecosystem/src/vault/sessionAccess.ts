@@ -1,4 +1,5 @@
 export interface VerifiedSession {
+  sessionId?: string;
   userId: string;
   assurance: 'aal1' | 'aal2';
   expiresAt: number;
