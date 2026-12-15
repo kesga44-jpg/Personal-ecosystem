@@ -18,6 +18,24 @@ function fakeAccount() {
 }
 
 describe('AccountGate', () => {
+  it.each(['synthetic', 'other'])('revalidates a peer rotation for %s without accepting a different account', async (userId) => {
+    const account = {
+      ...fakeAccount(),
+      restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 30 })),
+      refreshSession: vi.fn(async () => { throw new Error('Token rotated'); }),
+      revalidateSession: vi.fn(async (_expected: string) => ({ userId, expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
+    };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    await waitFor(() => expect(account.revalidateSession).toHaveBeenCalledWith('synthetic'));
+    if (userId === 'synthetic') {
+      expect(await screen.findByText('Kluisinhoud')).toBeTruthy();
+      expect(account.signIn).not.toHaveBeenCalled();
+    } else {
+      await screen.findByRole('button', { name: 'Inloggen' });
+      expect(screen.queryByText('Kluisinhoud')).toBeNull();
+    }
+  });
+
   it('rejects an expired session immediately on returning to the app', async () => {
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt })) };
