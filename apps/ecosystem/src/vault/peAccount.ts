@@ -171,6 +171,17 @@ export class PeAccount {
     });
   }
 
+  /** Observe sign-out across clients sharing the PE auth storage namespace. */
+  onSessionEnded(listener: () => void): () => void {
+    const { data } = this.client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        this.invalidate();
+        listener();
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }
+
   async signOut(): Promise<void> {
     this.invalidate();
     return this.run(async (generation) => {
