@@ -102,8 +102,19 @@ export class PeAccount {
   async restoreSession(): Promise<{ userId: string; expiresAt: number } | null> {
     return this.run(async (generation) => {
       this.access.close();
-      const current = await this.client.auth.getSession();
+      let current = await this.client.auth.getSession();
       this.assertCurrent(generation);
+      if (current.error || !current.data.session) return null;
+      const expiresAt = current.data.session.expires_at;
+      if (typeof expiresAt === 'number' && expiresAt * 1000 <= Date.now()) {
+        const previousUser = current.data.session.user.id;
+        const refreshed = await this.client.auth.refreshSession();
+        this.assertCurrent(generation);
+        if (refreshed.error || !refreshed.data.session || refreshed.data.session.user.id !== previousUser) return null;
+        current = await this.client.auth.getSession();
+        this.assertCurrent(generation);
+        if (current.data.session?.user.id !== previousUser) return null;
+      }
       const token = current.data.session?.access_token;
       if (current.error || !token) return null;
       await this.access.confirmOnline(token, async (candidate) => {
