@@ -28,6 +28,7 @@ export function PeLogin({ account, onVerified }: {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const handoff = useRef(createLoginUnlock());
+  const preparedRecord = useRef<string | null>(null);
   const alive = useRef(false);
   const pending = useRef(false);
 
@@ -78,9 +79,16 @@ export function PeLogin({ account, onVerified }: {
       } else {
         await account.signIn(credentials);
         if (alive.current && import.meta.env.VITE_PE_AUTH_PERSIST_SESSION === '1') {
-          const owner = loadVaultOwner();
-          const vault = loadVaultRecord();
-          if (owner && vault) await handoff.current.prepare(owner, vault, credentials.password);
+          preparedRecord.current = null;
+          try {
+            const owner = loadVaultOwner();
+            const vault = loadVaultRecord();
+            if (owner && vault && await handoff.current.prepare(owner, vault, credentials.password)) {
+              preparedRecord.current = JSON.stringify(vault);
+            }
+          } catch {
+            handoff.current.clear();
+          }
         }
       }
       await showFactors(true);
@@ -95,7 +103,11 @@ export function PeLogin({ account, onVerified }: {
       const session = await account.verifyTotp(factorId, entered);
       if (alive.current) {
         setPhase({ name: 'credentials' });
-        const key = handoff.current.consume(session.userId);
+        let key = handoff.current.consume(session.userId);
+        try {
+          if (preparedRecord.current !== JSON.stringify(loadVaultRecord()) || loadVaultOwner() !== session.userId) key = undefined;
+        } catch { key = undefined; }
+        preparedRecord.current = null;
         if (key) onVerified(session, key); else onVerified(session);
       }
     });
