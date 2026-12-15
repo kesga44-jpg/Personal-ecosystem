@@ -261,6 +261,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           onLock={() => void lock()}
         />
       )}
+      {phase.name === 'locked' && onSignOut && (
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onSignOut)}>Uitloggen</Button>
+      )}
       {phase.name === 'locked' && (
         <UnlockForm
           busy={busy}
