@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { loadVaultRecord, loadVaultOwner } from './localData';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
@@ -11,8 +12,8 @@ export const useVerifiedAccountId = () => useContext(VerifiedAccountContext);
 
 /** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
-  const loginKey = useRef<{ key: CryptoKey; expiresAt: number } | undefined>(undefined);
-  const consumeKey = useRef(() => { const value = loginKey.current; loginKey.current = undefined; return value && value.expiresAt > Date.now() ? value.key : undefined; }).current;
+  const loginKey = useRef<{ key: CryptoKey; expiresAt: number; record: string; userId: string } | undefined>(undefined);
+  const consumeKey = useRef(() => { const value = loginKey.current; loginKey.current = undefined; try { return value && value.expiresAt > Date.now() && value.record === JSON.stringify(loadVaultRecord()) && value.userId === loadVaultOwner() ? value.key : undefined; } catch { return undefined; } }).current;
   useEffect(() => () => { loginKey.current = undefined; }, [account]);
   const [verified, setVerified] = useState<{ account: Account; userId: string; expiresAt: number } | null>(null);
   const [checkedAccount, setCheckedAccount] = useState<Account | null>(null);
@@ -53,7 +54,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }
   return (
     <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PeLogin account={account} onVerified={(session, key) => { loginKey.current = key ? { key, expiresAt: Date.now() + 10_000 } : undefined; setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); }} />
+      <PeLogin account={account} onVerified={(session, key) => { loginKey.current = undefined; if (key) { try { loginKey.current = { key, expiresAt: Date.now() + 10_000, record: JSON.stringify(loadVaultRecord()), userId: session.userId }; } catch { /* Fall back to manual unlock. */ } } setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); }} />
     </main>
   );
 }
