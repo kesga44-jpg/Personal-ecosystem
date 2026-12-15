@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
+import { createLoginUnlock } from './loginUnlock';
+import { loadVaultOwner, loadVaultRecord } from './localData';
 import type { PeAccount } from './peAccount';
 
 type Account = Pick<PeAccount, 'signIn' | 'signUp' | 'factors' | 'enrollTotp' | 'verifyTotp'>;
@@ -14,7 +16,7 @@ type Phase =
 /** Alleen het aanmeldscherm; de caller moet kluis en sessieverval afzonderlijk bewaken. */
 export function PeLogin({ account, onVerified }: {
   account: Account;
-  onVerified(session: { userId: string; expiresAt: number }): void;
+  onVerified(session: { userId: string; expiresAt: number }, key?: CryptoKey): void;
 }) {
   const [phase, setPhase] = useState<Phase>({ name: 'credentials' });
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
@@ -25,12 +27,13 @@ export function PeLogin({ account, onVerified }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const handoff = useRef(createLoginUnlock());
   const alive = useRef(false);
   const pending = useRef(false);
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
+    return () => { alive.current = false; handoff.current.clear(); };
   }, []);
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -42,6 +45,7 @@ export function PeLogin({ account, onVerified }: {
     try {
       await action();
     } catch (cause) {
+      handoff.current.clear();
       if (alive.current) setError(cause instanceof Error ? cause.message : 'De accountactie is mislukt.');
     } finally {
       pending.current = false;
@@ -73,6 +77,11 @@ export function PeLogin({ account, onVerified }: {
         }
       } else {
         await account.signIn(credentials);
+        if (alive.current && import.meta.env.VITE_PE_AUTH_PERSIST_SESSION === '1') {
+          const owner = loadVaultOwner();
+          const vault = loadVaultRecord();
+          if (owner && vault) await handoff.current.prepare(owner, vault, credentials.password);
+        }
       }
       await showFactors(true);
     });
@@ -86,7 +95,8 @@ export function PeLogin({ account, onVerified }: {
       const session = await account.verifyTotp(factorId, entered);
       if (alive.current) {
         setPhase({ name: 'credentials' });
-        onVerified(session);
+        const key = handoff.current.consume(session.userId);
+        if (key) onVerified(session, key); else onVerified(session);
       }
     });
   }
