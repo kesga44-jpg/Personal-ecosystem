@@ -1,14 +1,19 @@
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
 type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
 
 const VerifiedAccountContext = createContext<string | null>(null);
+const LoginKeyContext = createContext<() => CryptoKey | undefined>(() => undefined);
+export const useLoginKey = () => useContext(LoginKeyContext);
 export const useVerifiedAccountId = () => useContext(VerifiedAccountContext);
 
 /** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
+  const loginKey = useRef<CryptoKey | undefined>(undefined);
+  const consumeKey = useRef(() => { const key = loginKey.current; loginKey.current = undefined; return key; }).current;
+  useEffect(() => () => { loginKey.current = undefined; }, [account]);
   const [verified, setVerified] = useState<{ account: Account; userId: string; expiresAt: number } | null>(null);
   const [checkedAccount, setCheckedAccount] = useState<Account | null>(null);
 
@@ -23,7 +28,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account]);
 
   useEffect(() => {
-    return account?.onSessionEnded?.(() => setVerified(null));
+    return account?.onSessionEnded?.(() => { loginKey.current = undefined; setVerified(null); });
   }, [account]);
 
   useEffect(() => {
@@ -42,13 +47,13 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}>{children}</VerifiedAccountContext.Provider></div>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></VerifiedAccountContext.Provider></div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }
   return (
     <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PeLogin account={account} onVerified={(session) => setVerified({ account, userId: session.userId, expiresAt: session.expiresAt })} />
+      <PeLogin account={account} onVerified={(session, key) => { loginKey.current = key; setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); }} />
     </main>
   );
 }
