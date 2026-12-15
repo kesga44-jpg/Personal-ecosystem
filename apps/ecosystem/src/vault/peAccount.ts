@@ -98,6 +98,24 @@ export class PeAccount {
     });
   }
 
+  /** Restore only an online-verified AAL2 session; never trust browser storage alone. */
+  async restoreSession(): Promise<{ userId: string; expiresAt: number } | null> {
+    return this.run(async (generation) => {
+      this.access.close();
+      const current = await this.client.auth.getSession();
+      this.assertCurrent(generation);
+      const token = current.data.session?.access_token;
+      if (current.error || !token) return null;
+      await this.access.confirmOnline(token, async (candidate) => {
+        const verified = await this.verify(candidate);
+        this.assertCurrent(generation);
+        return verified;
+      });
+      this.assertCurrent(generation);
+      return this.access.requireAccess(token);
+    });
+  }
+
   async requireAccess(): Promise<{ userId: string; expiresAt: number }> {
     return this.run(async (generation) => {
       const session = await this.client.auth.getSession();
@@ -153,11 +171,21 @@ export class PeAccount {
     });
   }
 
+  /** Observe sign-out across clients sharing the PE auth storage namespace. */
+  onSessionEnded(listener: () => void): () => void {
+    const { data } = this.client.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        this.invalidate();
+        listener();
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }
+
   async signOut(): Promise<void> {
     this.invalidate();
-    return this.run(async (generation) => {
+    return this.run(async () => {
       const { error } = await this.client.auth.signOut({ scope: 'local' });
-      this.assertCurrent(generation);
       if (error) throw new Error('De PE-sessie kon niet worden beëindigd.');
     });
   }

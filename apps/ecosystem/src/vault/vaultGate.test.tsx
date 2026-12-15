@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasInstalledDatabaseOpener } from '@ecosystem/storage';
 import { createVault, MIN_ITERATIONS } from './crypto';
 import { loadInactivityMinutes, loadVaultRecord, parseVaultRecord, saveInactivityMinutes, saveVaultRecord, VAULT_RECORD_KEY } from './localData';
 import { discardPendingInput, pendingInputCount, PendingInputError, registerPendingInput, savePendingInput } from '../pendingInput';
+import { AccountGate } from './AccountGate';
+import { bindVaultOwner } from './localData';
 import { VaultGate } from './VaultGate';
 
 const password = 'synthetisch-wachtwoord-1';
@@ -55,6 +57,33 @@ describe('openstaande invoer bij vergrendelen (ADR 0031 § 3)', () => {
 });
 
 describe('VaultGate', () => {
+  it('opens the owned vault after verified login without a second password', async () => {
+    vi.stubEnv('VITE_PE_AUTH_PERSIST_SESSION', '1');
+    const { vault } = await createVault(password);
+    saveVaultRecord(vault);
+    bindVaultOwner('synthetic');
+    const account = {
+      signIn: async () => {},
+      signUp: async () => ({ emailConfirmationRequired: false }),
+      factors: async () => [{ id: 'factor', name: 'Authenticator' }],
+      enrollTotp: async () => ({ id: 'factor', secret: 'test', uri: 'otpauth://totp/test' }),
+      verifyTotp: async () => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600 })
+    };
+    try {
+      render(<AccountGate account={account}><VaultGate><p>Module-inhoud</p></VaultGate></AccountGate>);
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'test@example.invalid' } });
+      fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+      fireEvent.change(await screen.findByLabelText('Zescijferige code', undefined, { timeout: 20_000 }), { target: { value: '123456' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
+      await screen.findByText('Module-inhoud', undefined, { timeout: 20_000 });
+      expect(hasInstalledDatabaseOpener()).toBe(true);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Vergrendelen' })); });
+      await screen.findByLabelText('Kluiswachtwoord');
+      expect(screen.queryByText('Module-inhoud')).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  }, 60_000);
+
   it('wijzigt het kluiswachtwoord: daarna opent alleen het nieuwe wachtwoord de kluis', async () => {
     await unlocked();
     fireEvent.click(screen.getByRole('button', { name: 'Kluis beheren' }));

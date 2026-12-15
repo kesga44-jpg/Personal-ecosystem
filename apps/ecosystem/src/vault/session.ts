@@ -43,6 +43,7 @@ export class VaultSession {
   #status: VaultSessionStatus = 'locked';
   #pendingVault: VaultRecord | undefined;
   #setupAttempt = 0;
+  #revocation = 0;
   #recoveryCodeSaved = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lockPromise: Promise<void> | undefined;
@@ -134,12 +135,28 @@ export class VaultSession {
 
   async unlockWithPassword(vault: VaultRecord, password: string): Promise<void> {
     this.#assertLocked();
-    this.#activate(await openWithPassword(vault, password));
+    const generation = ++this.#revocation;
+    const dek = await openWithPassword(vault, password);
+    if (generation !== this.#revocation) throw new Error('De kluistoegang is ingetrokken.');
+    this.#assertLocked();
+    this.#activate(dek);
   }
 
   async unlockWithRecoveryCode(vault: VaultRecord, code: string): Promise<void> {
     this.#assertLocked();
-    this.#activate(await openWithRecoveryCode(vault, code));
+    const generation = ++this.#revocation;
+    const dek = await openWithRecoveryCode(vault, code);
+    if (generation !== this.#revocation) throw new Error('De kluistoegang is ingetrokken.');
+    this.#assertLocked();
+    this.#activate(dek);
+  }
+
+  /** Adopt a non-exportable key supplied by a trusted, verified in-memory session. */
+  unlockWithSessionKey(dek: CryptoKey): void {
+    this.#assertLocked();
+    assertDek(dek);
+    this.#revocation += 1;
+    this.#activate(dek);
   }
 
   setInactivityTimeout(minutes: number): void {
@@ -152,22 +169,36 @@ export class VaultSession {
     if (this.#status === 'unlocked') this.#scheduleLock();
   }
 
+  /** Revoke immediately when account access is lost, even if pending input cannot be saved. */
+  revoke(): void {
+    this.#revocation += 1;
+    this.cancelSetup();
+    this.#clearTimer();
+    this.#dek = undefined;
+    this.#status = 'locked';
+    this.#lastLockFailure = undefined;
+    this.options.clearDecryptedState();
+  }
+
   async lock(reason: VaultLockReason = 'manual'): Promise<void> {
     if (!this.#dek) return;
     if (this.#lockPromise) return this.#lockPromise;
 
     this.#clearTimer();
     this.#status = 'locking';
+    const generation = this.#revocation;
     this.#lockPromise = (async () => {
       try {
         await this.options.prepareToLock(reason);
       } catch (cause) {
+        if (generation !== this.#revocation) throw cause;
         this.#status = 'unlocked';
         this.#lastLockFailure = cause;
         this.#scheduleLock();
         throw cause;
       }
 
+      if (generation !== this.#revocation) return;
       this.#dek = undefined;
       this.#status = 'locked';
       this.#lastLockFailure = undefined;
@@ -182,7 +213,7 @@ export class VaultSession {
   }
 
   #assertLocked(): void {
-    if (this.#status !== 'locked' || this.#pendingVault) {
+    if (this.#status !== 'locked' || this.#pendingVault || this.#lockPromise) {
       throw new Error('Vergrendel of annuleer eerst de huidige kluis.');
     }
   }

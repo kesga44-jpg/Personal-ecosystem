@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
+import { createLoginUnlock } from './loginUnlock';
+import { loadVaultOwner, loadVaultRecord } from './localData';
 import type { PeAccount } from './peAccount';
 
-type Account = Pick<PeAccount, 'signIn' | 'signUp' | 'factors' | 'enrollTotp' | 'verifyTotp'>;
+type Account = Pick<PeAccount, 'signIn' | 'signUp' | 'factors' | 'enrollTotp' | 'verifyTotp'> & Partial<Pick<PeAccount, 'signOut'>>;
 type Factor = Awaited<ReturnType<Account['factors']>>[number];
 type Enrollment = Awaited<ReturnType<Account['enrollTotp']>>;
 type Phase =
@@ -14,22 +16,25 @@ type Phase =
 /** Alleen het aanmeldscherm; de caller moet kluis en sessieverval afzonderlijk bewaken. */
 export function PeLogin({ account, onVerified }: {
   account: Account;
-  onVerified(session: { userId: string; expiresAt: number }): void;
+  onVerified(session: { userId: string; expiresAt: number }, key?: CryptoKey): void;
 }) {
   const [phase, setPhase] = useState<Phase>({ name: 'credentials' });
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const handoff = useRef(createLoginUnlock());
+  const preparedRecord = useRef<string | null>(null);
   const alive = useRef(false);
   const pending = useRef(false);
 
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
+    return () => { alive.current = false; handoff.current.clear(); };
   }, []);
 
   async function run(action: () => Promise<void>): Promise<void> {
@@ -41,6 +46,7 @@ export function PeLogin({ account, onVerified }: {
     try {
       await action();
     } catch (cause) {
+      handoff.current.clear();
       if (alive.current) setError(cause instanceof Error ? cause.message : 'De accountactie is mislukt.');
     } finally {
       pending.current = false;
@@ -48,9 +54,12 @@ export function PeLogin({ account, onVerified }: {
     }
   }
 
-  async function showFactors(): Promise<void> {
+  async function showFactors(selectSingle = false): Promise<void> {
     const factors = await account.factors();
-    if (alive.current) setPhase({ name: 'factors', factors });
+    if (alive.current) {
+      const factor = factors.length === 1 ? factors[0] : undefined;
+      setPhase(selectSingle && factor ? { name: 'verify', factor } : { name: 'factors', factors });
+    }
   }
 
   async function submitCredentials(event: FormEvent): Promise<void> {
@@ -69,8 +78,31 @@ export function PeLogin({ account, onVerified }: {
         }
       } else {
         await account.signIn(credentials);
+        if (alive.current && import.meta.env.VITE_PE_AUTH_PERSIST_SESSION === '1') {
+          preparedRecord.current = null;
+          try {
+            const owner = loadVaultOwner();
+            const vault = loadVaultRecord();
+            if (owner && vault && await handoff.current.prepare(owner, vault, credentials.password)) {
+              preparedRecord.current = JSON.stringify(vault);
+            }
+          } catch {
+            handoff.current.clear();
+          }
+        }
       }
-      await showFactors();
+      await showFactors(true);
+    });
+  }
+
+  async function cancelVerification(): Promise<void> {
+    handoff.current.clear();
+    preparedRecord.current = null;
+    setCode('');
+    setPassword('');
+    await run(async () => {
+      await account.signOut?.();
+      if (alive.current) setPhase({ name: 'credentials' });
     });
   }
 
@@ -82,20 +114,26 @@ export function PeLogin({ account, onVerified }: {
       const session = await account.verifyTotp(factorId, entered);
       if (alive.current) {
         setPhase({ name: 'credentials' });
-        onVerified(session);
+        let key = handoff.current.consume(session.userId);
+        try {
+          if (preparedRecord.current !== JSON.stringify(loadVaultRecord()) || loadVaultOwner() !== session.userId) key = undefined;
+        } catch { key = undefined; }
+        preparedRecord.current = null;
+        if (key) onVerified(session, key); else onVerified(session);
       }
     });
   }
 
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PageHeader eyebrow="Personal Ecosystem" title="PE-account" description="Meld je aan met je eigen PE-account en je authenticator." />
+      <PageHeader eyebrow="Personal Ecosystem" title={mode === 'signIn' ? 'Welkom terug' : 'Maak je account aan'} description="Eén account voor je Personal Ecosystem." />
       <Card>
         {phase.name === 'credentials' && (
           <form onSubmit={(event) => void submitCredentials(event)}>
             <Field label="E-mailadres"><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
-            <Field label="Accountwachtwoord"><input type="password" autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
-            <Button type="submit" disabled={busy}>{mode === 'signIn' ? 'Aanmelden' : 'Account aanmaken'}</Button>{' '}
+            <Field label="Accountwachtwoord"><input type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+            <label><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} /> Wachtwoord tonen</label>
+            <Button type="submit" disabled={busy}>{busy ? 'Even geduld…' : mode === 'signIn' ? 'Inloggen' : 'Account aanmaken'}</Button>{' '}
             <Button type="button" variant="secondary" disabled={busy} onClick={() => { setPassword(''); setError(''); setNotice(''); setMode(mode === 'signIn' ? 'signUp' : 'signIn'); }}>
               {mode === 'signIn' ? 'Nieuw account' : 'Ik heb al een account'}
             </Button>
@@ -138,6 +176,7 @@ export function PeLogin({ account, onVerified }: {
             </form>
           </>
         )}
+        {phase.name !== 'credentials' && <p><Button type="button" variant="secondary" disabled={busy} onClick={() => void cancelVerification()}>Terug naar inloggen</Button></p>}
         {notice && <p role="status">{notice}</p>}
         {error && <ErrorBanner message={error} />}
       </Card>

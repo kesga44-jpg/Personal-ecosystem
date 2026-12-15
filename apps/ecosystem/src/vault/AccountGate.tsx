@@ -1,20 +1,77 @@
-import { useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { loadVaultRecord, loadVaultOwner } from './localData';
 import { PeLogin } from './PeLogin';
+import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'];
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
 
-/**
- * P-6 (F1-02): aanmelden met TOTP (aal2) vóór de kluis opent (ADR 0030).
- * `account === null` betekent bewust geen accountpoort (alleen lokale testbuild).
- * Sessievernieuwing (F1-03) en vergrendelen bij sessieverlies (F1-04) volgen afzonderlijk:
- * deze poort controleert alleen het moment van openen.
- */
+const VerifiedAccountContext = createContext<string | null>(null);
+const LoginKeyContext = createContext<() => CryptoKey | undefined>(() => undefined);
+export const useLoginKey = () => useContext(LoginKeyContext);
+export const useVerifiedAccountId = () => useContext(VerifiedAccountContext);
+
+/** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
-  const [verified, setVerified] = useState(false);
-  if (!account || verified) return <>{children}</>;
+  const loginKey = useRef<{ key: CryptoKey; expiresAt: number; record: string; userId: string } | undefined>(undefined);
+  const consumeKey = useRef(() => { const value = loginKey.current; loginKey.current = undefined; try { return value && value.expiresAt > Date.now() && value.record === JSON.stringify(loadVaultRecord()) && value.userId === loadVaultOwner() ? value.key : undefined; } catch { return undefined; } }).current;
+  useEffect(() => () => { loginKey.current = undefined; }, [account]);
+  const [verified, setVerified] = useState<{ account: Account; userId: string; expiresAt: number } | null>(null);
+  const [checkedAccount, setCheckedAccount] = useState<Account | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!account?.restoreSession) return;
+    void account.restoreSession().then(
+      (session) => { if (active && session) setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); },
+      () => { /* Invalid or unavailable session: require normal login. */ }
+    ).finally(() => { if (active) setCheckedAccount(account); });
+    return () => { active = false; };
+  }, [account]);
+
+  useEffect(() => {
+    return account?.onSessionEnded?.(() => { loginKey.current = undefined; setVerified(null); });
+  }, [account]);
+
+  useEffect(() => {
+    if (!verified || verified.account !== account) return;
+    let active = true;
+    const refresh = account.refreshSession?.bind(account);
+    const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
+    const timer = refresh ? window.setTimeout(() => {
+      void refresh().then(
+        (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
+        () => { if (active) { loginKey.current = undefined; setVerified(null); } }
+      );
+    }, delay) : undefined;
+    const expiry = window.setTimeout(() => { if (active) { active = false; loginKey.current = undefined; setVerified(null); } }, Math.max(0, verified.expiresAt * 1000 - Date.now()));
+    const checkExpiry = () => {
+      if (active && Date.now() >= verified.expiresAt * 1000) {
+        active = false;
+        loginKey.current = undefined;
+        setVerified(null);
+      }
+    };
+    document.addEventListener('visibilitychange', checkExpiry);
+    window.addEventListener('pageshow', checkExpiry);
+    window.addEventListener('focus', checkExpiry);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearTimeout(expiry);
+      document.removeEventListener('visibilitychange', checkExpiry);
+      window.removeEventListener('pageshow', checkExpiry);
+      window.removeEventListener('focus', checkExpiry);
+    };
+  }, [account, verified]);
+
+  if (!account) return <>{children}</>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></VerifiedAccountContext.Provider></div>;
+  if (account.restoreSession && checkedAccount !== account) {
+    return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
+  }
   return (
     <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PeLogin account={account} onVerified={() => setVerified(true)} />
+      <PeLogin account={account} onVerified={(session, key) => { loginKey.current = undefined; if (key) { try { loginKey.current = { key, expiresAt: Date.now() + 10_000, record: JSON.stringify(loadVaultRecord()), userId: session.userId }; } catch { /* Fall back to manual unlock. */ } } setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); }} />
     </main>
   );
 }
