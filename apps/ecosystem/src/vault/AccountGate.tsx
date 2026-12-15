@@ -36,7 +36,8 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
     if (!verified || verified.account !== account) return;
     let active = true;
     const refresh = account.refreshSession?.bind(account);
-    const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
+    const remaining = verified.expiresAt * 1000 - Date.now();
+    const delay = Math.max(0, remaining - Math.min(60_000, Math.max(1000, remaining / 2)));
     const timer = refresh ? window.setTimeout(() => {
       void refresh().catch(async (cause: unknown) => {
         if (!active || !account.revalidateSession) throw cause;
