@@ -1,0 +1,23 @@
+# Shared PE session — proposed migration
+
+Scope: Hub, Sport, Sidequest, Lichaam, Dagboek, Voeding, Kracht, Duur, Groei and Financiën only. Coach and Samen Thuis remain independent.
+
+## Target
+
+- One password login for normal use; no routine separate vault password or TOTP prompt.
+- Incorrect passwords never grant access. Recovery and suspicious activity require server-enforced verification; the client must not decide whether a session is trustworthy.
+- Keep existing encrypted data and recovery material. Never persist plaintext passwords or exportable data keys.
+- Preserve user isolation and explicit logout across the PE scope.
+
+## Migration gates
+
+1. Verify current automatic vault unlock tests and bind the one-time key to the exact vault record.
+2. Inventory deployment origins and iOS standalone storage boundaries. Same-origin browser persistence alone is not cross-origin SSO or shared vault access.
+3. Design server-enforced password-first authorization with a reviewed risk/step-up policy. Existing AAL2 checks in SessionAccess, PeAccount, PeAuthorizedRequests, db/pe/001_pe_schema.sql and SQL tests must remain intact until the replacement is tested together.
+4. Require recent verification for account recovery, credential changes and destructive operations. Define session revocation and expiry behavior before changing SQL policies.
+5. Test ordinary login, wrong password, suspicious login, recovery, cross-account denial, session expiry, logout and all ten apps on actual target devices. Verify Coach and Samen Thuis remain unaffected.
+6. Enable only after review; no live migration or production flag changes in this draft.
+
+## Current limitations
+
+The existing branch still requires AAL2. Restoring an account session does not itself restore a decrypted vault key after a full page reload. A persistent SDK session is not sufficient to satisfy the complete single-login requirement. Do not present this draft as finished SSO.
