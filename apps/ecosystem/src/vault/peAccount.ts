@@ -98,6 +98,24 @@ export class PeAccount {
     });
   }
 
+  /** Restore only an online-verified AAL2 session; never trust browser storage alone. */
+  async restoreSession(): Promise<{ userId: string; expiresAt: number } | null> {
+    return this.run(async (generation) => {
+      this.access.close();
+      const current = await this.client.auth.getSession();
+      this.assertCurrent(generation);
+      const token = current.data.session?.access_token;
+      if (current.error || !token) return null;
+      await this.access.confirmOnline(token, async (candidate) => {
+        const verified = await this.verify(candidate);
+        this.assertCurrent(generation);
+        return verified;
+      });
+      this.assertCurrent(generation);
+      return this.access.requireAccess(token);
+    });
+  }
+
   async requireAccess(): Promise<{ userId: string; expiresAt: number }> {
     return this.run(async (generation) => {
       const session = await this.client.auth.getSession();
