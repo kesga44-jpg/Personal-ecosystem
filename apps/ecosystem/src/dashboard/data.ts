@@ -117,7 +117,7 @@ export async function loadData(): Promise<DashboardData> {
       financien.list<InvestmentPlan>('investmentPlans'),
       voeding.list<NutritionPlan>('nutritionPlans'),
       voeding.list<PlannedMeal>('plannedMeals'),
-      sport.list<{kind:string;date:string;minutes:number}>('planning')
+      sport.list<{id:string;kind:string;date:string;minutes:number}>('planning')
     ]);
     const habits: Habit[] = growthHabits.map((habit) => ({
       id: habit.id,

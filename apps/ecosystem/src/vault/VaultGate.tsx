@@ -336,6 +336,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
             setPhase({ ...phase, saved: method });
           }}
           onConfirm={(entered) => run(async () => {
+            if (loadVaultRecord() || (loadVaultOwner() && loadVaultOwner() !== userId)) {
+              throw new Error('Dit apparaat is inmiddels gekoppeld. Heropen de app.');
+            }
             await session.confirmRecoveryCode(entered);
             const vault = pendingVault.current!;
             saveVaultRecord(vault);
