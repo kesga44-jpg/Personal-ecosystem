@@ -4,14 +4,21 @@ import { unlockWithPassword, type VaultRecord } from './crypto';
 export function createLoginUnlock() {
   let generation = 0;
   let pending: { userId: string; key: CryptoKey; expiresAt: number } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function clearPending(): void {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    pending = undefined;
+  }
   return {
     async prepare(userId: string, vault: VaultRecord, password: string): Promise<boolean> {
       const attempt = ++generation;
-      pending = undefined;
+      clearPending();
       try {
         const key = await unlockWithPassword(vault, password);
         if (attempt !== generation) return false;
         pending = { userId, key, expiresAt: Date.now() + 120_000 };
+        timer = setTimeout(() => { if (attempt === generation) clearPending(); }, 120_000);
         return true;
       } catch {
         return false;
