@@ -16,3 +16,9 @@
 
 ## Onderhoud
 Behoud main en productiebuild. Verwijder historische branches alleen na verificatie van behouden wijzigingen. Geen nieuwe projecten of productiegegevens wijzigen zonder akkoord. Werk bij concrete defecten met kleine PR's, regressietests en groene CI. Geen volledige productacceptatie claimen voordat de open controles zijn uitgevoerd.
+
+## Aanvulling na #313 en #314
+
+De eerdere releasegegevens hierboven beschrijven de situatie bij #311. Daarna zijn #313 en #314 opgenomen in main (23c527c). Bij een geldige, geverifieerde accountsessie kan de kluis binnen het inactiviteitsvenster opnieuw openen. De niet-exporteerbare sleutel staat in IndexedDB en is gekoppeld aan gebruiker, sessie en kluisrecord. Handmatig vergrendelen en afmelden moeten herstel blokkeren. De controle op AAL2 blijft van kracht.
+
+Test twee gelijktijdige tabbladen, heropenen binnen en buiten de tijdslimiet en afmelden op een gedeeld apparaat. Controleer apart of alle tien geïnstalleerde apps dezelfde opslag delen. Dat is op fysieke iOS-apparaten nog niet bevestigd. Coach en Samen Thuis blijven zelfstandig.
