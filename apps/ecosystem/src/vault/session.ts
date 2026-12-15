@@ -135,23 +135,27 @@ export class VaultSession {
 
   async unlockWithPassword(vault: VaultRecord, password: string): Promise<void> {
     this.#assertLocked();
-    const generation = this.#revocation;
+    const generation = ++this.#revocation;
     const dek = await openWithPassword(vault, password);
     if (generation !== this.#revocation) throw new Error('De kluistoegang is ingetrokken.');
+    this.#assertLocked();
     this.#activate(dek);
   }
 
   async unlockWithRecoveryCode(vault: VaultRecord, code: string): Promise<void> {
     this.#assertLocked();
-    const generation = this.#revocation;
+    const generation = ++this.#revocation;
     const dek = await openWithRecoveryCode(vault, code);
     if (generation !== this.#revocation) throw new Error('De kluistoegang is ingetrokken.');
+    this.#assertLocked();
     this.#activate(dek);
   }
 
   /** Adopt a non-exportable key supplied by a trusted, verified in-memory session. */
   unlockWithSessionKey(dek: CryptoKey): void {
     this.#assertLocked();
+    assertDek(dek);
+    this.#revocation += 1;
     this.#activate(dek);
   }
 
@@ -209,7 +213,7 @@ export class VaultSession {
   }
 
   #assertLocked(): void {
-    if (this.#status !== 'locked' || this.#pendingVault) {
+    if (this.#status !== 'locked' || this.#pendingVault || this.#lockPromise) {
       throw new Error('Vergrendel of annuleer eerst de huidige kluis.');
     }
   }
