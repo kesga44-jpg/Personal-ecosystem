@@ -21,3 +21,7 @@ Scope: Hub, Sport, Sidequest, Lichaam, Dagboek, Voeding, Kracht, Duur, Groei and
 ## Current limitations
 
 The existing branch still requires AAL2. Restoring an account session does not itself restore a decrypted vault key after a full page reload. A persistent SDK session is not sufficient to satisfy the complete single-login requirement. Do not present this draft as finished SSO.
+
+## Restart and installed-app design decision
+
+Prefer one central installed PE shell for uninterrupted module navigation. Separate installed contexts need an explicit server-mediated session exchange and a reviewed device-bound key-unlock mechanism; do not transfer tokens or DEKs in URLs, BroadcastChannel messages or plaintext browser storage. A non-exportable CryptoKey persisted in IndexedDB is still usable by same-origin script and is not equivalent to a hardware-backed credential. Evaluate platform-backed user verification and recovery before enabling persistent vault access. Keep the existing memory-only key policy until a replacement is approved and tested. Existing independent app icons and scopes remain unchanged.
