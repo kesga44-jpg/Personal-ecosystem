@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
-import { remember, recall, forget, touch } from './localData';
+import { remember, recall, forget, touch, expireIdleActivity } from './localData';
 import { useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
@@ -86,12 +86,15 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   phaseRef.current = phase;
 
   const session = useMemo(() => new VaultSession({
-    prepareToLock: async () => {
+    prepareToLock: async (reason) => {
       await savePendingInput();
       await sealedValues.current?.flush();
       if (continuityId) {
+        // An idle tab locks locally even when another tab is still active.
+        const id = activityId.current;
         activityId.current = undefined;
-        await forget().catch(() => undefined);
+        const clear = reason === 'inactivity' ? expireIdleActivity(id, loadInactivityMinutes()) : forget();
+        await clear.catch(() => undefined);
       }
     },
     clearDecryptedState: () => {

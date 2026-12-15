@@ -65,8 +65,14 @@ async function continuityTransaction<T>(action: (store: IDBObjectStore) => IDBRe
   }
 }
 
-export async function remember(binding: string, key: CryptoKey) {
+export async function remember(binding: string, key: CryptoKey, minutes = loadInactivityMinutes()) {
   if (!binding || key.extractable || key.algorithm.name !== 'AES-GCM') return;
+  // Other tabs can keep reporting activity for this exact vault/session.
+  const active = await activeEntry(binding, minutes);
+  if (active) {
+    touch(active.id);
+    return active.id;
+  }
   const id = crypto.randomUUID();
   localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ id, time: Date.now() }));
   await continuityTransaction((store) => store.put({ binding, key, id } satisfies ContinuityEntry, 1));
@@ -74,12 +80,20 @@ export async function remember(binding: string, key: CryptoKey) {
 }
 
 export async function recall(binding: string, minutes: number): Promise<CryptoKey | undefined> {
+  return (await activeEntry(binding, minutes))?.key;
+}
+
+async function activeEntry(binding: string, minutes: number) {
   const entry: ContinuityEntry | undefined = await continuityTransaction((store) => store.get(1));
   if (!entry || !binding || entry.binding !== binding || entry.key.extractable) return;
+  if (hasRecentActivity(entry.id, minutes)) return entry;
+}
+
+export function hasRecentActivity(id: string | undefined, minutes: number): boolean {
   const activity = readActivity();
-  if (!activity || entry.id !== activity.id) return;
+  if (!activity || activity.id !== id) return false;
   const age = Date.now() - activity.time;
-  if (age >= 0 && age < minutes * 60_000) return entry.key;
+  return age >= 0 && age < minutes * 60_000;
 }
 
 function readActivity(): { id: string; time: number } | undefined {
@@ -94,6 +108,12 @@ export function touch(id: string) {
   try {
     localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ id, time: Date.now() }));
   } catch { /* Keep the previous, shorter window. */ }
+}
+
+// An old tab must not invalidate a newer session during a delayed idle timeout.
+export async function expireIdleActivity(id: string | undefined, minutes: number) {
+  if (!id || readActivity()?.id !== id || hasRecentActivity(id, minutes)) return;
+  await forget();
 }
 
 export async function forget() {
