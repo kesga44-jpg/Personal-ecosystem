@@ -20,7 +20,7 @@ function isPublicKey(key: string): boolean {
  * Nog niet aangesloten op de app. De aanroepende app moet een afzonderlijk goedgekeurd
  * PE-endpoint en een publieke client key kiezen, nooit een service-role-key.
  */
-export function createPeAuthClient(url: string, publishableKey: string): SupabaseClient {
+export function createPeAuthClient(url: string, publishableKey: string, options: { persistSession?: boolean } = {}): SupabaseClient {
   const endpoint = new URL(url);
   if ((endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && loopback.has(endpoint.hostname))) ||
       endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash) {
@@ -30,7 +30,12 @@ export function createPeAuthClient(url: string, publishableKey: string): Supabas
     throw new Error('Een publieke PE-client key is vereist.');
   }
   const client = createClient(endpoint.origin, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false }
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: options.persistSession === true,
+      storageKey: 'personal-ecosystem-auth-v1'
+    }
   });
   clients.set(client, { issuer: `${endpoint.origin}/auth/v1`, origin: endpoint.origin, key: publishableKey });
   return client;
