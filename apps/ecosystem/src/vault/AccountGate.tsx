@@ -6,14 +6,14 @@ type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount
 
 /** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
-  const [verified, setVerified] = useState<{ account: Account; expiresAt: number } | null>(null);
+  const [verified, setVerified] = useState<{ account: Account; userId: string; expiresAt: number } | null>(null);
   const [checkedAccount, setCheckedAccount] = useState<Account | null>(null);
 
   useEffect(() => {
     let active = true;
     if (!account?.restoreSession) return;
     void account.restoreSession().then(
-      (session) => { if (active && session) setVerified({ account, expiresAt: session.expiresAt }); },
+      (session) => { if (active && session) setVerified({ account, userId: session.userId, expiresAt: session.expiresAt }); },
       () => { /* Invalid or unavailable session: require normal login. */ }
     ).finally(() => { if (active) setCheckedAccount(account); });
     return () => { active = false; };
@@ -30,7 +30,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
     const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
     const timer = window.setTimeout(() => {
       void refresh().then(
-        (session) => { if (active) setVerified({ account, expiresAt: session.expiresAt }); },
+        (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
         () => { if (active) setVerified(null); }
       );
     }, delay);
@@ -39,13 +39,13 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account) return <>{children}</>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}>{children}</div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }
   return (
     <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PeLogin account={account} onVerified={(session) => setVerified({ account, expiresAt: session.expiresAt })} />
+      <PeLogin account={account} onVerified={(session) => setVerified({ account, userId: session.userId, expiresAt: session.expiresAt })} />
     </main>
   );
 }
