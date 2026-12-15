@@ -155,6 +155,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     if (!key || !userId || loadVaultOwner() !== userId) return;
     void run(async () => {
       try {
+        if (loadVaultOwner() !== userId || JSON.stringify(loadVaultRecord()) !== JSON.stringify(phase.vault)) {
+          throw new Error('De lokale kluis is gewijzigd. Open de kluis opnieuw.');
+        }
         session.unlockWithSessionKey(key);
         await opened(phase.vault);
       } catch (cause) {
