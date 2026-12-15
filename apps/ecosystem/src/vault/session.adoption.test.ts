@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { VaultSession } from './session';
-import { encryptRecord, decryptRecord } from './crypto';
+import { encryptRecord, decryptRecord, createVault } from './crypto';
 
 describe('session key adoption', () => {
   it('opens existing records with a non-exportable key and revokes access', async () => {
@@ -18,6 +18,16 @@ describe('session key adoption', () => {
     expect(session.isUnlocked).toBe(false);
     expect(() => session.getKey()).toThrow();
     expect(clearDecryptedState).toHaveBeenCalledOnce();
+  });
+
+  it('does not reopen after revocation during password derivation', async () => {
+    const { vault } = await createVault('synthetic-password-for-test');
+    const session = new VaultSession({ prepareToLock: async () => {}, clearDecryptedState: vi.fn() });
+    const pending = session.unlockWithPassword(vault, 'synthetic-password-for-test');
+    session.revoke();
+    await expect(pending).rejects.toThrow('ingetrokken');
+    expect(session.isUnlocked).toBe(false);
+    expect(() => session.getKey()).toThrow();
   });
 
   it('rejects exportable keys', async () => {
