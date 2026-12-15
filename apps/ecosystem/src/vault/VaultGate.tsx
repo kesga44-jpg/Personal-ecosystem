@@ -43,7 +43,7 @@ function message(cause: unknown): string {
   return cause instanceof Error ? cause.message : 'Onbekende fout.';
 }
 
-export function VaultGate({ children }: PropsWithChildren) {
+export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut?: () => Promise<void> }>) {
   const [phase, setPhase] = useState<Phase>({ name: 'starting' });
   const [showAccount, setShowAccount] = useState(false);
   const barrier = useMemo(() => browserLogoutBarrier(), []);
@@ -149,6 +149,11 @@ export function VaultGate({ children }: PropsWithChildren) {
       <>
         <div className="vault-bar" role="region" aria-label="Kluis" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'flex-end', padding: '6px 12px', fontSize: '0.85rem' }}>
           <span>Kluis open</span>
+          {onSignOut && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(async () => {
+            await session.lock('manual');
+            await onSignOut();
+          })}>Uitloggen</Button>}
+          {error && <ErrorBanner message={error} />}
           <label>
             Automatisch vergrendelen na{' '}
             <select
