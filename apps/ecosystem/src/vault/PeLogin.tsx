@@ -49,9 +49,12 @@ export function PeLogin({ account, onVerified }: {
     }
   }
 
-  async function showFactors(): Promise<void> {
+  async function showFactors(selectSingle = false): Promise<void> {
     const factors = await account.factors();
-    if (alive.current) setPhase({ name: 'factors', factors });
+    if (alive.current) {
+      const factor = factors.length === 1 ? factors[0] : undefined;
+      setPhase(selectSingle && factor ? { name: 'verify', factor } : { name: 'factors', factors });
+    }
   }
 
   async function submitCredentials(event: FormEvent): Promise<void> {
@@ -71,7 +74,7 @@ export function PeLogin({ account, onVerified }: {
       } else {
         await account.signIn(credentials);
       }
-      await showFactors();
+      await showFactors(true);
     });
   }
 
