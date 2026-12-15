@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AccountGate } from './AccountGate';
+import { AccountGate, useVerifiedAccountId, useLoginKey } from './AccountGate';
+import { createVault } from './crypto';
+import { bindVaultOwner, saveVaultRecord } from './localData';
 import { createPeAccountFromEnv } from './accountConfig';
 
 afterEach(cleanup);
@@ -16,6 +18,41 @@ function fakeAccount() {
 }
 
 describe('AccountGate', () => {
+  it('delivers the login key only once after verified identity', async () => {
+    vi.stubEnv('VITE_PE_AUTH_PERSIST_SESSION', '1');
+    const password = 'synthetic-password-for-test';
+    const account = fakeAccount();
+    const { vault } = await createVault(password);
+    saveVaultRecord(vault);
+    bindVaultOwner('synthetic');
+    const received = vi.fn();
+    function Probe() {
+      const owner = useVerifiedAccountId();
+      const consume = useLoginKey();
+      return <button onClick={() => received(owner, consume())}>Consume</button>;
+    }
+    try {
+      render(<AccountGate account={account}><Probe /></AccountGate>);
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
+      fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+      await screen.findByLabelText('Zescijferige code');
+      expect(screen.queryByText('Consume')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
+      const button = await screen.findByRole('button', { name: 'Consume' });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(received.mock.calls[0]?.[0]).toBe('synthetic');
+      expect(received.mock.calls[0]?.[1]?.extractable).toBe(false);
+      expect(received.mock.calls[1]).toEqual(['synthetic', undefined]);
+    } finally {
+      vi.unstubAllEnvs();
+      localStorage.removeItem('personal-ecosystem.vault.record');
+      localStorage.removeItem('personal-ecosystem.vault.owner');
+    }
+  });
+
   it('herstelt een geldige sessie zonder opnieuw inloggen', async () => {
     const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({
       userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600
