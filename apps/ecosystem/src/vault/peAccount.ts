@@ -172,6 +172,25 @@ export class PeAccount {
     });
   }
 
+  /** Revalidate a peer-rotated token against the already verified account. */
+  async revalidateSession(expectedUserId: string): Promise<{ userId: string; expiresAt: number }> {
+    return this.run(async (generation) => {
+      this.access.close();
+      const current = await this.client.auth.getSession();
+      this.assertCurrent(generation);
+      const token = current.data.session?.access_token;
+      if (current.error || !token || !expectedUserId) throw new Error('De PE-sessie ontbreekt.');
+      await this.access.confirmOnline(token, async (candidate) => {
+        const verified = await this.verify(candidate);
+        this.assertCurrent(generation);
+        if (verified.userId !== expectedUserId) throw new Error('Het PE-account is gewijzigd.');
+        return verified;
+      });
+      this.assertCurrent(generation);
+      return this.access.requireAccess(token);
+    });
+  }
+
   /** Observe sign-out across clients sharing the PE auth storage namespace. */
   onSessionEnded(listener: () => void): () => void {
     const { data } = this.client.auth.onAuthStateChange((event) => {
