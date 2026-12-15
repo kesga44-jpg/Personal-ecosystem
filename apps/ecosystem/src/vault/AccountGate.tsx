@@ -2,7 +2,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession'>>;
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
 
 /** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
@@ -20,6 +20,10 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account]);
 
   useEffect(() => {
+    return account?.onSessionEnded?.(() => setVerified(null));
+  }, [account]);
+
+  useEffect(() => {
     if (!verified || verified.account !== account || !account.refreshSession) return;
     let active = true;
     const refresh = account.refreshSession.bind(account);
@@ -34,7 +38,8 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
     return () => { active = false; window.clearTimeout(timer); window.clearTimeout(expiry); };
   }, [account, verified]);
 
-  if (!account || verified?.account === account) return <>{children}</>;
+  if (!account) return <>{children}</>;
+  if (verified?.account === account) return <>{children}</>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }
