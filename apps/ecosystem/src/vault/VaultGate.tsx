@@ -120,9 +120,12 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     // Na een afgeronde afmelding mogen schrijven en sync pas weer na een nieuwe, geopende kluis.
     if (barrier.read() === 'cleared') endLogoutBarrier(barrier);
     installDatabaseOpener(encryptedOpener({ getKey: () => session.getKey() }));
-    sealedValues.current = await openSealedValues(() => session.getKey());
-    installLocalValueBackend(sealedValues.current);
+    const values = await openSealedValues(() => session.getKey());
+    if (!session.isUnlocked) return;
+    sealedValues.current = values;
+    installLocalValueBackend(values);
     const counts = await plaintextRecordCounts(configs);
+    if (!session.isUnlocked) return;
     setPhase(totalOf(counts) > 0 ? { name: 'migrate', vault, counts, backedUp: false, reports: null } : { name: 'unlocked', vault });
   }, [session, barrier]);
 
