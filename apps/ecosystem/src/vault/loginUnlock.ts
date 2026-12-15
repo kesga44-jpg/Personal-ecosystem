@@ -26,13 +26,13 @@ export function createLoginUnlock() {
     },
     consume(userId: string): CryptoKey | undefined {
       const value = pending;
-      pending = undefined;
+      clearPending();
       generation += 1;
       return value?.userId === userId && value.expiresAt > Date.now() ? value.key : undefined;
     },
     clear(): void {
       generation += 1;
-      pending = undefined;
+      clearPending();
     }
   };
 }
