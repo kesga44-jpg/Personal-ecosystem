@@ -129,10 +129,11 @@ export function VaultGate({ children }: PropsWithChildren) {
   useEffect(() => {
     installLocalValueBackend(lockedValues);
     return () => {
+      session.revoke();
       installDatabaseOpener(null);
-      installLocalValueBackend(null);
+      installLocalValueBackend(lockedValues);
     };
-  }, []);
+  }, [session]);
 
   const lock = useCallback(async () => {
     setLockFailure('');
