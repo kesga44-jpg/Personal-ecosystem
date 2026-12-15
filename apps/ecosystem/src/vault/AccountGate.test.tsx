@@ -11,11 +11,27 @@ function fakeAccount() {
     signUp: vi.fn(async (_credentials: { email: string; password: string }) => ({ emailConfirmationRequired: false })),
     factors: vi.fn(async () => [{ id: 'factor', name: 'Authenticator' }]),
     enrollTotp: vi.fn(async () => ({ id: 'factor', secret: 'SYNTHETICSECRET', uri: 'otpauth://totp/test' })),
-    verifyTotp: vi.fn(async (_id: string, _code: string) => ({ userId: 'synthetic', expiresAt: 123 }))
+    verifyTotp: vi.fn(async (_id: string, _code: string) => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
   };
 }
 
 describe('AccountGate', () => {
+  it('herstelt een geldige sessie zonder opnieuw inloggen', async () => {
+    const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({
+      userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 3600
+    })) };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    expect(await screen.findByText('Kluisinhoud')).toBeTruthy();
+    expect(account.signIn).not.toHaveBeenCalled();
+  });
+
+  it('vraagt opnieuw om inloggen als geen sessie beschikbaar is', async () => {
+    const account = { ...fakeAccount(), restoreSession: vi.fn(async () => null) };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    expect(await screen.findByRole('button', { name: 'Inloggen' })).toBeTruthy();
+    expect(screen.queryByText('Kluisinhoud')).toBeNull();
+  });
+
   it('toont de kluis pas na aanmelden en TOTP-bevestiging', async () => {
     const account = fakeAccount();
     render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
