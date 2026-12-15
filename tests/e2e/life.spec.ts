@@ -6,13 +6,13 @@ for (const width of [375,1280]) {
     await page.goto('http://127.0.0.1:4177/');
     const home=page.locator('.pe-life');
     await expect(home.locator('section')).toHaveCount(6);
-    await expect(home.getByText('Dagritme en privacy')).toBeVisible();
-    await home.getByText('Dagritme en privacy').click();
-    await home.getByLabel('Modus').selectOption('Rust');
+    await expect(home.getByText('Dagritme en privacy',{exact:true})).toBeVisible();
+    await home.getByText('Dagritme en privacy',{exact:true}).click();
+    await home.locator('label').filter({hasText:'Modus'}).locator('select').selectOption('Rust');
     await expect(home.locator('section')).toHaveCount(2);
     await page.reload();
     await expect(home.locator('section')).toHaveCount(2);
-    await home.getByText('Dagritme en privacy').click();
+    await home.getByText('Dagritme en privacy',{exact:true}).click();
     await home.getByRole('button',{name:'Voorkeuren herstellen'}).click();
     await expect(home.locator('section')).toHaveCount(6);
     await expect(home.getByText(/tijdlijn aanzetten/)).toBeVisible();

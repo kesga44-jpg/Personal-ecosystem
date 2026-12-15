@@ -158,6 +158,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
       if (!session.isUnlocked) return;
     }
     attemptedLoginUnlock.current = true;
+    setChecking(false);
     setPhase(totalOf(counts) > 0 ? { name: 'migrate', vault, counts, backedUp: false, reports: null } : { name: 'unlocked', vault });
   }, [session, barrier, userId, binding]);
 

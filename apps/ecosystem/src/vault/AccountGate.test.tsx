@@ -232,3 +232,21 @@ it('connects legacy data once and only exposes account controls after verificati
     await expect(unlockWithPassword(loadVaultRecord()!,'current-login-12345')).resolves.toBeTruthy();
   } finally {cleanup();await forget();localStorage.clear();}
 },15000);
+
+it('starts recovery setup directly with verified account material on a new profile', async () => {
+  localStorage.clear();
+  const secret=await accountMaterial('current-login-12345');
+  const account={
+    ...fakeAccount(),
+    continuityId:'session',
+    takeMaterial:vi.fn(()=>secret),
+    restoreSession:vi.fn(async()=>({ userId:'synthetic',expiresAt:Math.floor(Date.now()/1000)+3600 }))
+  };
+  try {
+    render(<AccountGate account={account}><VaultGate onSignOut={async()=>{}}><p>Welkom thuis</p></VaultGate></AccountGate>);
+    await screen.findByText('Bewaar je herstelcode',{}, {timeout:5000});
+    expect(screen.queryByLabelText('Kluiswachtwoord')).toBeNull();
+    expect(screen.queryByText('Welkom thuis')).toBeNull();
+    expect(loadVaultRecord()).toBeNull();
+  } finally {cleanup();localStorage.clear();}
+},10000);
