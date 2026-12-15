@@ -3,7 +3,7 @@ import { loadVaultRecord, loadVaultOwner } from './localData';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
 
 const VerifiedAccountContext = createContext<string | null>(null);
 const LoginKeyContext = createContext<() => CryptoKey | undefined>(() => undefined);
@@ -38,7 +38,10 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
     const refresh = account.refreshSession?.bind(account);
     const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
     const timer = refresh ? window.setTimeout(() => {
-      void refresh().then(
+      void refresh().catch(async (cause: unknown) => {
+        if (!active || !account.revalidateSession) throw cause;
+        return account.revalidateSession(verified.userId);
+      }).then(
         (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
         () => { if (active) { loginKey.current = undefined; setVerified(null); } }
       );
