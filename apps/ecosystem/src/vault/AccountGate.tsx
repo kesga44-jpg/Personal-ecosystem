@@ -1,8 +1,11 @@
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
 type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
+
+const VerifiedAccountContext = createContext<string | null>(null);
+export const useVerifiedAccountId = () => useContext(VerifiedAccountContext);
 
 /** Restore only verified sessions. The vault remains a separate security boundary. */
 export function AccountGate({ account, children }: PropsWithChildren<{ account: Account | null }>) {
@@ -39,7 +42,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}>{children}</div>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}>{children}</VerifiedAccountContext.Provider></div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }
