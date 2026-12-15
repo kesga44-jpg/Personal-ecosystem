@@ -20,6 +20,7 @@ export function PeLogin({ account, onVerified }: {
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -89,13 +90,14 @@ export function PeLogin({ account, onVerified }: {
 
   return (
     <main style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      <PageHeader eyebrow="Personal Ecosystem" title="PE-account" description="Meld je aan met je eigen PE-account en je authenticator." />
+      <PageHeader eyebrow="Personal Ecosystem" title={mode === 'signIn' ? 'Welkom terug' : 'Maak je account aan'} description="Eén account voor je Personal Ecosystem." />
       <Card>
         {phase.name === 'credentials' && (
           <form onSubmit={(event) => void submitCredentials(event)}>
             <Field label="E-mailadres"><input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
-            <Field label="Accountwachtwoord"><input type="password" autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
-            <Button type="submit" disabled={busy}>{mode === 'signIn' ? 'Aanmelden' : 'Account aanmaken'}</Button>{' '}
+            <Field label="Accountwachtwoord"><input type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'} required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+            <label><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} /> Wachtwoord tonen</label>
+            <Button type="submit" disabled={busy}>{busy ? 'Even geduld…' : mode === 'signIn' ? 'Inloggen' : 'Account aanmaken'}</Button>{' '}
             <Button type="button" variant="secondary" disabled={busy} onClick={() => { setPassword(''); setError(''); setNotice(''); setMode(mode === 'signIn' ? 'signUp' : 'signIn'); }}>
               {mode === 'signIn' ? 'Nieuw account' : 'Ik heb al een account'}
             </Button>
