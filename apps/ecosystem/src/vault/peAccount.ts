@@ -141,6 +141,7 @@ export class PeAccount {
         throw new Error('De PE-sessie ontbreekt.');
       }
 
+      // Require the exact previously verified token; a peer rotation must be handled separately.
       const previous = await this.access.requireAccess(token);
       this.assertCurrent(generation);
       const oldClaims = await this.client.auth.getClaims(token);
