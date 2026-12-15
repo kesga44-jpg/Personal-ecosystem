@@ -18,6 +18,19 @@ function fakeAccount() {
 }
 
 describe('AccountGate', () => {
+  it('rejects an expired session immediately on returning to the app', async () => {
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt })) };
+    render(<AccountGate account={account}><p>Kluisinhoud</p></AccountGate>);
+    expect(await screen.findByText('Kluisinhoud')).toBeTruthy();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(expiresAt * 1000 + 1);
+    try {
+      fireEvent(window, new Event('pageshow'));
+      await screen.findByRole('button', { name: 'Inloggen' });
+      expect(screen.queryByText('Kluisinhoud')).toBeNull();
+    } finally { clock.mockRestore(); }
+  });
+
   it('closes restored access at expiry even without a refresh method', async () => {
     const account = { ...fakeAccount(), restoreSession: vi.fn(async () => ({
       userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 2
