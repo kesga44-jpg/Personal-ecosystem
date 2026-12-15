@@ -184,9 +184,8 @@ export class PeAccount {
 
   async signOut(): Promise<void> {
     this.invalidate();
-    return this.run(async (generation) => {
+    return this.run(async () => {
       const { error } = await this.client.auth.signOut({ scope: 'local' });
-      this.assertCurrent(generation);
       if (error) throw new Error('De PE-sessie kon niet worden beëindigd.');
     });
   }
