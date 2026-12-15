@@ -41,12 +41,26 @@ describe('PE-aanmeldscherm', () => {
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Mijn authenticator' }));
+    await screen.findByLabelText('Zescijferige code');
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Code onjuist.');
     expect(onVerified).not.toHaveBeenCalled();
     expect((screen.getByLabelText('Zescijferige code') as HTMLInputElement).value).toBe('');
+  });
+
+  it('laat bij meerdere authenticators de gebruiker kiezen', async () => {
+    const account = fakeAccount();
+    account.factors.mockResolvedValue([{ id: 'one', name: 'Telefoon' }, { id: 'two', name: 'Tablet' }]);
+    render(<PeLogin account={account} onVerified={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
+    fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    expect(await screen.findByRole('button', { name: 'Telefoon' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
+    fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
+    await waitFor(() => expect(account.verifyTotp).toHaveBeenCalledWith('two', '123456'));
   });
 
   it('vraagt bij vereiste e-mailbevestiging opnieuw aan te melden', async () => {
@@ -71,7 +85,7 @@ describe('PE-aanmeldscherm', () => {
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Mijn authenticator' }));
+    await screen.findByLabelText('Zescijferige code');
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
     unmount();
