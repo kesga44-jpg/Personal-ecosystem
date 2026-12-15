@@ -44,3 +44,46 @@ describe('PE session restoration', () => {
     await expect(account.requireAccess()).rejects.toThrow();
   });
 });
+
+describe('PE peer session revalidation', () => {
+  it.each(['same', 'other', 'replaced', 'aal1', 'offline'])('handles %s peer evidence', async (kind) => {
+    const account = setup();
+    const expiresAt = Math.floor(Date.now() / 1000) + 600;
+    verify.mockResolvedValue({ userId: 'test-user', sessionId: 'original', assurance: 'aal2', expiresAt });
+    await account.restoreSession();
+    if (kind === 'offline') verify.mockRejectedValue(new Error('offline'));
+    else verify.mockResolvedValue({ sessionId: kind === 'replaced' ? 'different' : 'original', userId: kind === 'other' ? 'other-user' : 'test-user', assurance: kind === 'aal1' ? 'aal1' : 'aal2', expiresAt });
+    if (kind === 'same') {
+      await expect(account.revalidateSession('test-user')).resolves.toEqual({ userId: 'test-user', expiresAt });
+      await expect(account.requireAccess()).resolves.toMatchObject({ userId: 'test-user' });
+    } else {
+      await expect(account.revalidateSession('test-user')).rejects.toThrow();
+      await expect(account.requireAccess()).rejects.toThrow();
+    }
+  });
+});
+
+describe('expired PE restart', () => {
+  it.each(['test-user', 'another'])('checks the refreshed user %s before granting access', async (id) => {
+    verify.mockReset();
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const fresh = { data: { session: { user: { id }, access_token: 'fresh', expires_at: expiresAt } }, error: null };
+    const getSession = vi.fn().mockResolvedValueOnce({
+      data: { session: { user: { id: 'test-user' }, access_token: 'old', expires_at: 1 } }, error: null
+    }).mockResolvedValue(fresh);
+    const refreshSession = vi.fn().mockResolvedValue(fresh);
+    verify.mockResolvedValue({ userId: id, sessionId: 'original', assurance: 'aal2', expiresAt });
+    const account = new PeAccount({ auth: { getSession, refreshSession } } as unknown as SupabaseClient, true);
+    const restored = await account.restoreSession();
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    if (id === 'test-user') {
+      expect(restored).toEqual({ userId: id, expiresAt });
+      expect(verify).toHaveBeenCalledWith('fresh');
+      expect(account.continuityId).toBe('original');
+    } else {
+      expect(restored).toBeNull();
+      expect(account.continuityId).toBeUndefined();
+      expect(verify).not.toHaveBeenCalled();
+    }
+  });
+});

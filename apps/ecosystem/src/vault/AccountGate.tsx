@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { loadVaultRecord, loadVaultOwner } from './localData';
+import { forget } from './localData';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'restoreSession' | 'refreshSession' | 'onSessionEnded' | 'signOut'>>;
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'continuityId' | 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
 
+const ContinuityContext = createContext<string | undefined>(undefined);
+export const useContinuityId = () => useContext(ContinuityContext);
 const VerifiedAccountContext = createContext<string | null>(null);
 const LoginKeyContext = createContext<() => CryptoKey | undefined>(() => undefined);
 export const useLoginKey = () => useContext(LoginKeyContext);
@@ -16,6 +19,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   const consumeKey = useRef(() => { const value = loginKey.current; loginKey.current = undefined; try { return value && value.expiresAt > Date.now() && value.record === JSON.stringify(loadVaultRecord()) && value.userId === loadVaultOwner() ? value.key : undefined; } catch { return undefined; } }).current;
   useEffect(() => () => { loginKey.current = undefined; }, [account]);
   const [verified, setVerified] = useState<{ account: Account; userId: string; expiresAt: number } | null>(null);
+  const [restart, setRestart] = useState(0);
   const [checkedAccount, setCheckedAccount] = useState<Account | null>(null);
 
   useEffect(() => {
@@ -26,31 +30,48 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
       () => { /* Invalid or unavailable session: require normal login. */ }
     ).finally(() => { if (active) setCheckedAccount(account); });
     return () => { active = false; };
-  }, [account]);
+  }, [account, restart]);
 
   useEffect(() => {
-    return account?.onSessionEnded?.(() => { loginKey.current = undefined; setVerified(null); });
+    return account?.onSessionEnded?.(() => { void forget().catch(() => undefined); loginKey.current = undefined; setVerified(null); });
   }, [account]);
 
   useEffect(() => {
     if (!verified || verified.account !== account) return;
     let active = true;
     const refresh = account.refreshSession?.bind(account);
-    const delay = Math.max(0, verified.expiresAt * 1000 - Date.now() - 60_000);
+    const remaining = verified.expiresAt * 1000 - Date.now();
+    const delay = Math.max(0, remaining - Math.min(60_000, Math.max(1000, remaining / 2)));
     const timer = refresh ? window.setTimeout(() => {
-      void refresh().then(
-        (session) => { if (active) setVerified(session.userId === verified.userId ? { account, userId: session.userId, expiresAt: session.expiresAt } : null); },
+      if (!active || Date.now() >= verified.expiresAt * 1000) return;
+      void refresh().catch(async (cause: unknown) => {
+        if (!active || !account.revalidateSession) throw cause;
+        return account.revalidateSession(verified.userId);
+      }).then(
+        (session) => {
+          if (!active) return;
+          if (session.userId === verified.userId && session.expiresAt > verified.expiresAt) {
+            setVerified({ account, userId: session.userId, expiresAt: session.expiresAt });
+          } else {
+            loginKey.current = undefined;
+            setVerified(null);
+          }
+        },
         () => { if (active) { loginKey.current = undefined; setVerified(null); } }
       );
     }, delay) : undefined;
-    const expiry = window.setTimeout(() => { if (active) { active = false; loginKey.current = undefined; setVerified(null); } }, Math.max(0, verified.expiresAt * 1000 - Date.now()));
     const checkExpiry = () => {
-      if (active && Date.now() >= verified.expiresAt * 1000) {
-        active = false;
-        loginKey.current = undefined;
-        setVerified(null);
+      if (!active || Date.now() < verified.expiresAt * 1000) return;
+      active = false;
+      loginKey.current = undefined;
+      setVerified(null);
+      // A suspended tab may miss the refresh timer. Hide the vault before any network call.
+      if (account.continuityId && account.restoreSession) {
+        setCheckedAccount(null);
+        setRestart((value) => value + 1);
       }
     };
+    const expiry = window.setTimeout(checkExpiry, Math.max(0, remaining));
     document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('pageshow', checkExpiry);
     window.addEventListener('focus', checkExpiry);
@@ -65,7 +86,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></VerifiedAccountContext.Provider></div>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><ContinuityContext.Provider value={account.continuityId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></ContinuityContext.Provider></VerifiedAccountContext.Provider></div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }

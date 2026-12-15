@@ -35,10 +35,76 @@ export const PERSONAL_ECOSYSTEM_DATABASE_CONFIGS: Readonly<Record<BackupModuleId
   financien: financienConfig
 };
 
+// A structured clone preserves non-extractability. Never serialize key bytes or credentials.
+export const CONTINUITY_DB = 'personal-ecosystem-session-key';
+
+export const ACTIVITY_KEY = 'personal-ecosystem.vault.activity';
+
+interface ContinuityEntry {
+  key: CryptoKey;
+  binding: string;
+  id: string;
+}
+
+async function continuityTransaction<T>(action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const open = indexedDB.open(CONTINUITY_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('session');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => resolve(open.result);
+  });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('session', 'readwrite');
+      tx.onabort = () => reject(tx.error);
+      const request = action(tx.objectStore('session'));
+      tx.oncomplete = () => resolve(request.result);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function remember(binding: string, key: CryptoKey) {
+  if (!binding || key.extractable || key.algorithm.name !== 'AES-GCM') return;
+  const id = crypto.randomUUID();
+  localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ id, time: Date.now() }));
+  await continuityTransaction((store) => store.put({ binding, key, id } satisfies ContinuityEntry, 1));
+  return id;
+}
+
+export async function recall(binding: string, minutes: number): Promise<CryptoKey | undefined> {
+  const entry: ContinuityEntry | undefined = await continuityTransaction((store) => store.get(1));
+  if (!entry || !binding || entry.binding !== binding || entry.key.extractable) return;
+  const activity = readActivity();
+  if (!activity || entry.id !== activity.id) return;
+  const age = Date.now() - activity.time;
+  if (age >= 0 && age < minutes * 60_000) return entry.key;
+}
+
+function readActivity(): { id: string; time: number } | undefined {
+  try {
+    const value = JSON.parse(localStorage.getItem(ACTIVITY_KEY) ?? 'null');
+    if (typeof value?.id === 'string' && Number.isSafeInteger(value.time)) return value;
+  } catch { /* Missing or unavailable storage disables automatic unlock. */ }
+}
+
+export function touch(id: string) {
+  if (readActivity()?.id !== id) return;
+  try {
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ id, time: Date.now() }));
+  } catch { /* Keep the previous, shorter window. */ }
+}
+
+export async function forget() {
+  localStorage.removeItem(ACTIVITY_KEY);
+  await continuityTransaction((store) => store.clear());
+}
+
 export const PERSONAL_ECOSYSTEM_DATABASE_NAMES = [...MODULE_IDS.flatMap((id) => {
   const name = PERSONAL_ECOSYSTEM_DATABASE_CONFIGS[id].databaseName;
   return [name, encryptedDatabaseName(name)];
-}), SYNC_JOURNAL_DATABASE_NAME];
+}), SYNC_JOURNAL_DATABASE_NAME, CONTINUITY_DB];
 
 /** PE-waarden die in de kluisbuild versleuteld worden bewaard (zie `../localValues.ts`). */
 export const SEALABLE_LOCAL_VALUE_KEYS = [
@@ -59,7 +125,8 @@ export const PERSONAL_ECOSYSTEM_LOCAL_STORAGE_KEYS = [
   ...SEALABLE_LOCAL_VALUE_KEYS.map((key) => `${SEALED_VALUE_PREFIX}${key}`),
   'personal-ecosystem.vault.record',
   'personal-ecosystem.vault.settings',
-  'personal-ecosystem.vault.owner'
+  'personal-ecosystem.vault.owner',
+  ACTIVITY_KEY
 ] as const;
 
 export interface LocalDataDeletionAdapters {

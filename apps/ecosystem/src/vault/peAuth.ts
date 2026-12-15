@@ -17,7 +17,7 @@ function isPublicKey(key: string): boolean {
 }
 
 /**
- * Nog niet aangesloten op de app. De aanroepende app moet een afzonderlijk goedgekeurd
+ * De aanroepende app moet een afzonderlijk goedgekeurd
  * PE-endpoint en een publieke client key kiezen, nooit een service-role-key.
  */
 export function createPeAuthClient(url: string, publishableKey: string, options: { persistSession?: boolean } = {}): SupabaseClient {
@@ -77,7 +77,8 @@ export function peOnlineSessionVerifier(client: SupabaseClient): OnlineSessionVe
         (claims.aal !== 'aal1' && claims.aal !== 'aal2')) {
       throw new Error('De PE-sessie of tokenclaims zijn ongeldig of gewijzigd.');
     }
-    return { userId: user.data.user.id, assurance: claims.aal === 'aal2' ? 'aal2' : 'aal1', expiresAt: claims.exp };
+    return { userId: user.data.user.id, assurance: claims.aal === 'aal2' ? 'aal2' : 'aal1', expiresAt: claims.exp,
+      ...(typeof claims.session_id === 'string' && claims.session_id ? { sessionId: claims.session_id } : {}) };
   };
 }
 
