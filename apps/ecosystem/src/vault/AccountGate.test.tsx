@@ -3,8 +3,8 @@ import { remember, forget } from './localData';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountGate, useVerifiedAccountId, useLoginKey } from './AccountGate';
-import { createVault } from './crypto';
-import { bindVaultOwner, saveVaultRecord } from './localData';
+import { createVault, accountMaterial, unlockWithPassword } from './crypto';
+import { bindVaultOwner, loadVaultRecord, saveVaultRecord } from './localData';
 import { createPeAccountFromEnv } from './accountConfig';
 
 afterEach(cleanup);
@@ -210,3 +210,43 @@ it('reopens the bound vault after restart and respects a manual lock on the next
     localStorage.clear();
   }
 }, 20000);
+
+it('connects legacy data once and only exposes account controls after verification', async () => {
+  const {vault}=await createVault('old-secret-12345');
+  const secret=await accountMaterial('current-login-12345');
+  const account={
+    ...fakeAccount(),
+    continuityId:'session',
+    takeMaterial:vi.fn(()=>secret),
+    restoreSession:vi.fn(async()=>({ userId:'synthetic',expiresAt:Math.floor(Date.now()/1000)+3600 }))
+  };
+  try {
+    saveVaultRecord(vault);
+    bindVaultOwner('synthetic');
+    render(<AccountGate account={account}><VaultGate onSignOut={async()=>{}}><p>Welkom thuis</p></VaultGate></AccountGate>);
+    fireEvent.change(await screen.findByLabelText('Vorig wachtwoord'),{target:{value:'old-secret-12345'}});
+    fireEvent.click(screen.getByRole('button',{name:'Openen'}));
+    await screen.findByText('Welkom thuis',{}, {timeout:5000});
+    expect(screen.queryByText('Kluis open')).toBeNull();
+    expect(screen.getByText('Account')).toBeTruthy();
+    await expect(unlockWithPassword(loadVaultRecord()!,'current-login-12345')).resolves.toBeTruthy();
+  } finally {cleanup();await forget();localStorage.clear();}
+},15000);
+
+it('starts recovery setup directly with verified account material on a new profile', async () => {
+  localStorage.clear();
+  const secret=await accountMaterial('current-login-12345');
+  const account={
+    ...fakeAccount(),
+    continuityId:'session',
+    takeMaterial:vi.fn(()=>secret),
+    restoreSession:vi.fn(async()=>({ userId:'synthetic',expiresAt:Math.floor(Date.now()/1000)+3600 }))
+  };
+  try {
+    render(<AccountGate account={account}><VaultGate onSignOut={async()=>{}}><p>Welkom thuis</p></VaultGate></AccountGate>);
+    await screen.findByText('Bewaar je herstelcode',{}, {timeout:5000});
+    expect(screen.queryByLabelText('Kluiswachtwoord')).toBeNull();
+    expect(screen.queryByText('Welkom thuis')).toBeNull();
+    expect(loadVaultRecord()).toBeNull();
+  } finally {cleanup();localStorage.clear();}
+},10000);

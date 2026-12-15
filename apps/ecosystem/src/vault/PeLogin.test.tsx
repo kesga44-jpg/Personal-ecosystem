@@ -87,6 +87,10 @@ describe('PE-aanmeldscherm', () => {
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Account aanmaken' }));
+    expect(await screen.findByText(/minimaal 12 tekens/)).toBeTruthy();
+    expect(account.signUp).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch-lang' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Account aanmaken' }));
     expect((await screen.findByRole('status')).textContent).toContain('Bevestig eerst je e-mailadres');
     expect(account.factors).not.toHaveBeenCalled();
   });

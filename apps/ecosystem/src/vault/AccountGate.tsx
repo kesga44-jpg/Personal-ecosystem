@@ -4,8 +4,10 @@ import { forget } from './localData';
 import { PeLogin } from './PeLogin';
 import type { PeAccount } from './peAccount';
 
-type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'continuityId' | 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
+type Account = Parameters<typeof PeLogin>[0]['account'] & Partial<Pick<PeAccount, 'takeMaterial' | 'continuityId' | 'restoreSession' | 'refreshSession' | 'revalidateSession' | 'onSessionEnded' | 'signOut'>>;
 
+const MaterialContext = createContext<() => CryptoKey | undefined>(() => undefined);
+export const useAccountMaterial = () => useContext(MaterialContext);
 const ContinuityContext = createContext<string | undefined>(undefined);
 export const useContinuityId = () => useContext(ContinuityContext);
 const VerifiedAccountContext = createContext<string | null>(null);
@@ -71,7 +73,13 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
         setRestart((value) => value + 1);
       }
     };
-    const expiry = window.setTimeout(checkExpiry, Math.max(0, remaining));
+    const expire = () => {
+      if (!active) return;
+      const left = verified.expiresAt * 1000 - Date.now();
+      if (left > 0) expiry = window.setTimeout(expire, left);
+      else checkExpiry();
+    };
+    let expiry = window.setTimeout(expire, Math.max(0, remaining));
     document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('pageshow', checkExpiry);
     window.addEventListener('focus', checkExpiry);
@@ -86,7 +94,7 @@ export function AccountGate({ account, children }: PropsWithChildren<{ account: 
   }, [account, verified]);
 
   if (!account) return <>{children}</>;
-  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><ContinuityContext.Provider value={account.continuityId}><LoginKeyContext.Provider value={consumeKey}>{children}</LoginKeyContext.Provider></ContinuityContext.Provider></VerifiedAccountContext.Provider></div>;
+  if (verified?.account === account && verified.expiresAt * 1000 > Date.now()) return <div key={verified.userId} style={{ display: 'contents' }}><VerifiedAccountContext.Provider value={verified.userId}><ContinuityContext.Provider value={account.continuityId}><LoginKeyContext.Provider value={consumeKey}><MaterialContext.Provider value={() => account.takeMaterial?.(verified.userId)}>{children}</MaterialContext.Provider></LoginKeyContext.Provider></ContinuityContext.Provider></VerifiedAccountContext.Provider></div>;
   if (account.restoreSession && checkedAccount !== account) {
     return <main className="vault-screen"><p role="status">Sessie controleren…</p></main>;
   }

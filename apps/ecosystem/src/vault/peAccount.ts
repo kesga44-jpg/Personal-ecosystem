@@ -1,3 +1,4 @@
+import { accountMaterial } from './crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { peOnlineSessionVerifier } from './peAuth';
 import { SessionAccess } from './sessionAccess';
@@ -14,6 +15,23 @@ export class PeAccount {
   private readonly verify;
   private generation = 0;
   private queue: Promise<void> = Promise.resolve();
+
+  private pendingMaterial?: { id: string; key: CryptoKey; until: number } | undefined;
+
+  private async prepareMaterial(id: string | undefined, password: string, generation: number) {
+    if (!id || password.length < 12) return;
+    const key = await accountMaterial(password);
+    this.assertCurrent(generation);
+    const pending = { id, key, until: Date.now() + 180000 };
+    this.pendingMaterial = pending;
+    setTimeout(() => { if (this.pendingMaterial === pending) this.pendingMaterial = undefined; }, 180000);
+  }
+
+  takeMaterial(userId: string) {
+    const value = this.pendingMaterial;
+    this.pendingMaterial = undefined;
+    return value && value.id === userId && value.until > Date.now() ? value.key : undefined;
+  }
 
   private identity: { userId: string; sessionId: string } | undefined;
 
@@ -41,6 +59,7 @@ export class PeAccount {
 
   private invalidate(): void {
     this.identity = undefined;
+    this.pendingMaterial = undefined;
     this.generation += 1;
     this.access.close();
   }
@@ -67,6 +86,7 @@ export class PeAccount {
       const { data, error } = await this.client.auth.signUp(credentials);
       this.assertCurrent(generation);
       if (error || !data.user) throw new Error('Het PE-account kon niet worden aangemaakt.');
+      if (data.session) await this.prepareMaterial(data.user.id, credentials.password, generation);
       return { emailConfirmationRequired: data.session === null };
     });
   }
@@ -77,6 +97,7 @@ export class PeAccount {
       const { data, error } = await this.client.auth.signInWithPassword(credentials);
       this.assertCurrent(generation);
       if (error || !data.session) throw new Error('Aanmelden bij het PE-account is mislukt.');
+      await this.prepareMaterial(data.session.user?.id, credentials.password, generation);
     });
   }
 

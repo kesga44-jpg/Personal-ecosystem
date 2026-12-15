@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Life } from './Life';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { BarChart, Button, Card, EmptyState, ErrorBanner, Field, Heatmap, LineChart, PageHeader, ProgressRing, StatusPill } from '@ecosystem/ui';
 import { calculatePoints, sportPointDays } from '@ecosystem/sidequest/domain';
 import { trainingDaysFrom } from '../integrations/trainingDays';
@@ -42,11 +43,20 @@ export default function WidgetDashboard() {
   const [editing, setEditing] = useState(false);
   const [compact, setCompact] = useState(false);
   const [widgetQuery, setWidgetQuery] = useState('');
-  const now = useMemo(() => new Date(), []);
+  const [now,clock]=useState(()=>new Date());
+  const [revision,reload]=useState(0);
+  useEffect(()=>{
+    const refresh=()=>{clock(new Date());reload(v=>v+1);};
+    const interval=window.setInterval(()=>clock(new Date()),60000);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('pe-captured',refresh);
+    return ()=>{window.clearInterval(interval);window.removeEventListener('focus',refresh);window.removeEventListener('pe-captured',refresh);};
+  },[]);
   const today = localDateKey(now);
 
   useEffect(() => {
     let active = true;
+    setError('');
     loadData()
       .then((next) => {
         if (!active) return;
@@ -57,7 +67,7 @@ export default function WidgetDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [today,revision]);
 
   function update(next: WidgetLayout) {
     setLayout(next);
@@ -94,7 +104,7 @@ export default function WidgetDashboard() {
       <PageHeader
         eyebrow={new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).format(now)}
         title={`${greeting(now)}${name ? `, ${name}` : ''}.`}
-        description="Je persoonlijke command center voor vandaag, je week en je voortgang."
+        description="Je dag in één oogopslag."
         action={
           <div className="dashboard-actions">
             {!editing && <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>{compact ? 'Alle widgets tonen' : 'Focusweergave'}</Button>}
@@ -104,6 +114,7 @@ export default function WidgetDashboard() {
         }
       />
       {error && <ErrorBanner message={error} />}
+      {loaded&&!error&&!editing&&<Life data={data} now={now} compact={compact}/>}
       <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
       {compact && !editing && visible.length === 0 && <div role="status"><p>Geen focuswidgets zichtbaar in je huidige indeling.</p><Button variant="secondary" onClick={() => setCompact(false)}>Terug naar alle widgets</Button></div>}
       {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
