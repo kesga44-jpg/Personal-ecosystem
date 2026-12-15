@@ -23,7 +23,7 @@ export function VaultEntry({ children }: PropsWithChildren) {
   }
   return (
     <AccountGate account={setup.account}>
-      <VaultGate onSignOut={setup.account ? () => setup.account!.signOut() : undefined}>{children}</VaultGate>
+      <VaultGate {...(setup.account ? { onSignOut: () => setup.account!.signOut() } : {})}>{children}</VaultGate>
     </AccountGate>
   );
 }
