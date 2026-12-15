@@ -21,7 +21,7 @@ describe('AccountGate', () => {
   it.each(['synthetic', 'other'])('revalidates a peer rotation for %s without accepting a different account', async (userId) => {
     const account = {
       ...fakeAccount(),
-      restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 30 })),
+      restoreSession: vi.fn(async () => ({ userId: 'synthetic', expiresAt: Math.floor(Date.now() / 1000) + 2 })),
       refreshSession: vi.fn(async () => { throw new Error('Token rotated'); }),
       revalidateSession: vi.fn(async (_expected: string) => ({ userId, expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
     };
