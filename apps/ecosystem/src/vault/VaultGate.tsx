@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
 import { remember, recall, forget, touch, expireIdleActivity } from './localData';
-import { useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
+import { useAccountMaterial, useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
 import { endLogoutBarrier, resumeInterruptedLogout } from './lifecycle';
@@ -48,6 +48,9 @@ function message(cause: unknown): string {
 
 export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut?: () => Promise<void> }>) {
   const userId = useVerifiedAccountId();
+  const takeMaterial = useAccountMaterial();
+  const material = useRef<CryptoKey | undefined>(undefined);
+  const [checking, setChecking] = useState(true);
   const continuityId = useContinuityId();
   const binding = useCallback((vault: VaultRecord) => userId && continuityId
     ? JSON.stringify([userId, continuityId, vault]) : '', [userId, continuityId]);
@@ -161,6 +164,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   useEffect(() => {
     installLocalValueBackend(lockedValues);
     return () => {
+      material.current = undefined;
       lifetime.current++;
       session.revoke();
       installDatabaseOpener(null);
@@ -169,15 +173,32 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   }, [session]);
 
   useEffect(() => {
+    if (phase.name === 'setup' && userId && onSignOut && !attemptedLoginUnlock.current) {
+      attemptedLoginUnlock.current = true;
+      const secret = takeMaterial();
+      if (secret) void run(async () => {
+        const created = await session.beginSetup(secret);
+        pendingVault.current = created.vault;
+        setPhase({ name: 'recovery', code: created.recoveryCode, saved: null });
+      });
+      setChecking(false);
+      return;
+    }
     if (phase.name !== 'locked' || attemptedLoginUnlock.current) return;
     attemptedLoginUnlock.current = true;
     const loginKey = consumeLoginKey();
-    if (!userId || loadVaultOwner() !== userId || (!loginKey && !continuityId)) return;
+    const candidate = takeMaterial();
+    if (!userId || loadVaultOwner() !== userId || (!loginKey && !continuityId)) {
+      material.current = candidate;
+      setChecking(false);
+      return;
+    }
     const signal = lifetime.current;
     void run(async () => {
       try {
         const key = loginKey ?? await recall(binding(phase.vault), loadInactivityMinutes()).catch(() => undefined);
-        if (!key || signal !== lifetime.current) return;
+        if (signal !== lifetime.current) return;
+        if (!key) { material.current = candidate; return; }
         if (loadVaultOwner() !== userId || JSON.stringify(loadVaultRecord()) !== JSON.stringify(phase.vault)) {
           throw new Error('De lokale kluis is gewijzigd. Open de kluis opnieuw.');
         }
@@ -186,9 +207,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
       } catch (cause) {
         session.revoke();
         throw cause;
-      }
+      } finally { setChecking(false); }
     });
-  }, [phase, consumeLoginKey, userId, session, opened, run, continuityId, binding]);
+  }, [takeMaterial, onSignOut, phase, consumeLoginKey, userId, session, opened, run, continuityId, binding]);
 
   const lock = useCallback(async () => {
     setLockFailure('');
@@ -199,16 +220,46 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     }
   }, [session]);
 
+  async function connect(proof: { password: string } | { recoveryCode: string }) {
+    if (phase.name !== 'locked') return;
+    const owner = loadVaultOwner();
+    const previous = phase.vault;
+    const next = material.current ? await changePassword(previous, proof, material.current) : previous;
+    if ('password' in proof) await session.unlockWithPassword(previous, proof.password);
+    else await session.unlockWithRecoveryCode(previous, proof.recoveryCode);
+    try {
+      if (owner !== loadVaultOwner() || (owner && owner !== userId) || JSON.stringify(previous) !== JSON.stringify(loadVaultRecord())) {
+        throw new Error('De gegevens zijn gewijzigd. Heropen de app.');
+      }
+      if (next !== previous) saveVaultRecord(next);
+      material.current = undefined;
+      await opened(next);
+    } catch (cause) {
+      session.revoke();
+      throw cause;
+    }
+  }
+
   if (phase.name === 'unlocked') {
     return (
       <>
-        <div className="vault-bar" role="region" aria-label="Kluis" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'flex-end', padding: '6px 12px', fontSize: '0.85rem' }}>
+        {onSignOut ? <details className="pe-account">
+          <summary>Account</summary>
+          <div>
+            <strong>Account met Authenticator</strong>
+            <label>Vergrendel na <select defaultValue={session.inactivityTimeoutMinutes} onChange={(event) => {
+              const minutes = Number(event.target.value);
+              session.setInactivityTimeout(minutes);
+              saveInactivityMinutes(minutes);
+            }}>{INACTIVITY_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes} min</option>)}</select></label>
+            <Button disabled={busy} onClick={() => void lock()}>Vergrendelen</Button>
+            <Button disabled={busy} onClick={() => void run(async () => {
+              await session.lock('manual');
+              await onSignOut();
+            })}>Uitloggen</Button>
+          </div>
+        </details> : <div className="vault-bar" role="region" aria-label="Kluis" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'flex-end', padding: '6px 12px', fontSize: '0.85rem' }}>
           <span>Kluis open</span>
-          {onSignOut && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(async () => {
-            await session.lock('manual');
-            await onSignOut();
-          })}>Uitloggen</Button>}
-          {error && <ErrorBanner message={error} />}
           <label>
             Automatisch vergrendelen na{' '}
             <select
@@ -225,7 +276,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           </label>
           <Button variant="secondary" type="button" onClick={() => setShowAccount((value) => !value)}>{showAccount ? 'Kluisbeheer sluiten' : 'Kluis beheren'}</Button>
           <Button variant="secondary" type="button" onClick={() => void lock()}>Vergrendelen</Button>
-        </div>
+        </div>}
         {showAccount && (
           <VaultAccount
             onChangePassword={async (current, next, repeat) => {
@@ -252,12 +303,17 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   }
 
   if (phase.name === 'starting') {
-    return <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}><p role="status">Kluis voorbereiden…</p>{error && <ErrorBanner message={error} />}{onSignOut && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onSignOut)}>Uitloggen</Button>}</main>;
+    return <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}><p role="status">Gegevens laden…</p>{error && <ErrorBanner message={error} />}{onSignOut && <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onSignOut)}>Uitloggen</Button>}</main>;
   }
 
   return (
     <main className="vault-screen" style={{ maxWidth: 560, margin: '0 auto', padding: '32px 16px' }}>
-      {phase.name === 'setup' && (
+      {phase.name === 'setup' && onSignOut && !checking && !busy && <Card>
+        <p>Log opnieuw in om dit apparaat te koppelen. Gebruik een accountwachtwoord van minimaal 12 tekens.</p>
+        {error && <ErrorBanner message={error} />}
+        <Button onClick={() => void run(onSignOut)}>Terug naar inloggen</Button>
+      </Card>}
+      {phase.name === 'setup' && !onSignOut && (
         <SetupForm
           busy={busy}
           error={error}
@@ -316,21 +372,16 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           onLock={() => void lock()}
         />
       )}
-      {phase.name === 'locked' && onSignOut && (
+      {phase.name === 'locked' && !checking && onSignOut && (
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(onSignOut)}>Uitloggen</Button>
       )}
-      {phase.name === 'locked' && (
-        <UnlockForm
+      {phase.name === 'locked' && checking && <p role="status">Account controleren…</p>}
+      {phase.name === 'locked' && !checking && (
+        <UnlockForm account={!!onSignOut} linking={!!material.current}
           busy={busy}
           error={error}
-          onPassword={(password) => run(async () => {
-            await session.unlockWithPassword(phase.vault, password);
-            await opened(phase.vault);
-          })}
-          onRecoveryCode={(code) => run(async () => {
-            await session.unlockWithRecoveryCode(phase.vault, code);
-            await opened(phase.vault);
-          })}
+          onPassword={(password) => run(() => connect({ password }))}
+          onRecoveryCode={(code) => run(() => connect({ recoveryCode: code }))}
         />
       )}
     </main>
@@ -381,7 +432,7 @@ function RecoveryStep({ code, saved, busy, error, onSaved, onConfirm, onCancel }
   };
   return (
     <>
-      <PageHeader eyebrow="Kluis aanmaken" title="Bewaar je herstelcode" description="Dit is de enige keer dat je hem ziet. Met de herstelcode open je de kluis als je je wachtwoord kwijt bent." />
+      <PageHeader eyebrow="Account beveiligen" title="Bewaar je herstelcode" description="Dit is de enige keer dat je hem ziet. Bewaar deze code voor herstel van je versleutelde gegevens." />
       <Card>
         <p><code aria-label="Herstelcode" style={{ fontSize: '1.15rem', letterSpacing: '0.05em', userSelect: 'all' }}>{code}</code></p>
         <p>
@@ -395,7 +446,7 @@ function RecoveryStep({ code, saved, busy, error, onSaved, onConfirm, onCancel }
         {copyError && <ErrorBanner message={copyError} />}
         {saved && <p role="status">Herstelcode bewaard ({saved === 'download' ? 'gedownload' : saved === 'print' ? 'afgedrukt' : 'gekopieerd'}).</p>}
         <form onSubmit={(event: FormEvent) => { event.preventDefault(); onConfirm(entered); }}>
-          <Field label="Typ de herstelcode ter controle" hint="Pas na een juiste controle wordt de kluis actief.">
+          <Field label="Typ de herstelcode ter controle" hint="Bevestig de code om verder te gaan.">
             <input value={entered} onChange={(event) => setEntered(event.target.value)} autoComplete="off" spellCheck={false} disabled={!saved} />
           </Field>
           {error && <ErrorBanner message={error} />}
@@ -407,16 +458,16 @@ function RecoveryStep({ code, saved, busy, error, onSaved, onConfirm, onCancel }
   );
 }
 
-function UnlockForm({ busy, error, onPassword, onRecoveryCode }: { busy: boolean; error: string; onPassword(password: string): void; onRecoveryCode(code: string): void }) {
+function UnlockForm({ account, linking, busy, error, onPassword, onRecoveryCode }: { account: boolean; linking: boolean; busy: boolean; error: string; onPassword(password: string): void; onRecoveryCode(code: string): void }) {
   const [mode, setMode] = useState<'password' | 'recovery'>('password');
   const [value, setValue] = useState('');
   return (
     <>
-      <PageHeader eyebrow="Personal Ecosystem" title="Kluis openen" description="Je gegevens zijn versleuteld. Open de kluis om verder te gaan." />
+      <PageHeader eyebrow="Personal Ecosystem" title={account ? linking ? 'Bestaande gegevens koppelen' : 'Account ontgrendelen' : 'Kluis openen'} description={linking ? 'Bevestig eenmalig je oude wachtwoord of herstelcode. Daarna gebruik je je accountwachtwoord.' : 'Bevestig je wachtwoord om verder te gaan.'} />
       <Card>
         <form onSubmit={(event: FormEvent) => { event.preventDefault(); (mode === 'password' ? onPassword : onRecoveryCode)(value); }}>
           {mode === 'password' ? (
-            <Field label="Kluiswachtwoord">
+            <Field label={account ? linking ? 'Vorig wachtwoord' : 'Accountwachtwoord' : 'Kluiswachtwoord'}>
               <input type="password" autoComplete="current-password" value={value} onChange={(event) => setValue(event.target.value)} />
             </Field>
           ) : (

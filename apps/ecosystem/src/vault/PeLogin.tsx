@@ -68,6 +68,7 @@ export function PeLogin({ account, onVerified }: {
     setPassword('');
     await run(async () => {
       if (mode === 'signUp') {
+        if (credentials.password.length < 12) throw new Error('Gebruik minimaal 12 tekens voor je accountwachtwoord.');
         const result = await account.signUp(credentials);
         if (result.emailConfirmationRequired) {
           if (alive.current) {
@@ -78,7 +79,7 @@ export function PeLogin({ account, onVerified }: {
         }
       } else {
         await account.signIn(credentials);
-        if (alive.current && (import.meta.env.VITE_PE_AUTH_PERSIST_SESSION ?? '1') === '1') {
+        if (alive.current) {
           preparedRecord.current = null;
           try {
             const owner = loadVaultOwner();

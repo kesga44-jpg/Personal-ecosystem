@@ -82,9 +82,14 @@ export interface VaultRecord {
   wrappedByRecovery: WrappedKey;
 }
 
-async function deriveKek(secret: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
+export async function accountMaterial(password: string): Promise<CryptoKey> {
+  validatePassword(password);
+  return subtle().importKey('raw', encoder.encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+}
+
+async function deriveKek(secret: string | CryptoKey, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
   if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS) throw new Error(`Minimaal ${MIN_ITERATIONS} PBKDF2-iteraties vereist.`);
-  const material = await subtle().importKey('raw', encoder.encode(secret.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  const material = typeof secret !== 'string' ? secret : await subtle().importKey('raw', encoder.encode(secret.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return subtle().deriveKey(
     { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
     material,
@@ -122,8 +127,8 @@ export function validatePassword(password: string): void {
  * Maakt een nieuwe kluis. Geeft de herstelcode één keer terug (de gebruiker moet die zelf bewaren)
  * en de DEK als niet-exporteerbare sleutel voor dit apparaat.
  */
-export async function createVault(password: string, iterations = MIN_ITERATIONS): Promise<{ vault: VaultRecord; recoveryCode: string; dek: CryptoKey }> {
-  validatePassword(password);
+export async function createVault(password: string | CryptoKey, iterations = MIN_ITERATIONS): Promise<{ vault: VaultRecord; recoveryCode: string; dek: CryptoKey }> {
+  if (typeof password === 'string') validatePassword(password);
   const recoveryCode = generateRecoveryCode();
   const passwordSalt = randomBytes(16);
   const recoverySalt = randomBytes(16);
@@ -176,9 +181,9 @@ export async function unlockWithRecoveryCode(vault: VaultRecord, recoveryCode: s
  * Nieuw kluiswachtwoord met het oude wachtwoord of de herstelcode. De DEK blijft dezelfde, dus records hoeven
  * niet opnieuw versleuteld te worden. Alleen `wrappedByPassword` en de salt veranderen.
  */
-export async function changePassword(vault: VaultRecord, proof: { password: string } | { recoveryCode: string }, newPassword: string): Promise<VaultRecord> {
+export async function changePassword(vault: VaultRecord, proof: { password: string } | { recoveryCode: string }, newPassword: string | CryptoKey): Promise<VaultRecord> {
   checkVault(vault);
-  validatePassword(newPassword);
+  if (typeof newPassword === 'string') validatePassword(newPassword);
   const byPassword = 'password' in proof;
   const kek = byPassword
     ? await deriveKek(proof.password, fromBase64(vault.passwordSalt), vault.iterations)

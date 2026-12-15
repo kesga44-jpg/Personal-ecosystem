@@ -78,7 +78,7 @@ export class VaultSession {
     return this.#dek;
   }
 
-  async beginSetup(password: string): Promise<{ vault: VaultRecord; recoveryCode: string }> {
+  async beginSetup(password: string | CryptoKey): Promise<{ vault: VaultRecord; recoveryCode: string }> {
     if (this.#status !== 'locked' || this.#pendingVault) {
       throw new Error('De kluis kan nu niet worden aangemaakt.');
     }
