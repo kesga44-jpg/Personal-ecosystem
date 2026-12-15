@@ -40,7 +40,7 @@ describe('AccountGate', () => {
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Authenticator' }));
+    await screen.findByLabelText('Zescijferige code');
     expect(screen.queryByText('Kluisinhoud')).toBeNull();
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
@@ -56,7 +56,7 @@ describe('AccountGate', () => {
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'synthetisch@example.invalid' } });
     fireEvent.change(screen.getByLabelText('Accountwachtwoord'), { target: { value: 'synthetisch' } });
     fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Authenticator' }));
+    await screen.findByLabelText('Zescijferige code');
     fireEvent.change(screen.getByLabelText('Zescijferige code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Code controleren' }));
 
