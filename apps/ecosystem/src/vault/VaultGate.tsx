@@ -55,12 +55,12 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
       barrier,
       clearLocalPersonalEcosystemCache: () => deletePersonalEcosystemLocalDataWithinLock(defaultLocalDataDeletionAdapters()).then(() => undefined)
     })
-      .catch((cause: unknown) => { if (alive) setError(message(cause)); })
-      .finally(() => {
+      .then(() => {
         if (!alive) return;
         const vault = loadVaultRecord();
         setPhase(vault ? { name: 'locked', vault } : { name: 'setup' });
-      });
+      })
+      .catch((cause: unknown) => { if (alive) setError(message(cause)); });
     return () => { alive = false; };
   }, [barrier]);
   const [error, setError] = useState('');
