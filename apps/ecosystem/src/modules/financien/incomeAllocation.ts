@@ -1,6 +1,10 @@
 import { MAX_CENTS, type Transaction } from './domain';
 
-export interface IncomePotRule { name: string; percent: number }
+export interface IncomePotRule {
+  name: string;
+  percent: number;
+  potId?: string;
+}
 export const DEFAULT_INCOME_POTS: readonly IncomePotRule[] = [
   { name: 'Beleggen', percent: 10 },
   { name: 'Sparen', percent: 10 },
@@ -14,6 +18,10 @@ export function allocateIncome(amountCents: number, rules: readonly IncomePotRul
   if (!Array.isArray(rules) || rules.some(rule => !rule || typeof rule.name !== 'string' || rule.name.length > 200)) {
     throw new Error('Ongeldige verdeelpotjes.');
   }
+  if (rules.some(rule => rule.potId !== undefined &&
+      (typeof rule.potId !== 'string' || !rule.potId.trim() || rule.potId.length > 200))) {
+    throw new Error('Ongeldige koppeling met een spaarpot.');
+  }
   const names = rules.map(rule => rule.name.trim().toLocaleLowerCase('nl-NL'));
   if (!rules.length || names.some(name => !name) || new Set(names).size !== names.length ||
       rules.some(rule => !Number.isInteger(rule.percent) || rule.percent < 0 || rule.percent > 100) ||
@@ -24,7 +32,11 @@ export function allocateIncome(amountCents: number, rules: readonly IncomePotRul
   const remaining = personalCents - parts.reduce((sum, part) => sum + part.cents, 0);
   const ranked = [...parts].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
   for (let i = 0; i < remaining; i++) ranked[i]!.cents++;
-  return { jointCents, personalCents, pots: parts.map(({ name, percent, cents }) => ({ name, percent, cents })) };
+  return {
+    jointCents,
+    personalCents,
+    pots: parts.map(({ name, percent, cents, potId }) => ({ name, percent, cents, ...(potId ? { potId } : {}) }))
+  };
 }
 
 export interface IncomeRuleVersion {
@@ -56,7 +68,7 @@ export function historicalIncomeReport(
   kind: Transaction['kind'] = 'actual'
 ) {
   let incomeCents = 0, jointCents = 0, personalCents = 0;
-  const pots = new Map<string, { name: string; cents: number }>();
+  const pots = new Map<string, { name: string; cents: number; potId?: string }>();
   for (const transaction of transactions) {
     if (transaction.kind !== kind || transaction.direction !== 'in' || transaction.potId !== null || transaction.incomeAllocationKind !== 'netto') continue;
     const allocation = allocateIncome(transaction.amountCents, rulesForDate(transaction.date, versions));
@@ -64,9 +76,13 @@ export function historicalIncomeReport(
     jointCents += allocation.jointCents;
     personalCents += allocation.personalCents;
     for (const pot of allocation.pots) {
-      const key = pot.name.trim().toLocaleLowerCase('nl-NL');
+      const key = pot.potId ? `id:${pot.potId}` : `name:${pot.name.trim().toLocaleLowerCase('nl-NL')}`;
       const previous = pots.get(key);
-      pots.set(key, { name: previous?.name ?? pot.name, cents: (previous?.cents ?? 0) + pot.cents });
+      pots.set(key, {
+        name: previous?.name ?? pot.name,
+        cents: (previous?.cents ?? 0) + pot.cents,
+        ...(pot.potId ? { potId: pot.potId } : {})
+      });
     }
   }
   return { incomeCents, jointCents, personalCents, pots: [...pots.values()] };

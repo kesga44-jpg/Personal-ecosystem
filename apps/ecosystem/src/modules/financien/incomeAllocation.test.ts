@@ -41,6 +41,15 @@ describe('income allocation', () => {
       { name: 'Vrij besteden', cents: 60 }
     ]);
   });
+  it('keeps contributions linked to the same savings pot across rule changes', () => {
+    const versions = [
+      { validFrom: '2026-12-01', rules: [{ name: 'Sparen', percent: 100, potId: 'buffer' }] },
+      { validFrom: '2026-12-15', rules: [{ name: 'Buffer aanvullen', percent: 100, potId: 'buffer' }] }
+    ];
+    const report = historicalIncomeReport([salary, { ...salary, id: 'later', date: '2026-12-15' }], versions);
+    expect(report.pots).toEqual([{ name: 'Sparen', cents: 200, potId: 'buffer' }]);
+    expect(() => allocateIncome(400, [{ name: 'Sparen', percent: 100, potId: '' }])).toThrow('spaarpot');
+  });
   it('excludes expenses, planned income and pot withdrawals', () => {
     const transactions: Transaction[] = [
       salary,

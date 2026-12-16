@@ -361,7 +361,7 @@ function IncomeAllocationRows({ report }: { report: ReturnType<typeof historical
     <div className="list">
       <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(report.jointCents)}</strong></div>
       <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(report.personalCents)}</strong></div>
-      {report.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
+      {report.pots.map(pot => <div className="list-item" key={pot.potId ? `id:${pot.potId}` : `name:${pot.name}`}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
     </div>
   );
 }
@@ -752,6 +752,10 @@ function PotsPage({ data, run, database }: { data: Data; run: Run; database: Loc
     }
   );
 
+  const monthTransactions = inMonth(data.transactions, monthOf(todayKey()));
+  const planned = historicalIncomeReport(monthTransactions, data.incomeRules, 'planned').pots;
+  const allocated = historicalIncomeReport(monthTransactions, data.incomeRules).pots;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setFormError('');
@@ -804,11 +808,15 @@ function PotsPage({ data, run, database }: { data: Data; run: Run; database: Loc
           <div className="list">
             {data.pots.map((pot) => {
               const progress = potProgress(pot, data.transactions);
+              const allocatedCents = allocated.find(item => item.potId === pot.id)?.cents ?? 0;
+              const plannedCents = planned.find(item => item.potId === pot.id)?.cents ?? 0;
               return (
                 <div className="list-item" key={pot.id} style={{ flexWrap: 'wrap', minWidth: 0 }}>
                   <div style={{ flex: '1 1 240px', minWidth: 0 }}>
                     <p className="item-title">{pot.name}{pot.archived && ' (gearchiveerd)'}</p>
                     <p className="item-subtitle">{formatEuros(progress.balanceCents)} van {formatEuros(pot.targetCents)} · {progress.pct}% · streefdatum {formatDate(pot.targetDate)}</p>
+                    {allocatedCents > 0 && <p className="item-subtitle">Bijdrage volgens je verdeelsleutel deze maand · {formatEuros(allocatedCents)}</p>}
+                    {plannedCents > 0 && <p className="item-subtitle">Bijdrage uit verwacht netto-inkomen · {formatEuros(plannedCents)}</p>}
                     {database && <GoalLinks database={database} module="financien" sourceId={pot.id} />}
                   </div>
                   <div className="row" style={{ flex: '1 1 100%', minWidth: 0, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
@@ -989,7 +997,7 @@ function ManualPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Financiën" title="Money Manual" description="Je financiële uitgangspunten, strategie, spaarstrategie en kennis, plus scenario's om keuzes door te rekenen." />
+      <PageHeader eyebrow="Financiën" title="Money Manual" action={<Link className="text-button" to="/instellingen">Inkomensverdeling</Link>} description="Je financiële uitgangspunten, strategie, spaarstrategie en kennis, plus scenario's om keuzes door te rekenen." />
       <div className="grid grid-2">
         {MANUAL_SECTIONS.map((id) => <ManualSectionCard key={id} id={id} section={data.manual.find((s) => s.id === id)} run={run} />)}
       </div>
@@ -1582,6 +1590,16 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
           {rules.map((rule, index) => <div className="form-grid" key={index}>
             <Field label="Potje"><input required value={rule.name} onChange={event => setRules(old => old.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></Field>
             <Field label="Percentage"><input type="number" min={0} max={100} step={1} required value={rule.percent} onChange={event => setRules(old => old.map((item, i) => i === index ? { ...item, percent: Number(event.target.value) } : item))} /></Field>
+            {data.pots.length > 0 && <Field label="Koppelen aan spaarpot">
+              <select value={rule.potId ?? ''} onChange={(event) => {
+                const potId = event.target.value;
+                setRules(old => old.map((item, i) => i === index ? { name: item.name, percent: item.percent, ...(potId ? { potId } : {}) } : item));
+              }}>
+                <option value="">Geen gekoppelde spaarpot</option>
+                {rule.potId && !data.pots.some(pot => pot.id === rule.potId) && <option value={rule.potId}>{UNAVAILABLE}</option>}
+                {data.pots.filter(pot => !pot.archived || pot.id === rule.potId).map(pot => <option key={pot.id} value={pot.id}>{pot.name}</option>)}
+              </select>
+            </Field>}
             <Button type="button" variant="secondary" onClick={() => setRules(old => old.filter((_, i) => i !== index))}>Verwijderen</Button>
           </div>)}
           <Button type="button" variant="secondary" onClick={() => setRules(old => [...old, { name: '', percent: 0 }])}>Potje toevoegen</Button>
