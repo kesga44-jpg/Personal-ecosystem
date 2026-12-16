@@ -1,0 +1,40 @@
+import { MAX_CENTS, type Transaction } from './domain';
+
+export interface IncomePotRule { name: string; percent: number }
+export const DEFAULT_INCOME_POTS: readonly IncomePotRule[] = [
+  { name: 'Beleggen', percent: 10 },
+  { name: 'Sparen', percent: 10 },
+  { name: 'Persoonlijke ontwikkeling', percent: 10 },
+  { name: 'Persoonlijke doelen', percent: 10 },
+  { name: 'Vrij besteden', percent: 60 }
+];
+
+export function allocateIncome(amountCents: number, rules: readonly IncomePotRule[] = DEFAULT_INCOME_POTS) {
+  if (!Number.isSafeInteger(amountCents) || amountCents < 0 || amountCents > MAX_CENTS) throw new Error('Ongeldig inkomen.');
+  const names = rules.map(rule => rule.name.trim().toLocaleLowerCase('nl-NL'));
+  if (!rules.length || names.some(name => !name) || new Set(names).size !== names.length ||
+      rules.some(rule => !Number.isInteger(rule.percent) || rule.percent < 0 || rule.percent > 100) ||
+      rules.reduce((sum, rule) => sum + rule.percent, 0) !== 100) throw new Error('Potjes moeten uniek zijn en samen 100% vormen.');
+  const jointCents = Math.round(amountCents * 75 / 100);
+  const personalCents = amountCents - jointCents;
+  const parts = rules.map((rule, index) => ({ ...rule, index, cents: Math.floor(personalCents * rule.percent / 100), remainder: personalCents * rule.percent % 100 }));
+  const remaining = personalCents - parts.reduce((sum, part) => sum + part.cents, 0);
+  const ranked = [...parts].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let i = 0; i < remaining; i++) ranked[i]!.cents++;
+  return { jointCents, personalCents, pots: parts.map(({ name, percent, cents }) => ({ name, percent, cents })) };
+}
+
+/** Derived planning amounts only: never create transfers or count withdrawals as income. */
+export function incomeAllocationReport(transactions: readonly Transaction[], rules: readonly IncomePotRule[] = DEFAULT_INCOME_POTS) {
+  const report = allocateIncome(0, rules);
+  let incomeCents = 0;
+  for (const transaction of transactions) {
+    if (transaction.kind !== 'actual' || transaction.direction !== 'in' || transaction.potId !== null) continue;
+    const allocation = allocateIncome(transaction.amountCents, rules);
+    incomeCents += transaction.amountCents;
+    report.jointCents += allocation.jointCents;
+    report.personalCents += allocation.personalCents;
+    allocation.pots.forEach((pot, index) => { report.pots[index]!.cents += pot.cents; });
+  }
+  return { incomeCents, ...report };
+}
