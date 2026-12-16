@@ -3,6 +3,7 @@ import { validateGroeiBackup } from '../groei/domain';
 import { databaseConfig } from '../groei/storage';
 import {
   STUDY_STEPS,
+  dueSourceReviews,
   filterSources,
   kennisAnalysis,
   kennisLookupItems,
@@ -55,6 +56,16 @@ describe('validatie', () => {
     expect(() => validateInsight(insight())).not.toThrow();
     expect(() => validateLearningLog({ id: 'l', date: '2026-11-22', kind: 'lezen', minutes: 0, sourceId: null, note: '', createdAt: T })).toThrow();
   });
+});
+
+it('stelt herhaling voor vanaf dertig dagen en verschuift die na een nieuw leermoment', () => {
+  const completed = source({ status: 'afgerond', finishedAt: '2026-11-01' });
+  const other = source({ id: 'later', status: 'bezig' });
+  expect(dueSourceReviews([completed, other], [], '2026-11-30')).toEqual([]);
+  expect(dueSourceReviews([completed, other], [], '2026-12-01')).toEqual([{ source: completed, due: '2026-12-01' }]);
+  const log: LearningLog[] = [{ id: 'l', date: '2026-12-01', kind: 'studeren', minutes: 20, sourceId: completed.id, note: '', createdAt: T }];
+  expect(dueSourceReviews([completed], log, '2026-12-02')).toEqual([]);
+  expect(dueSourceReviews([completed], log, '2026-12-31')).toEqual([{ source: completed, due: '2026-12-31' }]);
 });
 
 describe('vijfstappenprogramma (ADR 0023 § 4)', () => {

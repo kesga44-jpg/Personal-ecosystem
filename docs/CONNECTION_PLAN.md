@@ -13,7 +13,7 @@ Bronnen: DATA_OWNERSHIP.md, DECISIONS.md (B-23/24/27/30/31/33–35), ADR 0024, I
 | Sport/Kracht/Duur → SIDEQUEST | Alleen trainingsdatums, opt-in, 10 punten per dag vanaf activatie | Deduplicatie per dag en uitzetten |
 | Kracht/Duur → Sport | Datum, minuten, discipline | Weekdoel en overlap, geen automatische verwijdering |
 | Voeding → Dashboard | Registratiedatums en maaltijdplantellers | Ontbrekende registraties onderscheiden |
-| Financiën → Groei | monthlyIncome voor 10/10-regel | Werkelijke inkomsten, integer centen |
+| Financiën → Groei | Persoonlijk deel voor de 10/10-evaluatie | 25% van geclassificeerd werkelijk netto-inkomen, in centen |
 | Modules → Dashboard | Bestaande samenvattingen en reminders | Privacyprojecties, uitval en actualiteit |
 
 Dashboard/data.ts leest lokaal bronrecords en projecteert onder meer lichaams- en dagboekdatums; geen inhoud in DashboardData. De bestaande Activity-, Quest- en habit-velden verdienen een afzonderlijke minimalisatie-audit; niet stilzwijgend uitbreiden. Promise.all maakt een fout in één bron potentieel een dashboardbrede fout; eerst reproduceren.

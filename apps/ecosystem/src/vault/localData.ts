@@ -40,10 +40,12 @@ export const CONTINUITY_DB = 'personal-ecosystem-session-key';
 
 export const ACTIVITY_KEY = 'personal-ecosystem.vault.activity';
 
+
 interface ContinuityEntry {
   key: CryptoKey;
   binding: string;
   id: string;
+  allowPersistentUnlock?: boolean;
 }
 
 async function continuityTransaction<T>(action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -70,12 +72,15 @@ export async function remember(binding: string, key: CryptoKey, minutes = loadIn
   // Other tabs can keep reporting activity for this exact vault/session.
   const active = await activeEntry(binding, minutes);
   if (active) {
+    if (Boolean(active.allowPersistentUnlock) !== (minutes === 0)) {
+      await continuityTransaction((store) => store.put({ ...active, allowPersistentUnlock: minutes === 0 }, 1));
+    }
     touch(active.id);
     return active.id;
   }
   const id = crypto.randomUUID();
   localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ id, time: Date.now() }));
-  await continuityTransaction((store) => store.put({ binding, key, id } satisfies ContinuityEntry, 1));
+  await continuityTransaction((store) => store.put({ binding, key, id, allowPersistentUnlock: minutes === 0 } satisfies ContinuityEntry, 1));
   return id;
 }
 
@@ -86,14 +91,15 @@ export async function recall(binding: string, minutes: number): Promise<CryptoKe
 async function activeEntry(binding: string, minutes: number) {
   const entry: ContinuityEntry | undefined = await continuityTransaction((store) => store.get(1));
   if (!entry || !binding || entry.binding !== binding || entry.key.extractable) return;
-  if (hasRecentActivity(entry.id, minutes)) return entry;
+  const window = minutes === 0 && !entry.allowPersistentUnlock ? DEFAULT_INACTIVITY_TIMEOUT_MINUTES : minutes;
+  if (hasRecentActivity(entry.id, window)) return entry;
 }
 
 export function hasRecentActivity(id: string | undefined, minutes: number): boolean {
   const activity = readActivity();
   if (!activity || activity.id !== id) return false;
   const age = Date.now() - activity.time;
-  return age >= 0 && age < minutes * 60_000;
+  return age >= 0 && (minutes === 0 || age < minutes * 60_000);
 }
 
 function readActivity(): { id: string; time: number } | undefined {
@@ -302,6 +308,14 @@ export function browserLogoutBarrier(storage: Pick<Storage, 'getItem' | 'setItem
 export const VAULT_RECORD_KEY = 'personal-ecosystem.vault.record';
 export const VAULT_SETTINGS_KEY = 'personal-ecosystem.vault.settings';
 
+export function subscribeToVaultStorage(listener: (key: string | null) => void): () => void {
+  const receive = (event: StorageEvent) => {
+    if (event.storageArea === localStorage) listener(event.key);
+  };
+  window.addEventListener('storage', receive);
+  return () => window.removeEventListener('storage', receive);
+}
+
 function isWrappedKey(value: unknown): value is WrappedKey {
   return !!value && typeof value === 'object' && typeof (value as WrappedKey).iv === 'string' && typeof (value as WrappedKey).wrapped === 'string';
 }
@@ -335,8 +349,10 @@ export function saveVaultRecord(record: VaultRecord, storage: Pick<Storage, 'set
 
 export function loadInactivityMinutes(storage: Pick<Storage, 'getItem'> = globalThis.localStorage): number {
   try {
-    const minutes = (JSON.parse(storage.getItem(VAULT_SETTINGS_KEY) ?? '{}') as { inactivityMinutes?: unknown }).inactivityMinutes;
-    return Number.isInteger(minutes) && (minutes as number) >= MIN_INACTIVITY_TIMEOUT_MINUTES && (minutes as number) <= MAX_INACTIVITY_TIMEOUT_MINUTES
+    const saved = storage.getItem(VAULT_SETTINGS_KEY);
+    if (saved === null) return 0;
+    const minutes = (JSON.parse(saved) as { inactivityMinutes?: unknown }).inactivityMinutes;
+    return minutes === 0 || (Number.isInteger(minutes) && (minutes as number) >= MIN_INACTIVITY_TIMEOUT_MINUTES && (minutes as number) <= MAX_INACTIVITY_TIMEOUT_MINUTES)
       ? minutes as number
       : DEFAULT_INACTIVITY_TIMEOUT_MINUTES;
   } catch {

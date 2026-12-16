@@ -233,6 +233,7 @@ function App({ basename = '/', moduleLinks = [], otherSessions = [] }: AppProps 
                 onGoal={(next) => runStorageAction((db) => db.put('planning', next))}
                 onPlan={(plan) => runStorageAction((db) => db.put('planning', plan))}
                 onDelete={(id) => runStorageAction((db) => db.remove('planning', id))}
+                integrated={basename !== "/"}
                 error={error}
               />
             }
@@ -401,6 +402,7 @@ function PlanningPage({
   onGoal,
   onPlan,
   onDelete,
+  integrated,
   error
 }: {
   sessions: SessionDay[];
@@ -410,6 +412,7 @@ function PlanningPage({
   onGoal: (goal: WeekGoal) => Promise<boolean>;
   onPlan: (plan: PlannedSession) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
+  integrated: boolean;
   error: string;
 }) {
   const today = localDay();
@@ -429,6 +432,11 @@ function PlanningPage({
     setGoalSessions(goal.sessions?.toString() ?? '');
     setGoalMinutes(goal.minutes?.toString() ?? '');
   }, [goal.sessions, goal.minutes]);
+
+  useEffect(() => {
+    const plan = plans.find(item => window.location.hash === '#plan-' + encodeURIComponent(item.id));
+    if (plan) document.getElementById('plan-' + plan.id)?.scrollIntoView({ block: 'center' });
+  }, [plans]);
 
   async function saveGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -510,9 +518,10 @@ function PlanningPage({
               {day.plans.map((plan) => {
                 const status = planStatus(plan, completedPlans, today);
                 return (
-                  <div className="plan-item" key={plan.id}>
+                  <div className="plan-item" id={`plan-${plan.id}`} key={plan.id}>
                     <span>{plan.title} · {plan.minutes} min</span>
                     <StatusPill tone={status === 'gedaan' ? 'good' : status === 'gemist' ? 'warning' : 'neutral'}>{statusLabels[status]}</StatusPill>
+                    {integrated && <a className="text-button" href={`/voeding/planning?dag=${encodeURIComponent(plan.date)}`}>Maaltijden plannen</a>}
                     <Button type="button" variant="secondary" onClick={() => { try { downloadTrainingCalendar(plan); } catch { setFormError('Agenda-export mislukt.'); } }}>Agenda (.ics)</Button>
                     <ConfirmAction label={`${plan.title} op ${shortDay(plan.date)} verwijderen`} confirmMessage={`Geplande training "${plan.title}" verwijderen?`} onConfirm={() => void onDelete(plan.id)}>×</ConfirmAction>
                   </div>

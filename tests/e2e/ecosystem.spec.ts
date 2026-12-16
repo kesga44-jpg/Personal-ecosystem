@@ -76,7 +76,7 @@ for (const [path, text] of [
   ['/financien/rapportage', 'Rapportage'],
   ['/financien/money-manual', 'Money Manual'],
   ['/financien/beleggingsplan', 'Investment Plan'],
-  ['/financien/instellingen', 'Categorieën'],
+  ['/financien/instellingen', 'Instellingen'],
   ['/back-up', 'Back-up'],
   ['/back-up/notion-import', 'Notion-import']
 ] as const) {
@@ -495,10 +495,11 @@ test('Groei: doel met subdoel, actie, gewoonte, vaardigheid en 10/10; blijft bew
   await page.getByRole('button', { name: 'Vaardigheid opslaan' }).click();
   await expect(page.getByText('Niveau 4/10 → 5/10 · Marathon lopen')).toBeVisible();
 
-  // 10/10: het inkomen komt uit Financiën (besluit eigenaar 2026-11-30).
+  // 10/10: het persoonlijke deel komt uit Financiën.
   await page.goto(`${base}/financien/transacties?nieuw=1`);
   await page.getByLabel('Soort').first().selectOption('in');
   await page.getByLabel('Bedrag (€)').fill('3000');
+  await page.getByLabel('Inkomensverdeling').selectOption('netto');
   await page.getByRole('button', { name: 'Transactie opslaan' }).click();
   await expect(page.getByLabel('Bedrag (€)')).toHaveCount(0);
 
@@ -506,9 +507,9 @@ test('Groei: doel met subdoel, actie, gewoonte, vaardigheid en 10/10; blijft bew
   await expect(page.getByText('1-1-5-3-1-35-30-5-10-10')).toBeVisible();
   await expect(page.getByLabel('Betekenis van 35')).toHaveValue('');
   await expect(page.getByLabel('Inkomen (€)')).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: '3.000' })).toBeVisible();
-  await page.getByLabel('Anderen helpen (€)').fill('300');
-  await page.getByLabel('Ontwikkeling (€)').fill('150');
+  await expect(page.getByRole('status').filter({ hasText: '750' })).toBeVisible();
+  await page.getByLabel('Anderen helpen (€)').fill('75');
+  await page.getByLabel('Ontwikkeling (€)').fill('37,50');
   await page.getByRole('button', { name: 'Maand opslaan' }).click();
   await expect(page.getByRole('table')).toContainText('10%');
   await expect(page.getByRole('table')).toContainText('5%');
@@ -678,8 +679,8 @@ test('Financiën: vijf hoofdbestemmingen; Rapportage, Money Manual en Categorie�
   await page.getByRole('link', { name: '✎ Money Manual' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Money Manual' })).toBeVisible();
   await page.goto(`${base}/financien/`);
-  await page.getByRole('link', { name: '⚙ Categorieën' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Categorieën' })).toBeVisible();
+  await page.getByRole('link', { name: '⚙ Instellingen' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Instellingen' })).toBeVisible();
 });
 
 test('Financiën: categorie, budget, spaarpot, transacties, Money Manual en Investment Plan; blijft bewaard na herladen', async ({ page }) => {

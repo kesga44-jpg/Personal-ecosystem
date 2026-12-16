@@ -17,6 +17,7 @@ import {
   kennisAnalysis,
   learningStreak,
   measureState,
+  dueSourceReviews,
   minutesPerWeek,
   newStudyProgram,
   parseLabels,
@@ -231,9 +232,9 @@ function ChipPicker({ legend, options, selected, onChange }: { legend: string; o
 
 // ——— Logboek (ook op het overzicht) ———
 
-function LogForm({ data, run, sourceId = '' }: { data: Data; run: Run; sourceId?: string }) {
+function LogForm({ data, run, sourceId = '', initialKind = 'lezen' }: { data: Data; run: Run; sourceId?: string; initialKind?: LogKind }) {
   const [date, setDate] = useState(todayKey());
-  const [kind, setKind] = useState<LogKind>('lezen');
+  const [kind, setKind] = useState<LogKind>(initialKind);
   const [minutes, setMinutes] = useState('20');
   const [source, setSource] = useState(sourceId);
   const [formError, setFormError] = useState('');
@@ -242,7 +243,7 @@ function LogForm({ data, run, sourceId = '' }: { data: Data; run: Run; sourceId?
     sourceId || 'nieuw',
     'Logboek',
     { date, kind, minutes, source },
-    { date: todayKey(), kind: 'lezen' as LogKind, minutes: '20', source: sourceId },
+    { date: todayKey(), kind: initialKind, minutes: '20', source: sourceId },
     (value) => {
       setDate(value.date);
       if (LOG_KINDS.includes(value.kind)) setKind(value.kind);
@@ -1039,6 +1040,7 @@ function AnalysisPage({ data }: { data: Data }) {
 function StudyPage({ data, run }: { data: Data; run: Run }) {
   const today = todayKey();
   const [sourceId, setSourceId] = useState('');
+  const dueReviews = dueSourceReviews(data.sources, data.log, today);
 
   async function start() {
     if (!sourceId) return;
@@ -1050,6 +1052,18 @@ function StudyPage({ data, run }: { data: Data; run: Run }) {
   return (
     <div className="stack">
       <PageHeader eyebrow="Kennis & Ontwikkeling" title="Studieprogramma" description="Het vijfstappenprogramma uit The Ultimate Growth System, met de meting na 30 dagen." />
+      {dueReviews.length > 0 && <Card title="Voorstellen om te herhalen">
+        <p>Vanaf 30 dagen na afronding of de laatste logregel bij de bron.</p>
+        <div className="list">
+          {dueReviews.slice(0, 5).map(({ source, due }) => <div className="list-item" key={source.id}>
+            <div>
+              <Link to={`/bibliotheek/${encodeURIComponent(source.id)}`}>{source.title}</Link>
+              <p className="item-subtitle">Sinds {formatDate(due)}</p>
+            </div>
+            <Link className="text-button" to={`/logboek?herhaal=${encodeURIComponent(source.id)}`}>Leermoment noteren</Link>
+          </div>)}
+        </div>
+      </Card>}
       <Card title="Nieuw programma">
         <div className="form-grid">
           <Field label="Bron">
@@ -1112,12 +1126,14 @@ function ProgramCard({ program, data, run, today }: { program: StudyProgram; dat
 
 function LogPage({ data, run }: { data: Data; run: Run }) {
   const today = todayKey();
+  const [params] = useSearchParams();
+  const sourceId = data.sources.find(source => source.id === params.get('herhaal'))?.id ?? '';
   const week = minutesPerWeek(data.log, today, 12);
   return (
     <div className="stack">
       <PageHeader eyebrow="Kennis & Ontwikkeling" title="Logboek" description="Dagelijks lezen, luisteren en studeren." />
       <Card title="Vastleggen">
-        <LogForm data={data} run={run} />
+        <LogForm key={sourceId} data={data} run={run} sourceId={sourceId} initialKind={sourceId ? 'studeren' : 'lezen'} />
       </Card>
       {data.log.length > 0 && (
         <Card title="Minuten per week">

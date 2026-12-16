@@ -53,7 +53,7 @@ export function Life({data,now,compact,reminders}:{data:DashboardData;now:Date;c
   const events=p.insights?timeline(data,day):[];
   const filtered=events.filter(e=>!filter||e.source===filter);
   const stats=compareDays(filtered,day,range);
-  const today = d.choices.filter(candidate => candidate !== focus && candidate.score > 1 && candidate.href !== '/sport/planning');
+  const today = d.choices.filter(candidate => candidate !== focus && candidate.score > 1 && !candidate.href.startsWith('/sport/planning#plan-'));
   const limited=compact||p.mode==='Druk'||p.mode==='Rust';
   return <div className="pe-life">
     {error&&<p role="alert">{error}</p>}
@@ -84,7 +84,7 @@ export function Life({data,now,compact,reminders}:{data:DashboardData;now:Date;c
     {!compact&&<section><h2>Vandaag</h2>
       {today.slice(0,limited?1:4).map(c=><a className="pe-row" key={c.href} href={c.href}>{c.source} · {c.reason}</a>)}
       {d.pendingSessions.slice(0, limited ? 1 : 4).map(session => (
-        <a className="pe-row" key={session.id} href="/sport/planning">{session.title} · {session.minutes} min gepland</a>
+        <a className="pe-row" key={session.id} href={'/sport/planning#plan-'+encodeURIComponent(session.id)}>{session.title} · {session.minutes} min gepland</a>
       ))}
       {!today.length && !d.pendingSessions.length && <p>Geen andere dagacties gevonden.</p>}
       <div className="chip-row">
@@ -96,7 +96,7 @@ export function Life({data,now,compact,reminders}:{data:DashboardData;now:Date;c
         <details><summary>Geplande trainingen komende week</summary>
           {plan?.plans.filter(session => session.date > day)
             .sort((a, b) => a.date.localeCompare(b.date))
-            .map(session => <a className="pe-row" key={session.id} href="/sport/planning">
+            .map(session => <a className="pe-row" key={session.id} href={'/sport/planning#plan-'+encodeURIComponent(session.id)}>
               {session.date.slice(8)}-{session.date.slice(5, 7)} · {session.title} · {session.minutes} min
             </a>)}
         </details>
@@ -124,7 +124,7 @@ export function Life({data,now,compact,reminders}:{data:DashboardData;now:Date;c
     </section>}
     {!limited&&<>
       <section><h2>Jouw keuze</h2>
-        {plan?.inbox.map(item => <a className="pe-row" key={item.id} href={'/groei/acties?bewerk='+encodeURIComponent(item.id)}>Inbox · {item.title}</a>)}
+        {plan?.inbox.map(item => <a className="pe-row" key={item.id} href={'/groei/acties?filter=inbox&bewerk='+encodeURIComponent(item.id)}>Inbox · {item.title}</a>)}
         {!!data.financien?.budgetsOver&&<a className="pe-row" href="/financien">Budgetten controleren</a>}
         {!!plan?.upcoming&&<a className="pe-row" href="/groei/doelen">{plan.upcoming} actieve doelen met streefdatum tot en met volgende week</a>}
         {!plan?.inbox.length&&!data.financien?.budgetsOver&&!plan?.upcoming&&<p>Geen open keuzes gevonden.</p>}

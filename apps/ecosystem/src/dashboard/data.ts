@@ -146,7 +146,7 @@ export async function loadData(): Promise<DashboardData> {
     ).map(action => action.goalId));
     const dayPlan = {
       due: open.filter(a=>a.dueDate===today).length,
-      inbox: open.filter(action => action.inbox).map(({ id, title }) => ({ id, title })),
+      inbox: open.filter(action => action.inbox).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(({ id, title }) => ({ id, title })),
       ...(next ? { nextAction: { id: next.id, title: next.title, goal: goalTitles.get(next.goalId ?? ''), dueDate: next.dueDate } } : {}),
       stale: goals.filter(g=>g.status==='actief' && !recentGoalWork.has(g.id) && Date.parse(g.updatedAt)<cutoff.getTime()).length,
       upcoming: goals.filter(g=>g.status==='actief' && g.targetDate && Date.parse(g.targetDate+'T00:00:00')<=soon.getTime()).length,

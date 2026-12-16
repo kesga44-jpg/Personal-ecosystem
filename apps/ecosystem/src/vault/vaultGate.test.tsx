@@ -29,8 +29,8 @@ describe('kluisrecord op dit apparaat', () => {
     expect(parseVaultRecord({ ...vault, extra: 'genegeerd' })).not.toHaveProperty('extra');
   }, 30_000);
 
-  it('automatisch vergrendelen: standaard 15, alleen 5–60 minuten', () => {
-    expect(loadInactivityMinutes()).toBe(15);
+  it('automatisch vergrendelen: standaard nooit, met behoud van geldige instellingen', () => {
+    expect(loadInactivityMinutes()).toBe(0);
     saveInactivityMinutes(30);
     expect(loadInactivityMinutes()).toBe(30);
     localStorage.setItem('personal-ecosystem.vault.settings', '{"inactivityMinutes":2}');

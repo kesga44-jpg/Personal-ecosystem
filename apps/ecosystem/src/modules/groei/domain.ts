@@ -68,8 +68,20 @@ export interface HabitCheck {
   date: string;
 }
 
+export const INBOX_CATEGORIES = ['idee', 'actie', 'doel', 'boek', 'leerpunt', 'recept', 'reflectie', 'experiment', 'link'] as const;
+export type InboxCategory = (typeof INBOX_CATEGORIES)[number];
+
+/** Suggesties blijven lokaal en worden pas opgeslagen na bevestiging. */
+export function suggestInboxCategory(text: string): InboxCategory | undefined {
+  const match = /^(idee|actie|doel|boek|leerpunt|recept|reflectie|experiment|link)\s*:/iu.exec(text.trim());
+  if (match) return INBOX_CATEGORIES.find(category => category === match[1]?.toLowerCase());
+  if (/^https?:\/\/[^\s]+$/iu.test(text.trim())) return 'link';
+  if (/^(lees|plannen|bel|mail|koop|reserveer|regel)\b/iu.test(text.trim())) return 'actie';
+}
+
 export interface Action extends Base {
   inbox?: boolean;
+  inboxCategory?: InboxCategory;
   title: string;
   notes: string;
   status: ActionStatus;
@@ -228,6 +240,7 @@ export function validateAction(value: unknown): asserts value is Action {
   const r = obj(value, 'actie');
   base(r, 'Actie');
   if (r.inbox !== undefined && typeof r.inbox !== 'boolean') fail('Ongeldige inboxstatus.');
+  if (r.inboxCategory !== undefined) oneOf(r.inboxCategory, INBOX_CATEGORIES, 'Inboxcategorie');
   title(r.title, 'Actie');
   text(r.notes, 'Actie');
   oneOf(r.status, ACTION_STATUSES, 'Actie');

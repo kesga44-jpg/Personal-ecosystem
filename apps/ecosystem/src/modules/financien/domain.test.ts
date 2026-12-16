@@ -146,7 +146,7 @@ describe('validatie', () => {
 
   it('eigen database', () => {
     expect(databaseConfig.databaseName).toBe('personal-ecosystem-financien');
-    expect([...databaseConfig.stores]).toEqual([...FINANCIEN_STORES]);
+    expect([...databaseConfig.stores]).toEqual([...FINANCIEN_STORES, 'incomeRules']);
   });
 });
 

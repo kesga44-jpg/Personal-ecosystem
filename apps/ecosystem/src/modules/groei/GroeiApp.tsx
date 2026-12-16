@@ -5,6 +5,8 @@ import { openLocalDatabase, runStorageAction as performStorageAction, type Local
 import { AppFrame, Button, Card, ConfirmAction, EmptyState, ErrorBanner, Field, LoadingState, PageHeader, StatusPill, type ModuleLink } from '@ecosystem/ui';
 import {
   ACTION_STATUSES,
+  INBOX_CATEGORIES,
+  suggestInboxCategory,
   EVALUATION_PERIODS,
   FIVE_STEPS,
   GOAL_STATUSES,
@@ -31,6 +33,7 @@ import {
   withActionStatus,
   type Action,
   type ActionStatus,
+  type InboxCategory,
   type Evaluation,
   type EvaluationPeriod,
   type Goal,
@@ -728,18 +731,32 @@ function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: 
   );
 }
 
+const inboxDestinations: Partial<Record<InboxCategory, { href: string; label: string }>> = {
+  doel: { href: '/groei/doelen?nieuw=1', label: 'Doel toevoegen' },
+  boek: { href: '/kennis/bibliotheek?nieuw=1', label: 'Boek toevoegen' },
+  leerpunt: { href: '/kennis/inzichten?nieuw=1', label: 'Inzicht toevoegen' },
+  recept: { href: '/voeding/recepten/nieuw', label: 'Recept toevoegen' },
+  reflectie: { href: '/lichaam/dagboek/schrijven', label: 'Reflectie schrijven' }
+};
+
 function ActionsPage({ data, run }: { data: Data; run: Run }) {
   const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState<'open' | 'klaar' | 'alle'>('open');
+  const [filter, setFilter] = useState<'open' | 'klaar' | 'alle' | 'inbox'>(() => params.get('filter') === 'inbox' ? 'inbox' : 'open');
   const [query, setQuery] = useState('');
   const today = todayKey();
   const editing = data.actions.find((action) => action.id === params.get('bewerk'));
   const repeat = !editing ? data.actions.find((action) => action.id === params.get('herhaal') && action.status === 'klaar') : undefined;
   const needle = query.trim().toLocaleLowerCase('nl-NL');
   const list = sortActions(
-    data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar')).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
+    data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar' && (filter !== 'inbox' || action.inbox))).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
     today
   );
+
+  function setInboxCategory(action: Action, category: string) {
+    const { inboxCategory: _previous, ...fields } = action;
+    const next = INBOX_CATEGORIES.find(item => item === category);
+    return run(db => db.put('actions', { ...fields, ...(next ? { inboxCategory: next } : {}), updatedAt: nowIso() }));
+  }
 
   function setStatus(action: Action, status: ActionStatus) {
     const next = withActionStatus(action, status, today);
@@ -758,6 +775,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
           <Field label="Tonen">
             <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
               <option value="open">Open</option>
+              <option value="inbox">Inbox</option>
               <option value="klaar">Afgerond</option>
               <option value="alle">Alle</option>
             </select>
@@ -767,8 +785,10 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
       {list.length ? (
         <Card>
           <div className="list">
-            {list.map((action) => (
-              <div className="list-item" key={action.id}>
+            {list.map((action) => {
+              const suggested = action.inbox ? suggestInboxCategory(action.title) : undefined;
+              const destination = action.inboxCategory && inboxDestinations[action.inboxCategory];
+              return <div className="list-item" key={action.id}>
                 <div>
                   <p className="item-title">{action.title}</p>
                   <p className="item-subtitle">
@@ -777,6 +797,15 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
                   </p>
                 </div>
                 <div className="row">
+                  {action.inbox && <>
+                    <select aria-label={`Categorie van ${action.title}`} value={action.inboxCategory ?? ''} onChange={event => void setInboxCategory(action, event.target.value)}>
+                      <option value="">Zonder categorie</option>
+                      {INBOX_CATEGORIES.map(item => <option key={item} value={item}>{item}</option>)}
+                    </select>
+                    {!action.inboxCategory && suggested && <button type="button" className="text-button" onClick={() => void setInboxCategory(action, suggested)}>Suggestie · {suggested}</button>}
+                    {destination && <a className="text-button" href={destination.href}>{destination.label}</a>}
+                    <button type="button" className="text-button" onClick={() => void run(db => db.put('actions', { ...action, inbox: false, updatedAt: nowIso() }))}>Verwerkt</button>
+                  </>}
                   <select value={action.status} aria-label={`Status van ${action.title}`} onChange={(event) => void setStatus(action, event.target.value as ActionStatus)}>
                     {ACTION_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
@@ -786,8 +815,8 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
                     Verwijderen
                   </ConfirmAction>
                 </div>
-              </div>
-            ))}
+              </div>;
+            })}
           </div>
         </Card>
       ) : (
@@ -1319,14 +1348,14 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
         </form>
       </Card>
       <Card title="10/10-regel">
-        <p className="item-subtitle">10 % van je inkomen voor anderen helpen, 10 % voor persoonlijke ontwikkeling. Het inkomen komt uit Financiën: de werkelijke inkomsten van die maand, zonder opnames uit spaarpotten.</p>
+        <p className="item-subtitle">Gebruik het persoonlijke deel (25%) van je verdeelbare netto-inkomen als basis voor je 10/10-evaluatie. In Financiën beheer je de geplande verdeling over je potjes.</p>
         <form className="stack" noValidate onSubmit={(event) => void saveMonth(event)}>
           <div className="form-grid">
             <Field label="Maand">
               <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
             </Field>
             <div>
-              <p className="item-title">Inkomen uit Financiën</p>
+              <p className="item-title">Persoonlijk netto-inkomen uit Financiën</p>
               <p className="item-subtitle" role="status">
                 {incomeError ? 'Inkomen niet beschikbaar.' : incomeByMonth === null
                   ? 'Laden…'
@@ -1334,9 +1363,9 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
                     ? formatEuros(income.cents)
                     : income.source === 'handmatig'
                       ? `Geen inkomsten in Financiën; eerder zelf ingevuld: ${formatEuros(income.cents)}`
-                      : 'Geen werkelijke inkomsten in Financiën voor deze maand.'}
+                      : 'Geen geclassificeerd netto-inkomen in Financiën voor deze maand.'}
               </p>
-              <a className="text-button" href={`/financien/transacties?nieuw=1&maand=${encodeURIComponent(month)}`}>Inkomsten boeken in Financiën</a>
+              <a className="text-button" href={`/financien/transacties?nieuw=1&soort=inkomen&maand=${encodeURIComponent(month)}`}>Inkomsten boeken in Financiën</a>
             </div>
             <Field label="Anderen helpen (€)">
               <input inputMode="decimal" value={others} onChange={(event) => setOthers(event.target.value)} />

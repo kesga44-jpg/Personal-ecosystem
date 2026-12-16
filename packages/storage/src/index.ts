@@ -15,6 +15,7 @@ export interface LocalDatabaseConfig {
    * Omzetting van een back-up van versie n naar n + 1, per doelversie (bijv. `2` zet versie 1 om naar 2).
    * Zo blijven back-ups van een oudere schemaversie herstelbaar. Zonder omzetting wordt een oudere back-up geweigerd.
    */
+  validateIncomingRecord?: (store: string, record: RecordValue) => void;
   exportUpgrades?: Readonly<Record<number, (stores: Record<string, RecordValue[]>) => Record<string, RecordValue[]>>>;
 }
 
@@ -206,6 +207,9 @@ function parseExport(config: LocalDatabaseConfig, input: unknown): LocalExport {
     }
     if (new Set(records.map((record) => (record as RecordValue).id)).size !== records.length) {
       throw new Error(`The backup contains duplicate record IDs for "${store}".`);
+    }
+    if (config.validateIncomingRecord) {
+      for (const record of records) config.validateIncomingRecord(store, record);
     }
   }
 
