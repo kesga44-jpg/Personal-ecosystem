@@ -18,7 +18,7 @@ import type { Session as StrengthSession } from '../modules/kracht/domain';
 import { databaseConfig as duurConfig } from '../modules/duur/storage';
 import type { Workout as EnduranceWorkout } from '../modules/duur/domain';
 import { databaseConfig as groeiConfig } from '../modules/groei/storage';
-import { groeiSummary, type Action, type Goal, type Habit as GrowthHabit, type HabitCheck as GrowthCheck } from '../modules/groei/domain';
+import { groeiSummary, sortActions, type Action, type Goal, type Habit as GrowthHabit, type HabitCheck as GrowthCheck } from '../modules/groei/domain';
 import { insightsThisWeek, kennisSummary, type Insight, type LearningLog, type Source } from '../modules/kennis/domain';
 import { databaseConfig as financienConfig } from '../modules/financien/storage';
 import { financienSummary, type Budget, type Category, type InvestmentPlan, type Transaction } from '../modules/financien/domain';
@@ -32,8 +32,9 @@ export interface DashboardData {
     due: number;
     stale: number;
     upcoming: number;
-    inbox: string[];
-    plans: { date: string; minutes: number }[];
+    inbox: { id: string; title: string }[];
+    nextAction?: { id: string; title: string; goal: string | undefined; dueDate: string | null };
+    plans: { id: string; title: string; date: string; minutes: number; trainingId: string | null }[];
     milestones: { date: string; source: string; href: string }[];
   };
   activities: Activity[];
@@ -117,7 +118,7 @@ export async function loadData(): Promise<DashboardData> {
       financien.list<InvestmentPlan>('investmentPlans'),
       voeding.list<NutritionPlan>('nutritionPlans'),
       voeding.list<PlannedMeal>('plannedMeals'),
-      sport.list<{id:string;kind:string;date:string;minutes:number}>('planning')
+      sport.list<{ id: string; kind: string; title: string; date: string; minutes: number; trainingId: string | null }>('planning')
     ]);
     const habits: Habit[] = growthHabits.map((habit) => ({
       id: habit.id,
@@ -137,13 +138,19 @@ export async function loadData(): Promise<DashboardData> {
     cutoff.setDate(cutoff.getDate()-14);
     const soon = new Date(today+'T12:00:00');
     soon.setDate(soon.getDate()+7);
-    const open = actions.filter(a=>a.status!=='klaar');
+    const open = actions.filter(action => action.status !== 'klaar');
+    const next = sortActions(open.filter(action => !action.inbox), today)[0];
+    const goalTitles = new Map(goals.map(goal => [goal.id, goal.title]));
+    const recentGoalWork = new Set(actions.filter(action =>
+      action.goalId && action.status === 'klaar' && action.doneAt && Date.parse(action.doneAt+'T23:59:59') >= cutoff.getTime()
+    ).map(action => action.goalId));
     const dayPlan = {
       due: open.filter(a=>a.dueDate===today).length,
-      inbox: open.filter(a=>a.inbox).map(a=>a.id),
-      stale: goals.filter(g=>g.status==='actief' && Date.parse(g.updatedAt)<cutoff.getTime()).length,
+      inbox: open.filter(action => action.inbox).map(({ id, title }) => ({ id, title })),
+      ...(next ? { nextAction: { id: next.id, title: next.title, goal: goalTitles.get(next.goalId ?? ''), dueDate: next.dueDate } } : {}),
+      stale: goals.filter(g=>g.status==='actief' && !recentGoalWork.has(g.id) && Date.parse(g.updatedAt)<cutoff.getTime()).length,
       upcoming: goals.filter(g=>g.status==='actief' && g.targetDate && Date.parse(g.targetDate+'T00:00:00')<=soon.getTime()).length,
-      plans: planning.filter(p=>p.kind==='plan' && p.date>=today && Date.parse(p.date+'T00:00:00')<=soon.getTime()).map(({date,minutes})=>({date,minutes})),
+      plans: planning.filter(p=>p.kind==='plan' && p.date>=today && Date.parse(p.date+'T00:00:00')<=soon.getTime()).map(({ id, title, date, minutes, trainingId }) => ({ id, title, date, minutes, trainingId })),
       milestones: [
         ...actions.filter(a=>a.status==='klaar' && a.doneAt).map(a=>({date:a.doneAt!,source:'Actie afgerond',href:'/groei/acties'})),
         ...sources.filter(s=>s.finishedAt).map(s=>({date:s.finishedAt!.slice(0,10),source:'Bron afgerond',href:'/kennis'}))

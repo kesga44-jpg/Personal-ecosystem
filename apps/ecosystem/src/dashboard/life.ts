@@ -1,3 +1,4 @@
+import { completedPlanIds } from '@ecosystem/sportapp/planning';
 import type { DashboardData } from './data';
 import { localDateKey } from './summary';
 import { shiftDate, weekStart, type LifePreferences } from '../modules/groei/domain';
@@ -26,26 +27,45 @@ export function daily(data:DashboardData, now:Date, prefs:LifePreferences) {
   const evening=now.getHours()>=prefs.evening;
   const morning=now.getHours()<prefs.morningEnd;
   const review=now.getDate()===1 ? (now.getMonth()===0?5:now.getMonth()%3===0?4:3) : now.getDay()===prefs.reviewDay?2:evening?1:0;
-  const sessions=plan?.plans.filter(p=>p.date===day)??[];
-  const minutes=sessions.reduce((sum,p)=>sum+p.minutes,0);
-  const trained=[...data.krachtDates,...data.duurTotals].some(d=>d.date===day)||data.activities.some(a=>localDateKey(new Date(a.startedAt))===day);
+  const sessions = (plan?.plans ?? []).filter(session => session.date === day);
+  const recorded = [
+    ...data.activities.map(activity => ({
+      date: localDateKey(new Date(activity.startedAt)),
+      minutes: activity.durationMinutes,
+      trainingId: activity.trainingId
+    })),
+    ...data.krachtDates.map(({ date }) => ({ date, minutes: 0 })),
+    ...data.duurTotals.map(({ date, durationSec }) => ({ date, minutes: durationSec / 60 }))
+  ];
+  const done = completedPlanIds(sessions, recorded);
+  const pendingSessions = sessions.filter(session => !done.has(session.id));
+  const minutes = pendingSessions.reduce((sum, session) => sum + session.minutes, 0);
   const candidates:{score:number;title:string;reason:string;href:string;source:string}[]=[];
   function add(score:number,title:string,reason:string,href:string,source:string) {
     candidates.push({score,title,reason,href,source});
   }
-  if(data.groei?.overdueActions) add(100,'Bekijk verlopen acties',data.groei.overdueActions+' voorbij de streefdatum','/groei/acties','Groei');
-  else if(plan?.due) add(95,'Pak je dagactie op',plan.due+' met vandaag als streefdatum','/groei/acties','Groei');
-  if(minutes && !trained) add(prefs.mode==='Rust'?25:85,'Bekijk je training',minutes+' min gepland voor vandaag','/sport/planning','Sport');
+  const action = plan?.nextAction;
+  if (action) {
+    const late = !!action.dueDate && action.dueDate < day;
+    const due = action.dueDate === day;
+    const reason = late ? 'Streefdatum verstreken' : due ? 'Streefdatum vandaag' : 'Open actie in Groei';
+    add(late ? 100 : due ? 95 : 55, action.title, [reason, action.goal].filter(Boolean).join(' · '),
+      '/groei/acties?bewerk=' + encodeURIComponent(action.id), 'Groei');
+  } else if (data.groei?.overdueActions) {
+    add(100, 'Bekijk verlopen acties', data.groei.overdueActions + ' voorbij de streefdatum', '/groei/acties', 'Groei');
+  }
+  const nextSession = pendingSessions[0];
+  if (nextSession) add(prefs.mode === 'Rust' ? 25 : 85, nextSession.title, nextSession.minutes + ' min gepland voor vandaag', '/sport/planning', 'Sport');
   if(data.groei?.habitsOpenToday) add(morning?88:69,'Kies een gewoonte',data.groei.habitsOpenToday+' dagelijkse gewoontes open','/groei/gewoontes','Groei');
-  if(data.maaltijden && data.maaltijden.plannedToday>data.maaltijden.eatenToday) add(65,'Bekijk je maaltijdplan','Er staan nog geplande maaltijden open','/voeding','Voeding');
+  if(data.maaltijden && data.maaltijden.plannedToday>data.maaltijden.eatenToday) add(65,'Bekijk je maaltijdplan','Er staan nog geplande maaltijden open','/voeding/planning','Voeding');
   if(evening && !data.dagboekDates.some(d=>d.date===day)) add(90,'Sluit je dag af','Vandaag nog geen reflectie','/lichaam/dagboek','Dagboek');
   if(data.kennis?.inProgress && !data.kennis.minutesThisWeek) add(50,'Plan een leermoment','Deze week nog geen minuten bij lopende bronnen','/kennis','Kennis');
-  if(data.groei?.openActions && !candidates.some(c=>c.href==='/groei/acties')) add(55,'Kies je volgende actie',data.groei.openActions+' open acties','/groei/acties','Groei');
+  if(!action && data.groei?.openActions && !candidates.some(c=>c.href==='/groei/acties')) add(55,'Kies je volgende actie',data.groei.openActions+' open acties','/groei/acties','Groei');
   if(review>=2 || prefs.mode==='Review') add(prefs.mode==='Review'?110:60,'Bekijk je doelen',reviews[review]+' volgens je ritme','/groei/evaluaties','Groei');
   if(!candidates.length) add(1,'Bepaal je focus','Er is geen urgente actie gevonden','/groei/doelen','Groei');
   candidates.sort((a,b)=>b.score-a.score);
-  const choices=candidates.filter(c=>!prefs.ignored.includes(c.href));
-  return {day,review,minutes,candidates,focus:choices.find(c=>c.href===prefs.selection)??choices[0],evening,morning};
+  const choices = prefs.suggestions ? candidates.filter(candidate => !prefs.ignored.includes(candidate.href)) : [];
+  return { day, review, minutes, pendingSessions, choices, focus: choices.find(candidate => candidate.href === prefs.selection) ?? choices[0], evening, morning };
 }
 
 export function timeline(data:DashboardData, day:string) {

@@ -1,3 +1,6 @@
+.pe-dashboard-details > summary{cursor:pointer;min-height:44px;padding:.65rem .15rem;font-weight:600}
+.pe-dashboard-details[open] > summary{margin-bottom:.75rem}
+.pe-life .reminders-card{box-shadow:none}
 .pe-account,.pe-capture{display:inline-block;vertical-align:top;margin:.25rem .45rem;font-size:.9rem}
 .pe-account{float:right;position:relative;z-index:5}
 .pe-account summary,.pe-life summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.45rem;font-weight:600}
@@ -20,3 +23,8 @@
 .pe-life input[type=checkbox],.pe-capture input[type=checkbox]{width:1.3rem;height:1.3rem;accent-color:#397d71;margin:.7rem .45rem .7rem 0;vertical-align:middle}
 @media(min-width:1050px){.pe-life{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.pe-capture dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding-bottom:calc(1rem + env(safe-area-inset-bottom))}}
+
+.habit-month > summary{cursor:pointer;min-height:44px;font-weight:600;padding-block:.65rem}
+.habit-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.15rem;max-width:32rem;text-align:center}
+.habit-month-grid .chip{min-height:44px;min-width:0;padding:0;justify-content:center;flex-direction:column;gap:0}
+.habit-month-grid .chip[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}

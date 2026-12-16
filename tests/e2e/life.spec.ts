@@ -23,7 +23,7 @@ for (const width of [375,1280]) {
     await capture.getByRole('button',{name:'Als actie bewaren'}).click();
     await expect(capture.getByText(/Lokaal bewaard/)).toBeVisible();
     await capture.getByRole('button',{name:'Sluiten'}).click();
-    await home.getByText('Inbox · actie 1 verwerken').click();
+    await home.getByText('Inbox · Mijn proefactie').click();
     await expect.poll(()=>page.locator('input').evaluateAll(nodes=>nodes.map(el=>(el as HTMLInputElement).value))).toContain('Mijn proefactie');
   });
 }

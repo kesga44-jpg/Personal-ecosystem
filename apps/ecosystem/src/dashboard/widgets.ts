@@ -5,7 +5,7 @@ export const WIDGET_IDS = ['today', 'sport-week', 'review', 'streaks', 'points',
 export type WidgetId = (typeof WIDGET_IDS)[number];
 
 export const widgetLabels: Record<WidgetId, string> = {
-  today: 'Vandaag',
+  today: 'Registraties vandaag',
   inspiration: 'Dagelijkse inspiratie',
   'sport-week': 'Beweging deze week',
   review: 'Vorige week',

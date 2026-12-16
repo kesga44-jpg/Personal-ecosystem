@@ -1,14 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createServer, type ViteDevServer } from 'vite';
 
 let server: ViteDevServer;
 let origin: string;
 let testPage: string;
+let cacheDir: string;
 
 test.beforeAll(async () => {
+  cacheDir = await mkdtemp(join(tmpdir(), 'pe-vite-lock-test-'));
   server = await createServer({
+    cacheDir,
     root: resolve('apps/ecosystem'),
     server: { host: '127.0.0.1', port: 0 },
     logLevel: 'error'
@@ -19,7 +24,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await server.close();
+  try {
+    await server?.close();
+  } finally {
+    if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+  }
 });
 
 test('cachewissing wacht op de echte mutatie-lock in een ander tabblad', async ({ context }) => {

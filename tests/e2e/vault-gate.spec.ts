@@ -108,7 +108,7 @@ test('een te kort of ongelijk wachtwoord wordt geweigerd', async ({ page }) => {
 test('kluiswachtwoord wijzigen; na herladen opent alleen het nieuwe wachtwoord, afmelden blijft uit tot sync actief is', async ({ page }) => {
   await createVault(page);
   await page.getByRole('button', { name: 'Kluis beheren' }).click();
-  await expect(page.getByRole('button', { name: 'Afmelden (nog niet beschikbaar)' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Afmelden/ })).toHaveCount(0);
   await page.getByLabel('Huidig kluiswachtwoord').fill(password);
   await page.getByLabel(/^Nieuw kluiswachtwoord/).fill('nieuw-synthetisch-ww-2');
   await page.getByLabel('Herhaal nieuw kluiswachtwoord').fill('nieuw-synthetisch-ww-2');

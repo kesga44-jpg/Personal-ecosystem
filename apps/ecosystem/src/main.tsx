@@ -62,9 +62,8 @@ const lazyModules = Object.fromEntries(
 ) as unknown as Record<ModuleId, ComponentType<{ links: ModuleLink[] }>>;
 
 /**
- * P-6: de gegevenssleutel staat alleen in het geheugen (ADR 0031 § 2). In de kluisbuild wisselt een link
- * naar een andere module daarom binnen de pagina in plaats van met een herlaad; anders zou elke
- * modulewissel de kluis sluiten. De gewone build gebruikt volledige paginanavigatie bij modulewissels.
+ * Wissel in de accountbuild binnen de gedeelde shell om de actieve toegang tot versleutelde gegevens te behouden.
+ * In de gewone build kunnen modules ook zelfstandig laden.
  */
 function useActiveModule(): ModuleId {
   const [active, setActive] = useState<ModuleId>(() => moduleForPath(window.location.pathname));
