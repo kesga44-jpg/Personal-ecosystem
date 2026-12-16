@@ -93,7 +93,7 @@ export function hasRecentActivity(id: string | undefined, minutes: number): bool
   const activity = readActivity();
   if (!activity || activity.id !== id) return false;
   const age = Date.now() - activity.time;
-  return age >= 0 && age < minutes * 60_000;
+  return age >= 0 && (minutes === 0 || age < minutes * 60_000);
 }
 
 function readActivity(): { id: string; time: number } | undefined {
@@ -336,7 +336,7 @@ export function saveVaultRecord(record: VaultRecord, storage: Pick<Storage, 'set
 export function loadInactivityMinutes(storage: Pick<Storage, 'getItem'> = globalThis.localStorage): number {
   try {
     const minutes = (JSON.parse(storage.getItem(VAULT_SETTINGS_KEY) ?? '{}') as { inactivityMinutes?: unknown }).inactivityMinutes;
-    return Number.isInteger(minutes) && (minutes as number) >= MIN_INACTIVITY_TIMEOUT_MINUTES && (minutes as number) <= MAX_INACTIVITY_TIMEOUT_MINUTES
+    return minutes === 0 || (Number.isInteger(minutes) && (minutes as number) >= MIN_INACTIVITY_TIMEOUT_MINUTES && (minutes as number) <= MAX_INACTIVITY_TIMEOUT_MINUTES)
       ? minutes as number
       : DEFAULT_INACTIVITY_TIMEOUT_MINUTES;
   } catch {
