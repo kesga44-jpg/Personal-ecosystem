@@ -56,3 +56,22 @@ export function validateRuleVersion(version: IncomeRuleVersion): void {
       new Date(version.validFrom).toISOString().slice(0, 10) !== version.validFrom) throw new Error('Ongeldige ingangsdatum.');
   allocateIncome(0, version.rules);
 }
+
+/** A month may contain multiple rule versions; aggregate by pot name, not array index. */
+export function historicalIncomeReport(transactions: readonly Transaction[], versions: readonly IncomeRuleVersion[]) {
+  let incomeCents = 0, jointCents = 0, personalCents = 0;
+  const pots = new Map<string, { name: string; cents: number }>();
+  for (const transaction of transactions) {
+    if (transaction.kind !== 'actual' || transaction.direction !== 'in' || transaction.potId !== null) continue;
+    const allocation = allocateIncome(transaction.amountCents, rulesForDate(transaction.date, versions));
+    incomeCents += transaction.amountCents;
+    jointCents += allocation.jointCents;
+    personalCents += allocation.personalCents;
+    for (const pot of allocation.pots) {
+      const key = pot.name.trim().toLocaleLowerCase('nl-NL');
+      const previous = pots.get(key);
+      pots.set(key, { name: previous?.name ?? pot.name, cents: (previous?.cents ?? 0) + pot.cents });
+    }
+  }
+  return { incomeCents, jointCents, personalCents, pots: [...pots.values()] };
+}
