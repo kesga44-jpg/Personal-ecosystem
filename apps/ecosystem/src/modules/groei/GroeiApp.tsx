@@ -801,6 +801,56 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
 
 // ——— Gewoontes ———
 
+function HabitMonth({ checks, habits, today }: { checks: HabitCheck[]; habits: Habit[]; today: string }) {
+  const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<number>();
+  const [year, month] = today.split('-').map(Number);
+  const date = new Date(year!, month! - 1 + offset, 1, 12);
+  const label = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric' }).format(date);
+  const prefix = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-';
+  const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const names = new Map(habits.map(habit => [habit.id, habit.title]));
+  const byDay = new Map<number, string[]>();
+  for (const check of checks) {
+    if (!check.date.startsWith(prefix)) continue;
+    const name = names.get(check.habitId);
+    if (!name) continue;
+    const day = Number(check.date.slice(-2));
+    byDay.set(day, [...(byDay.get(day) ?? []), name]);
+  }
+  function move(delta: number) {
+    setOffset(value => value + delta);
+    setSelected(undefined);
+  }
+  return <div className="stack">
+    <div className="chip-row">
+      <Button variant="secondary" onClick={() => move(-1)}>Vorige maand</Button>
+      <strong aria-live="polite">{label}</strong>
+      <Button variant="secondary" disabled={offset >= 0} onClick={() => move(1)}>Volgende maand</Button>
+    </div>
+    <div className="habit-month-grid">
+      {['ma','di','wo','do','vr','za','zo'].map(day => <span key={day}>{day}</span>)}
+      {Array.from({ length: days }, (_, index) => {
+        const day = index + 1;
+        const count = byDay.get(day)?.length ?? 0;
+        return <button type="button" className="chip" key={day}
+          style={index === 0 ? { gridColumnStart: (date.getDay() + 6) % 7 + 1 } : undefined}
+          aria-label={day + ' ' + label + ', ' + count + ' afvinkingen'} aria-pressed={selected === day}
+          onClick={() => setSelected(day)}>
+          <span>{day}</span>{count > 0 && <small>{count}</small>}
+        </button>;
+      })}
+    </div>
+    <p>{byDay.size} dagen met een registratie in {label}.</p>
+    {selected !== undefined && <div aria-live="polite">
+      <strong>{selected} {label}</strong>
+      {byDay.has(selected)
+        ? <ul>{byDay.get(selected)!.map((name, index) => <li key={index}>{name}</li>)}</ul>
+        : <p>Geen afvinkingen geregistreerd.</p>}
+    </div>}
+  </div>;
+}
+
 function HabitsPage({ data, run }: { data: Data; run: Run }) {
   const today = todayKey();
   const [params, setParams] = useSearchParams();
@@ -853,6 +903,9 @@ function HabitsPage({ data, run }: { data: Data; run: Run }) {
         </div>
         <p role="status">{list.length} gewoontes in de huidige selectie.</p>
       </Card>
+      <details className="habit-month"><summary>Afgevinkte gewoontes per maand</summary>
+        <HabitMonth checks={data.checks} habits={data.habits} today={today} />
+      </details>
       <Card title="Nieuwe gewoonte">
         <form className="stack" noValidate onSubmit={(event) => void add(event)}>
           <ConceptNotice concept={concept} />

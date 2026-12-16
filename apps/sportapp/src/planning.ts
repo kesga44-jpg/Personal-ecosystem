@@ -8,6 +8,7 @@
 export interface SessionDay {
   date: string;
   minutes: number;
+  trainingId?: string | undefined;
   discipline?: 'running' | 'strength' | 'cardio';
 }
 
@@ -103,9 +104,37 @@ export function weekProgress(sessions: SessionDay[], goal: WeekGoal, today: stri
 
 export type PlanStatus = 'gedaan' | 'gemist' | 'gepland';
 
-/** Gedaan als er die dag een training is vastgelegd; gemist als de dag voorbij is; anders gepland. */
-export function planStatus(plan: PlannedSession, sessions: SessionDay[], today: string): PlanStatus {
-  if (sessions.some((session) => session.date === plan.date)) return 'gedaan';
+/** Eén registratie kan hoogstens één plan afvinken. Zonder koppeling is alleen een eenduidige dag bruikbaar. */
+export function completedPlanIds(plans: readonly Pick<PlannedSession, 'id' | 'date' | 'trainingId'>[], sessions: readonly SessionDay[]): Set<string> {
+  const plansPerDay = new Map<string, number>();
+  const matchingSessions = new Map<string, number>();
+  const unlinkedDays = new Set<string>();
+  for (const plan of plans) plansPerDay.set(plan.date, (plansPerDay.get(plan.date) ?? 0) + 1);
+  for (const session of sessions) {
+    if (!session.trainingId) {
+      unlinkedDays.add(session.date);
+      continue;
+    }
+    const key = JSON.stringify([session.date, session.trainingId]);
+    matchingSessions.set(key, (matchingSessions.get(key) ?? 0) + 1);
+  }
+  const done = new Set<string>();
+  for (const plan of plans) {
+    if (plan.trainingId) {
+      const key = JSON.stringify([plan.date, plan.trainingId]);
+      const available = matchingSessions.get(key) ?? 0;
+      if (!available) continue;
+      matchingSessions.set(key, available - 1);
+    } else if (plansPerDay.get(plan.date) !== 1 || !unlinkedDays.has(plan.date)) {
+      continue;
+    }
+    done.add(plan.id);
+  }
+  return done;
+}
+
+export function planStatus(plan: PlannedSession, done: ReadonlySet<string>, today: string): PlanStatus {
+  if (done.has(plan.id)) return 'gedaan';
   return plan.date < today ? 'gemist' : 'gepland';
 }
 

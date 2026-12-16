@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateSportBackup } from './domain';
-import { emptyWeekGoal, isPlannedSession, isWeekGoal, mondayOf, planningCalendar, planStatus, validatePlanningStore, weekProgress, type PlannedSession } from './planning';
+import { completedPlanIds, emptyWeekGoal, isPlannedSession, isWeekGoal, mondayOf, planningCalendar, planStatus, validatePlanningStore, weekProgress, type PlannedSession } from './planning';
 
 // Woensdag 18 november 2026.
 const today = '2026-11-18';
@@ -34,10 +34,10 @@ describe('weekdoel', () => {
 describe('planning', () => {
   it('bepaalt de status uit vastgelegde trainingen op die dag', () => {
     const sessions = [{ date: '2026-11-17', minutes: 30 }];
-    expect(planStatus(plan('a', '2026-11-17'), sessions, today)).toBe('gedaan');
-    expect(planStatus(plan('b', '2026-11-16'), sessions, today)).toBe('gemist');
-    expect(planStatus(plan('c', today), sessions, today)).toBe('gepland');
-    expect(planStatus(plan('d', '2026-11-20'), sessions, today)).toBe('gepland');
+    expect(planStatus(plan('a', '2026-11-17'), completedPlanIds([plan('a', '2026-11-17')], sessions), today)).toBe('gedaan');
+    expect(planStatus(plan('b', '2026-11-16'), completedPlanIds([plan('b', '2026-11-16')], sessions), today)).toBe('gemist');
+    expect(planStatus(plan('c', today), completedPlanIds([plan('c', today)], sessions), today)).toBe('gepland');
+    expect(planStatus(plan('d', '2026-11-20'), completedPlanIds([plan('d', '2026-11-20')], sessions), today)).toBe('gepland');
   });
 
   it('maakt een kalender van twee weken vanaf maandag met plannen en trainingen per dag', () => {

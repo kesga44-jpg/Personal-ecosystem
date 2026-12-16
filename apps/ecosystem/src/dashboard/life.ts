@@ -1,3 +1,4 @@
+import { completedPlanIds } from '@ecosystem/sportapp/planning';
 import type { DashboardData } from './data';
 import { localDateKey } from './summary';
 import { shiftDate, weekStart, type LifePreferences } from '../modules/groei/domain';
@@ -27,17 +28,17 @@ export function daily(data:DashboardData, now:Date, prefs:LifePreferences) {
   const morning=now.getHours()<prefs.morningEnd;
   const review=now.getDate()===1 ? (now.getMonth()===0?5:now.getMonth()%3===0?4:3) : now.getDay()===prefs.reviewDay?2:evening?1:0;
   const sessions = (plan?.plans ?? []).filter(session => session.date === day);
-  const registered = new Map<string, number>();
-  for (const activity of data.activities) {
-    if (!activity.trainingId || localDateKey(new Date(activity.startedAt)) !== day) continue;
-    registered.set(activity.trainingId, (registered.get(activity.trainingId) ?? 0) + 1);
-  }
-  const pendingSessions = sessions.filter(session => {
-    const matches = session.trainingId ? registered.get(session.trainingId) ?? 0 : 0;
-    if (!session.trainingId || !matches) return true;
-    registered.set(session.trainingId, matches - 1);
-    return false;
-  });
+  const recorded = [
+    ...data.activities.map(activity => ({
+      date: localDateKey(new Date(activity.startedAt)),
+      minutes: activity.durationMinutes,
+      trainingId: activity.trainingId
+    })),
+    ...data.krachtDates.map(({ date }) => ({ date, minutes: 0 })),
+    ...data.duurTotals.map(({ date, durationSec }) => ({ date, minutes: durationSec / 60 }))
+  ];
+  const done = completedPlanIds(sessions, recorded);
+  const pendingSessions = sessions.filter(session => !done.has(session.id));
   const minutes = pendingSessions.reduce((sum, session) => sum + session.minutes, 0);
   const candidates:{score:number;title:string;reason:string;href:string;source:string}[]=[];
   function add(score:number,title:string,reason:string,href:string,source:string) {

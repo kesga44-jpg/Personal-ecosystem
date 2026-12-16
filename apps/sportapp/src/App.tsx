@@ -33,6 +33,7 @@ import {
   isPlannedSession,
   isWeekGoal,
   planningCalendar,
+  completedPlanIds,
   planStatus,
   weekProgress,
   type PlannedSession,
@@ -165,7 +166,7 @@ function App({ basename = '/', moduleLinks = [], otherSessions = [] }: AppProps 
   const goal = planning.find(isWeekGoal) ?? emptyWeekGoal;
   const plans = planning.filter(isPlannedSession);
   const sessions: SessionDay[] = [
-    ...activities.map((activity) => ({ date: localDay(new Date(activity.startedAt)), minutes: activity.durationMinutes })),
+    ...activities.map((activity) => ({ date: localDay(new Date(activity.startedAt)), minutes: activity.durationMinutes, trainingId: activity.trainingId })),
     ...otherSessions
   ];
   // Belasting voor de coach: vastgelegde trainingen met een grove discipline.
@@ -413,6 +414,7 @@ function PlanningPage({
 }) {
   const today = localDay();
   const calendar = planningCalendar(plans, sessions, today);
+  const completedPlans = completedPlanIds(plans, sessions);
   const activeTrainings = trainings.filter((training) => !training.archived);
   const [goalSessions, setGoalSessions] = useState(goal.sessions?.toString() ?? '');
   const [goalMinutes, setGoalMinutes] = useState(goal.minutes?.toString() ?? '');
@@ -506,7 +508,7 @@ function PlanningPage({
                 {day.sessions > 0 && <span className="item-subtitle">{day.sessions} {day.sessions === 1 ? 'training' : 'trainingen'} · {day.minutes} min</span>}
               </div>
               {day.plans.map((plan) => {
-                const status = planStatus(plan, sessions, today);
+                const status = planStatus(plan, completedPlans, today);
                 return (
                   <div className="plan-item" key={plan.id}>
                     <span>{plan.title} · {plan.minutes} min</span>
