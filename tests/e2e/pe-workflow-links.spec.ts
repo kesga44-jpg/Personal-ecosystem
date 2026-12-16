@@ -21,7 +21,7 @@ test('Vastleggen stelt lokaal een categorie voor en de inbox kan het item verwer
 test('Sport opent maaltijdplanning op de datum van een geplande training', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
   await page.goto(`${origin}/sport/planning`);
-  await page.getByLabel('Naam', { exact: true }).fill('Duurtraining');
+  await page.getByLabel('Naam').fill('Duurtraining');
   await page.getByRole('button', { name: 'Inplannen' }).click();
   await page.getByRole('link', { name: 'Maaltijden plannen', exact: true }).click();
   await expect(page).toHaveURL(`${origin}/voeding/planning?dag=2026-12-16`);
