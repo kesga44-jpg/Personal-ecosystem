@@ -15,6 +15,8 @@ export const DIRECTIONS = ['in', 'out'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 export const TRANSACTION_KINDS = ['actual', 'planned'] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+export const INCOME_ALLOCATION_KINDS = ['netto', 'overboeking', 'terugbetaling', 'declaratie', 'uitzondering'] as const;
+export type IncomeAllocationKind = (typeof INCOME_ALLOCATION_KINDS)[number];
 export const INCOME_TYPES = ['loon', 'freelance', 'overig'] as const;
 export type IncomeType = (typeof INCOME_TYPES)[number];
 export const RISK_PROFILES = ['defensief', 'neutraal', 'offensief', 'zeer offensief'] as const;
@@ -49,6 +51,8 @@ export interface Transaction extends Base {
   counterparty: string;
   description: string;
   sourceId: string | null;
+  /** Oudere boekingen zonder classificatie wachten op controle. */
+  incomeAllocationKind?: IncomeAllocationKind | null;
   /** Bij een spaarpot: uitgaand = storting in de pot, inkomend = opname uit de pot. */
   potId: string | null;
 }
@@ -265,6 +269,10 @@ export function validateTransaction(value: unknown): asserts value is Transactio
   text(r.description, 'Transactie');
   optionalId(r.sourceId, 'Transactie');
   optionalId(r.potId, 'Transactie');
+  if (r.incomeAllocationKind != null) {
+    oneOf(r.incomeAllocationKind, INCOME_ALLOCATION_KINDS, 'Transactie');
+    if (r.direction !== 'in' || r.potId) fail('Classificatie is alleen beschikbaar voor gewone bijschrijvingen.');
+  }
   if (r.sourceId && r.direction !== 'in') fail('Transactie: een inkomstenbron hoort alleen bij inkomsten.');
 }
 
