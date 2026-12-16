@@ -38,3 +38,21 @@ export function incomeAllocationReport(transactions: readonly Transaction[], rul
   }
   return { incomeCents, ...report };
 }
+
+export interface IncomeRuleVersion {
+  validFrom: string;
+  rules: IncomePotRule[];
+}
+
+/** Resolve by transaction date, not the date the report is opened. */
+export function rulesForDate(date: string, versions: readonly IncomeRuleVersion[]): readonly IncomePotRule[] {
+  return [...versions].filter(version => version.validFrom <= date)
+    .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]?.rules ?? DEFAULT_INCOME_POTS;
+}
+
+export function validateRuleVersion(version: IncomeRuleVersion): void {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(version.validFrom) ||
+      !Number.isFinite(Date.parse(version.validFrom)) ||
+      new Date(version.validFrom).toISOString().slice(0, 10) !== version.validFrom) throw new Error('Ongeldige ingangsdatum.');
+  allocateIncome(0, version.rules);
+}
