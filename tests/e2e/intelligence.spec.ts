@@ -2,9 +2,10 @@ import { test, expect } from '@playwright/test';
 
 test('daily briefing explains its source without invented attention points', async ({ page }) => {
   await page.goto('http://127.0.0.1:4177/');
-  const today = page.locator('#dashboard-widget-today');
-  await expect(today.getByText('Daily Briefing', { exact: true })).toBeVisible();
-  await expect(today.getByText('Geen aandachtspunten volgens deze drie controles.')).toBeVisible();
+  await expect(page.locator('.pe-life')).toContainText('Geen extra signalen uit doelen of trainingstijd.');
+  await expect(page.locator('#dashboard-widget-today')).toBeHidden();
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
+  await expect(page.locator('#dashboard-widget-today')).toContainText('Vandaag nog geen activiteit in Sport vastgelegd');
 });
 
 test('nutrition coverage distinguishes missing registrations', async ({ page }) => {

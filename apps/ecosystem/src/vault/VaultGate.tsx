@@ -248,6 +248,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           <summary>Account</summary>
           <div>
             <strong>Account met Authenticator</strong>
+            <a href="/back-up">Back-up en herstel</a>
             <label>Vergrendel na <select defaultValue={session.inactivityTimeoutMinutes} onChange={(event) => {
               const minutes = Number(event.target.value);
               session.setInactivityTimeout(minutes);
@@ -278,7 +279,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           <Button variant="secondary" type="button" onClick={() => setShowAccount((value) => !value)}>{showAccount ? 'Kluisbeheer sluiten' : 'Kluis beheren'}</Button>
           <Button variant="secondary" type="button" onClick={() => void lock()}>Vergrendelen</Button>
         </div>}
-        {showAccount && (
+        {!onSignOut && showAccount && (
           <VaultAccount
             onChangePassword={async (current, next, repeat) => {
               if (next !== repeat) throw new Error('De nieuwe wachtwoorden zijn niet gelijk.');
@@ -290,7 +291,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
         )}
         {lockFailure && (
           <div role="alert" className="error-banner">
-            <strong>De kluis is nog open</strong>
+            <strong>{onSignOut ? 'Nog niet vergrendeld' : 'De kluis is nog open'}</strong>
             <span>{lockFailure}</span>
             <span>
               <Button type="button" variant="secondary" onClick={() => void lock()}>Opnieuw proberen</Button>{' '}
@@ -569,14 +570,6 @@ function VaultAccount({ onChangePassword }: { onChangePassword(current: string, 
       <Card title="Gegevens meenemen">
         <p>Een export bevat al je PE-gegevens <strong>onversleuteld</strong>. Bewaar het bestand veilig.</p>
         <p><a href="/back-up">Naar Back-up en export</a></p>
-      </Card>
-      <Card title="Afmelden">
-        <p>
-          Afmelden wist de gegevens op dit apparaat. Dat kan pas als je account en synchronisatie actief zijn en de server
-          al je wijzigingen heeft bevestigd; anders zou je gegevens kwijtraken. Tot die tijd blijft afmelden uitgeschakeld.
-          Gebruik <em>Vergrendelen</em> om de kluis te sluiten.
-        </p>
-        <Button type="button" variant="secondary" disabled>Afmelden (nog niet beschikbaar)</Button>
       </Card>
     </section>
   );

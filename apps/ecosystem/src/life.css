@@ -1,3 +1,6 @@
+.pe-dashboard-details > summary{cursor:pointer;min-height:44px;padding:.65rem .15rem;font-weight:600}
+.pe-dashboard-details[open] > summary{margin-bottom:.75rem}
+.pe-life .reminders-card{box-shadow:none}
 .pe-account,.pe-capture{display:inline-block;vertical-align:top;margin:.25rem .45rem;font-size:.9rem}
 .pe-account{float:right;position:relative;z-index:5}
 .pe-account summary,.pe-life summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.45rem;font-weight:600}

@@ -96,8 +96,7 @@ export default function WidgetDashboard() {
     backup: <BackupWidget now={now} />,
     apps: <AppsWidget shortcuts={data.shortcuts} />
   };
-  const focusIds: WidgetId[] = ['today', 'groei', 'inspiration', 'apps'];
-  const visible = editing ? layout.order.filter((id) => widgetLabels[id].toLocaleLowerCase('nl-NL').includes(widgetQuery.trim().toLocaleLowerCase('nl-NL'))) : layout.order.filter((id) => !layout.hidden.includes(id) && (!compact || focusIds.includes(id)));
+  const visible = editing ? layout.order.filter((id) => widgetLabels[id].toLocaleLowerCase('nl-NL').includes(widgetQuery.trim().toLocaleLowerCase('nl-NL'))) : layout.order.filter((id) => !layout.hidden.includes(id) && !compact);
 
   return (
     <div className="dashboard-page stack">
@@ -107,18 +106,19 @@ export default function WidgetDashboard() {
         description="Je dag in één oogopslag."
         action={
           <div className="dashboard-actions">
-            {!editing && <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>{compact ? 'Alle widgets tonen' : 'Focusweergave'}</Button>}
+            {!editing && <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>{compact ? 'Normale weergave' : 'Focusweergave'}</Button>}
             {editing && <Button variant="secondary" onClick={() => update(resetLayout())}>Standaardindeling</Button>}
             <Button variant="secondary" onClick={() => { setWidgetQuery(''); setEditing((value) => !value); }} aria-pressed={editing}>{editing ? 'Klaar' : 'Widgets aanpassen'}</Button>
           </div>
         }
       />
       {error && <ErrorBanner message={error} />}
-      {loaded&&!error&&!editing&&<Life data={data} now={now} compact={compact}/>}
-      <RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />
-      {compact && !editing && visible.length === 0 && <div role="status"><p>Geen focuswidgets zichtbaar in je huidige indeling.</p><Button variant="secondary" onClick={() => setCompact(false)}>Terug naar alle widgets</Button></div>}
-      {compact && !editing && <p className="item-subtitle">Focusweergave: Vandaag, Groei, inspiratie en snelkoppelingen, voor zover zichtbaar in je eigen indeling. Je widgetinstellingen blijven behouden.</p>}
+      {loaded && !error && !editing && (
+        <Life data={data} now={now} compact={compact} reminders={<RemindersCard input={reminderInput(data)} now={now} today={today} loaded={loaded} />} />
+      )}
       {editing && <Card><Field label="Widget zoeken"><input type="search" value={widgetQuery} onChange={(event) => setWidgetQuery(event.target.value)} /></Field><p role="status" className="item-subtitle">{visible.length} van {layout.order.length} widgets. Wis de zoekterm om de volgorde aan te passen.</p>{widgetQuery && <Button variant="secondary" onClick={() => setWidgetQuery('')}>Zoekterm wissen</Button>}</Card>}
+      {(!compact || editing) && <details className="pe-dashboard-details" open={editing || undefined}>
+      <summary>Widgets en statistieken</summary>
       <details className="dashboard-index" open={editing || undefined}>
         <summary>Snel naar een widget ({visible.filter((id) => !layout.hidden.includes(id)).length})</summary>
         <nav className="chip-row" aria-label="Dashboard snelnavigatie">
@@ -157,6 +157,7 @@ export default function WidgetDashboard() {
           );
         })}
       </div>
+      </details>}
     </div>
   );
 }
@@ -165,19 +166,8 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
   const habits = habitsToday(data.habits, data.checks, today);
   const activitiesToday = data.activities.filter((activity) => localDateKey(new Date(activity.startedAt)) === today);
   const minutes = activitiesToday.reduce((sum, activity) => sum + activity.durationMinutes, 0);
-  const attention: { text: string; href: string }[] = [];
-  if (data.groei && data.groei.overdueActions > 0) attention.push({ text: `${data.groei.overdueActions} acties zijn over de geplande datum. Bekijk je prioriteiten.`, href: '/groei/acties' });
-  if (habits.total > habits.done) attention.push({ text: `${habits.total - habits.done} dagelijkse gewoontes nog niet afgevinkt.`, href: '/groei/gewoontes' });
-  if (data.maaltijden && data.maaltijden.plannedToday > data.maaltijden.eatenToday) attention.push({ text: `${data.maaltijden.plannedToday - data.maaltijden.eatenToday} geplande maaltijden nog niet als gegeten geregistreerd.`, href: '/voeding/planning' });
   return (
     <>
-      <div className="stack">
-        <p className="item-title">Daily Briefing</p>
-        <p className="item-subtitle">{new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${today}T12:00:00`))}</p>
-        {(!data.groei || !data.maaltijden) && <p className="item-subtitle" role="status">Niet alle bronnen zijn beschikbaar. Het overzicht kan onvolledig zijn.</p>}
-        {attention.length ? <ul>{attention.map((item) => <li key={item.href}><a href={item.href}>{item.text}</a></li>)}</ul> : <p className="item-subtitle">Geen aandachtspunten volgens deze drie controles.</p>}
-        <p className="item-subtitle">Bron: huidige Groei-acties, dagelijkse gewoontes en maaltijdplanning van vandaag. Niet geregistreerd betekent niet dat iets niet is gedaan.</p>
-      </div>
       <div className="widget-row">
         {habits.total > 0 ? <ProgressRing label="Gewoontes vandaag" value={habits.done} max={habits.total} /> : <span className="tile-icon" aria-hidden="true">✦</span>}
         <div>
@@ -186,11 +176,6 @@ function TodayWidget({ data, today }: { data: DashboardData; today: string }) {
         </div>
       </div>
       {habits.open.length > 0 && <p className="item-subtitle">Nog open: {habits.open.slice(0, 3).join(', ')}{habits.open.length > 3 ? ` en ${habits.open.length - 3} meer` : ''}</p>}
-      <div className="list">
-        {data.groei && <div className="list-item"><div><p className="item-title">Acties in Groei</p><p className="item-subtitle">{data.groei.openActions} open in totaal · {data.groei.overdueActions} te laat</p></div><a className="text-button" href="/groei/acties">Bekijk acties</a></div>}
-        {data.maaltijden && <div className="list-item"><div><p className="item-title">Maaltijdplanning vandaag</p><p className="item-subtitle">{data.maaltijden.plannedToday ? `${data.maaltijden.eatenToday} van ${data.maaltijden.plannedToday} geplande maaltijden geregistreerd als gegeten` : 'Geen maaltijden gepland'}</p></div><a className="text-button" href="/voeding/planning">Bekijk planning</a></div>}
-        <div className="list-item"><div><p className="item-title">Training plannen</p><p className="item-subtitle">Bekijk je bestaande sportplanning.</p></div><a className="text-button" href="/sport/planning">Bekijk trainingen</a></div>
-      </div>
       <div className="chip-row">
         <a className="chip" href="/groei/gewoontes">✓ Gewoonte afvinken</a>
         <a className="chip" href="/sport/activiteiten">＋ Activiteit</a>

@@ -5,7 +5,7 @@ import { databaseConfig } from './modules/groei/storage';
 import { validateAction, type Action } from './modules/groei/domain';
 import { installableApps } from './installableApps';
 
-const destinations = [['Doel toevoegen','/groei/doelen?nieuw=1'],['Reflectie schrijven','/lichaam/dagboek/schrijven'],['Training plannen','/sport/planning'],['Boek of cursus','/kennis'],['Recept','/voeding']];
+const destinations = [['Doel toevoegen','/groei/doelen?nieuw=1'],['Reflectie schrijven','/lichaam/dagboek/schrijven'],['Training plannen','/sport/planning'],['Boek of cursus','/kennis'],['Recept toevoegen','/voeding/recepten/nieuw']];
 export function Capture(){
   const ref=useRef<HTMLDialogElement>(null);
   const [value,set]=useState('');

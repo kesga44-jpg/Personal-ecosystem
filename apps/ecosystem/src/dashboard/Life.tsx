@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { databaseConfig } from '../modules/groei/storage';
 import { validateSettings, type GrowthSettings, type LifePreferences } from '../modules/groei/domain';
@@ -22,7 +22,7 @@ async function preferences(day:string, change?:Partial<LifePreferences>) {
   } finally { db.close(); }
 }
 
-export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boolean}) {
+export function Life({data,now,compact,reminders}:{data:DashboardData;now:Date;compact:boolean;reminders:ReactNode}) {
   const day=localDateKey(now);
   const [p,set]=useState<LifePreferences>();
   const [error,warn]=useState('');
@@ -53,7 +53,7 @@ export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boo
   const events=p.insights?timeline(data,day):[];
   const filtered=events.filter(e=>!filter||e.source===filter);
   const stats=compareDays(filtered,day,range);
-  const today=d.candidates.filter(c=>c.score>1&&(!p.suggestions||c!==focus));
+  const today = d.choices.filter(candidate => candidate !== focus && candidate.score > 1 && candidate.href !== '/sport/planning');
   const limited=compact||p.mode==='Druk'||p.mode==='Rust';
   return <div className="pe-life">
     {error&&<p role="alert">{error}</p>}
@@ -64,8 +64,8 @@ export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boo
         <a className="button button-primary" href={focus.href}>Open {focus.source} →</a>
         <details><summary>Waarom deze keuze?</summary>
           <p>Je eigen keuze gaat voor. Daarna tellen deadlines, dagritme en open registraties. Rust verlaagt de prioriteit van sport.</p>
-          <label>Andere focus <select value={p.selection} disabled={saving} onChange={e=>void save({selection:e.target.value,ignored:[]})}>
-            <option value="">Automatisch</option>{d.candidates.map(c=><option key={c.href} value={c.href}>{c.title}</option>)}
+          <label>Andere focus <select value={p.selection} disabled={saving} onChange={e=>void save({selection:e.target.value})}>
+            <option value="">Automatisch</option>{d.choices.map(c=><option key={c.href} value={c.href}>{c.title}</option>)}
           </select></label>
           <button disabled={saving} onClick={()=>void save({ignored:[...p.ignored,focus.href],selection:''})}>Vandaag overslaan</button>
         </details>
@@ -83,7 +83,24 @@ export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boo
     </section>
     {!compact&&<section><h2>Vandaag</h2>
       {today.slice(0,limited?1:4).map(c=><a className="pe-row" key={c.href} href={c.href}>{c.source} · {c.reason}</a>)}
-      {!today.length&&<p>Geen andere dagacties gevonden.</p>}
+      {d.pendingSessions.slice(0, limited ? 1 : 4).map(session => (
+        <a className="pe-row" key={session.id} href="/sport/planning">{session.title} · {session.minutes} min gepland</a>
+      ))}
+      {!today.length && !d.pendingSessions.length && <p>Geen andere dagacties gevonden.</p>}
+      <div className="chip-row">
+        <a className="chip" href="/groei/acties">Bekijk acties</a>
+        <a className="chip" href="/groei/gewoontes">Gewoontes</a>
+        <a className="chip" href="/voeding/planning">Maaltijdplanning</a>
+      </div>
+      {(plan?.plans.some(session => session.date > day) ?? false) && (
+        <details><summary>Geplande trainingen komende week</summary>
+          {plan?.plans.filter(session => session.date > day)
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map(session => <a className="pe-row" key={session.id} href="/sport/planning">
+              {session.date.slice(8)}-{session.date.slice(5, 7)} · {session.title} · {session.minutes} min
+            </a>)}
+        </details>
+      )}
       <details open={p.mode==='Review'||undefined}><summary>{reviews[index]} · {enabled.filter(i=>checked.includes(String(i))).length}/{enabled.length}</summary>
         <select aria-label="Routine" value={index} onChange={e=>select(Number(e.target.value))}>{reviews.map((v,i)=><option key={v} value={i}>{v}</option>)}</select>
         <p>Vanaf {key.slice(0,10)} · vink aan wat je hebt bekeken.</p>
@@ -107,7 +124,7 @@ export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boo
     </section>}
     {!limited&&<>
       <section><h2>Jouw keuze</h2>
-        {plan?.inbox.map((id,i)=><a className="pe-row" key={id} href={'/groei/acties?bewerk='+encodeURIComponent(id)}>Inbox · actie {i+1} verwerken</a>)}
+        {plan?.inbox.map(item => <a className="pe-row" key={item.id} href={'/groei/acties?bewerk='+encodeURIComponent(item.id)}>Inbox · {item.title}</a>)}
         {!!data.financien?.budgetsOver&&<a className="pe-row" href="/financien">Budgetten controleren</a>}
         {!!plan?.upcoming&&<a className="pe-row" href="/groei/doelen">{plan.upcoming} actieve doelen met streefdatum tot en met volgende week</a>}
         {!plan?.inbox.length&&!data.financien?.budgetsOver&&!plan?.upcoming&&<p>Geen open keuzes gevonden.</p>}
@@ -118,7 +135,8 @@ export function Life({data,now,compact}:{data:DashboardData;now:Date;compact:boo
         <a className="pe-row" href="/quest">Challenges en beloningen →</a>
       </section>
       <section><h2>Aandacht</h2>
-        {!!plan?.stale&&<a className="pe-row" href="/groei/doelen">{plan.stale} actieve doelen minstens 14 dagen ongewijzigd</a>}
+        {reminders}
+        {!!plan?.stale&&<a className="pe-row" href="/groei/doelen">{plan.stale} actieve doelen minstens 14 dagen zonder wijziging of afgeronde actie</a>}
         {!!p.minutes&&d.minutes>p.minutes&&<a className="pe-row" href="/sport/planning">Trainingen vragen {d.minutes-p.minutes} min meer dan beschikbaar</a>}
         {!plan?.stale&&(!p.minutes||d.minutes<=p.minutes)&&<p>Geen extra signalen uit doelen of trainingstijd.</p>}
       </section>

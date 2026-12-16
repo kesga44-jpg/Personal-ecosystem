@@ -210,6 +210,7 @@ test('A7: annuleren laat data intact; bevestigde overdracht gebruikt Groei na he
 
 test('dashboardwidget opent Sport in hetzelfde tabblad', async ({ page }) => {
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const link = page.locator('a.app-tile[href="/sport/"]');
   await expect(link).toHaveAttribute('href', '/sport/');
   await expect(link).not.toHaveAttribute('target', '_blank');
@@ -219,6 +220,7 @@ test('dashboardwidget opent Sport in hetzelfde tabblad', async ({ page }) => {
 
 test('dashboard toont een tegel per zelfstandige app, elk in de eigen scope', async ({ page }) => {
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const tiles = page.locator('a.app-tile');
   await expect(tiles).toHaveCount(9);
   const hrefs = await tiles.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
@@ -250,6 +252,7 @@ test('widgetdashboard toont samenvattingen uit Sport en SIDEQUEST', async ({ pag
   await expect(page.getByText('35 min').first()).toBeVisible();
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const sportWidget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Beweging deze week' }) });
   await expect(sportWidget.locator('.widget-stat')).toContainText('35');
   await expect(sportWidget.getByRole('img', { name: /Beweegminuten per dag/ })).toBeVisible();
@@ -296,6 +299,7 @@ test('dashboard: blokken voor Groei, Kennis, Financiën en maaltijdplanning tone
   await expect(page.getByRole('link', { name: 'Geheim doel' })).toBeVisible();
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const block = (name: string) => page.locator('.widget').filter({ has: page.getByRole('heading', { name, exact: true }) });
   await expect(block('Financiën').locator('.widget-stat')).toContainText(/€\s?1\.000,00/);
   await expect(block('Financiën')).toContainText('Binnen budget');
@@ -310,6 +314,7 @@ test('dashboard: blokken voor Groei, Kennis, Financiën en maaltijdplanning tone
   await block('Financiën').getByRole('button', { name: 'Verbergen' }).click();
   await page.getByRole('button', { name: 'Klaar' }).click();
   await page.reload();
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Financiën', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Groei', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -326,6 +331,7 @@ test('weerwidget gebruikt Open-Meteo met afgeronde locatie', async ({ page }) =>
     return route.fulfill({ json: { current: { temperature_2m: 12.3, weather_code: 2, wind_speed_10m: 14 }, daily: { temperature_2m_max: [14], temperature_2m_min: [6], precipitation_probability_max: [10] } } });
   });
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const weather = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Weer' }) });
   await weather.getByLabel('Plaats voor het weer').fill('Utrecht');
   await weather.getByRole('button', { name: 'Zoeken' }).click();
@@ -364,6 +370,7 @@ test('Lichaam: meting invoeren, fout tonen, trend zien en dashboard ziet alleen 
   await expect(page.getByLabel('Gewicht (kg)')).toHaveValue('81,5');
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const widget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Lichaam' }) });
   await expect(widget).toContainText('✓ Vandaag ingevuld');
   await expect(widget).not.toContainText('81');
@@ -415,6 +422,7 @@ test('Dagboek: stemming verplicht, notitie opslaan, zoeken en dashboard ziet all
   await expect(page.getByRole('button', { name: 'sport', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const widget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Dagboek' }) });
   await expect(widget).toContainText('✓ Vandaag geschreven');
   await expect(widget).not.toContainText('fietstocht');
@@ -894,6 +902,7 @@ test('Voeding: zoeken via de eigen route, hoeveelheid kiezen en dashboard ziet a
   await expect(page.getByRole('button', { name: 'Volle yoghurt' })).toBeVisible();
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const widget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Voeding' }) });
   await expect(widget).toContainText('✓ Vandaag geregistreerd');
   await expect(widget).not.toContainText('yoghurt');
@@ -1268,6 +1277,7 @@ test('Kracht: schema met Darebee-link, training met sets, record en dashboard zi
   await expect(page.getByRole('img', { name: 'Voortgang Squat' })).toBeVisible();
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const widget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Kracht' }) });
   await expect(widget).toContainText('2 trainingen deze week');
   await expect(widget).not.toContainText('Squat');
@@ -1376,6 +1386,7 @@ test('Duur: FIT, TCX en GPX importeren, dubbel herkennen, route met kaart en das
   await expect(page.getByLabel('Tijd per hartslagzone')).toContainText('Zone 3 · tempo');
 
   await page.goto(base);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const widget = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Duur' }) });
   await expect(widget).toContainText('3 trainingen deze week');
   await expect(widget).not.toContainText('♥');
@@ -1694,6 +1705,7 @@ test('een SIDEQUEST-back-up van schema 1 (oud adres) is nog te herstellen', asyn
 test('dashboard: weekreview toont vorige week (ma–zo) met verschil t.o.v. de week ervoor', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${base}/`);
+  await page.getByText('Widgets en statistieken', { exact: true }).click();
   const review = page.locator('.widget').filter({ has: page.getByRole('heading', { name: 'Vorige week' }) });
   await expect(review.getByText(/t\/m .*vergeleken met de week ervoor\./)).toBeVisible();
   await expect(review.getByRole('row', { name: /Trainingen/ })).toContainText('gelijk');
