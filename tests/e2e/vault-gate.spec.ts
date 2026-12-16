@@ -69,7 +69,9 @@ test('de kluis vergrendelt na de ingestelde inactiviteit (5–60 minuten)', asyn
   await page.clock.install();
   await createVault(page);
   const select = page.getByLabel('Automatisch vergrendelen na');
-  await expect(select).toHaveValue('15');
+  await expect(select).toHaveValue('0');
+  await page.clock.fastForward('30:00');
+  await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible();
   await select.selectOption('5');
   await page.clock.fastForward('04:30');
   await expect(page.getByRole('region', { name: 'Kluis' })).toBeVisible();

@@ -270,6 +270,23 @@ export function addDays(date: string, days: number): string {
 }
 
 /** Stand van de 30-dagenmeting: nog niet gestart, loopt (dagen over) of klaar om te meten. */
+/** Voorstel voor een herhaalmoment op basis van voltooiing of de laatste leeractiviteit. */
+export function dueSourceReviews(sources: readonly Source[], log: readonly LearningLog[], today: string) {
+  const lastActivity = new Map<string, string>();
+  for (const entry of log) {
+    if (entry.sourceId && entry.date <= today && entry.date > (lastActivity.get(entry.sourceId) ?? '')) {
+      lastActivity.set(entry.sourceId, entry.date);
+    }
+  }
+  return sources.flatMap(source => {
+    const completed = source.finishedAt?.slice(0, 10);
+    if (source.status !== 'afgerond' || !completed || !isDateKey(completed)) return [];
+    const recent = lastActivity.get(source.id);
+    const due = addDays(recent && recent > completed ? recent : completed, 30);
+    return due <= today ? [{ source, due }] : [];
+  }).sort((a, b) => a.due.localeCompare(b.due) || a.source.title.localeCompare(b.source.title, 'nl'));
+}
+
 export function measureState(program: StudyProgram, today: string): { state: 'niet gestart' } | { state: 'loopt'; daysLeft: number; due: string } | { state: 'meten'; due: string } {
   if (!program.measureStart) return { state: 'niet gestart' };
   const due = addDays(program.measureStart, MEASURE_DAYS);

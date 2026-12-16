@@ -31,4 +31,21 @@ test('Financiën verdeelt gekwalificeerd inkomen in centen en houdt de prognose 
   await card.getByText('Verwacht inkomen deze maand', { exact: false }).click();
   await expect(card.getByText('€ 600,00')).toBeVisible();
   await expect(card.getByText('€ 200,00')).toBeVisible();
+
+  await page.goto(`${base}/spaarpotten`);
+  await page.getByLabel('Naam', { exact: true }).fill('Buffer');
+  await page.getByLabel('Doelbedrag (€)').fill('1000');
+  await page.getByRole('button', { name: 'Spaarpot opslaan' }).click();
+  await expect(page.getByText('Buffer', { exact: true })).toBeVisible();
+
+  await page.goto(`${base}/instellingen`);
+  await page.getByRole('combobox', { name: 'Koppelen aan spaarpot' }).nth(1).selectOption({ label: 'Buffer' });
+  await page.getByRole('button', { name: 'Verdeelsleutel opslaan' }).click();
+  await expect(page.getByRole('heading', { name: 'Opgeslagen verdeelsleutels' })).toBeVisible();
+
+  await page.goto(`${base}/spaarpotten`);
+  const pot = page.locator('.list-item').filter({ hasText: 'Buffer' });
+  await expect(pot).toContainText('€ 0,00 van € 1.000,00');
+  await expect(pot).toContainText('Bijdrage volgens je verdeelsleutel deze maand · € 75,00');
+  await expect(pot).toContainText('Bijdrage uit verwacht netto-inkomen · € 20,00');
 });
