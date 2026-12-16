@@ -39,7 +39,7 @@ const lockedValues = {
   set: () => { throw new Error('De kluis is vergrendeld.'); }
 };
 
-const INACTIVITY_CHOICES = [5, 10, 15, 30, 45, 60].filter((minutes) => minutes >= MIN_INACTIVITY_TIMEOUT_MINUTES && minutes <= MAX_INACTIVITY_TIMEOUT_MINUTES);
+const INACTIVITY_CHOICES = [0, 5, 10, 15, 30, 45, 60].filter((minutes) => minutes === 0 || (minutes >= MIN_INACTIVITY_TIMEOUT_MINUTES && minutes <= MAX_INACTIVITY_TIMEOUT_MINUTES));
 
 function message(cause: unknown): string {
   if (cause instanceof Error && cause.name === 'OperationError') return 'Dit wachtwoord of deze herstelcode klopt niet.';
@@ -253,7 +253,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
               const minutes = Number(event.target.value);
               session.setInactivityTimeout(minutes);
               saveInactivityMinutes(minutes);
-            }}>{INACTIVITY_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes} min</option>)}</select></label>
+            }}>{INACTIVITY_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes === 0 ? 'Nooit' : `${minutes} min`}</option>)}</select></label>
             <Button disabled={busy} onClick={() => void lock()}>Vergrendelen</Button>
             <Button disabled={busy} onClick={() => void run(async () => {
               await session.lock('manual');
@@ -273,7 +273,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
                 saveInactivityMinutes(minutes);
               }}
             >
-              {INACTIVITY_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+              {INACTIVITY_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? 'Nooit' : `${minutes} min`}</option>)}
             </select>
           </label>
           <Button variant="secondary" type="button" onClick={() => setShowAccount((value) => !value)}>{showAccount ? 'Kluisbeheer sluiten' : 'Kluis beheren'}</Button>
