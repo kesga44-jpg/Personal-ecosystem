@@ -92,7 +92,7 @@ describe('VaultGate', () => {
     fireEvent.change(screen.getByLabelText('Herhaal nieuw kluiswachtwoord'), { target: { value: 'nieuw-synthetisch-ww-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Wachtwoord wijzigen' }));
     await screen.findByText(/Kluiswachtwoord gewijzigd/, undefined, { timeout: 30_000 });
-    expect((screen.getByRole('button', { name: 'Afmelden (nog niet beschikbaar)' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Afmelden/ })).toBeNull();
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Vergrendelen' })); });
     fireEvent.change(await screen.findByLabelText('Kluiswachtwoord'), { target: { value: password } });
