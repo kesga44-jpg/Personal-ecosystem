@@ -1,4 +1,4 @@
-import { historicalIncomeReport } from './incomeAllocation';
+import { historicalIncomeReport, type IncomeRuleVersion } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -97,6 +97,7 @@ const SECTION_LABEL: Record<ManualSectionId, string> = {
 const FREQ_LABEL: Record<Frequency, string> = { maand: 'per maand', kwartaal: 'per kwartaal', jaar: 'per jaar' };
 
 interface Data {
+  incomeRules: IncomeRuleVersion[];
   transactions: Transaction[];
   categories: Category[];
   sources: IncomeSource[];
@@ -109,7 +110,7 @@ interface Data {
   notes: PlanNote[];
 }
 
-const empty: Data = { transactions: [], categories: [], sources: [], budgets: [], pots: [], manual: [], budgetScenarios: [], plans: [], scenarios: [], notes: [] };
+const empty: Data = { incomeRules: [], transactions: [], categories: [], sources: [], budgets: [], pots: [], manual: [], budgetScenarios: [], plans: [], scenarios: [], notes: [] };
 
 type Run = (action: (db: LocalDatabase) => Promise<void>) => Promise<boolean>;
 
@@ -152,7 +153,7 @@ function FinancienRoutes({ links }: { links: ModuleLink[] }) {
   const [error, setError] = useState('');
 
   async function refresh(db: LocalDatabase) {
-    const [transactions, categories, sources, budgets, pots, manual, budgetScenarios, plans, scenarios, notes] = await Promise.all([
+    const [transactions, categories, sources, budgets, pots, manual, budgetScenarios, plans, scenarios, notes, incomeRules] = await Promise.all([
       db.list<Transaction>('transactions'),
       db.list<Category>('categories'),
       db.list<IncomeSource>('incomeSources'),
@@ -162,10 +163,12 @@ function FinancienRoutes({ links }: { links: ModuleLink[] }) {
       db.list<BudgetScenario>('budgetScenarios'),
       db.list<InvestmentPlan>('investmentPlans'),
       db.list<InvestmentScenario>('investmentScenarios'),
-      db.list<PlanNote>('planNotes')
+      db.list<PlanNote>('planNotes'),
+      db.list<IncomeRuleVersion & { id: string }>('incomeRules')
     ]);
     const byName = <T extends { name: string }>(list: T[]) => list.sort((a, b) => a.name.localeCompare(b.name, 'nl-NL'));
     setData({
+      incomeRules,
       transactions,
       categories: byName(categories),
       sources: byName(sources),
@@ -259,7 +262,7 @@ function OverviewPage({ data }: { data: Data }) {
   const month = monthOf(today);
   const monthly = inMonth(data.transactions, month);
   const t = totals(monthly);
-  const allocation = historicalIncomeReport(monthly, []);
+  const allocation = historicalIncomeReport(monthly, data.incomeRules);
   const report = budgetReport(data.transactions, data.budgets, data.categories, month);
   const over = report.filter((row) => row.spentCents > row.budgetCents);
   const pots = data.pots.filter((pot) => !pot.archived);
