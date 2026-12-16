@@ -21,7 +21,7 @@ export interface VaultSessionOptions {
 }
 
 function assertInactivityTimeout(minutes: number): void {
-  if (!Number.isInteger(minutes) || minutes < MIN_INACTIVITY_TIMEOUT_MINUTES || minutes > MAX_INACTIVITY_TIMEOUT_MINUTES) {
+  if (minutes !== 0 && (!Number.isInteger(minutes) || minutes < MIN_INACTIVITY_TIMEOUT_MINUTES || minutes > MAX_INACTIVITY_TIMEOUT_MINUTES)) {
     throw new Error(`De automatische vergrendeling moet tussen ${MIN_INACTIVITY_TIMEOUT_MINUTES} en ${MAX_INACTIVITY_TIMEOUT_MINUTES} minuten staan.`);
   }
 }
@@ -233,6 +233,7 @@ export class VaultSession {
 
   #scheduleLock(): void {
     this.#clearTimer();
+    if (this.#inactivityTimeoutMinutes === 0) return;
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
       void this.lock('inactivity').catch((cause: unknown) => {
