@@ -2,6 +2,7 @@
   "name": "pe-hub",
   "compatibility_date": "2026-11-15",
   "preview_urls": false,
+  "previews": {},
   "observability": {
     "enabled": true,
     "redact_query_string": true,
