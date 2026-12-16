@@ -11,6 +11,9 @@ export const DEFAULT_INCOME_POTS: readonly IncomePotRule[] = [
 
 export function allocateIncome(amountCents: number, rules: readonly IncomePotRule[] = DEFAULT_INCOME_POTS) {
   if (!Number.isSafeInteger(amountCents) || amountCents < 0 || amountCents > MAX_CENTS) throw new Error('Ongeldig inkomen.');
+  if (!Array.isArray(rules) || rules.some(rule => !rule || typeof rule.name !== 'string' || rule.name.length > 200)) {
+    throw new Error('Ongeldige verdeelpotjes.');
+  }
   const names = rules.map(rule => rule.name.trim().toLocaleLowerCase('nl-NL'));
   if (!rules.length || names.some(name => !name) || new Set(names).size !== names.length ||
       rules.some(rule => !Number.isInteger(rule.percent) || rule.percent < 0 || rule.percent > 100) ||
@@ -22,21 +25,6 @@ export function allocateIncome(amountCents: number, rules: readonly IncomePotRul
   const ranked = [...parts].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
   for (let i = 0; i < remaining; i++) ranked[i]!.cents++;
   return { jointCents, personalCents, pots: parts.map(({ name, percent, cents }) => ({ name, percent, cents })) };
-}
-
-/** Derived planning amounts only: never create transfers or count withdrawals as income. */
-export function incomeAllocationReport(transactions: readonly Transaction[], rules: readonly IncomePotRule[] = DEFAULT_INCOME_POTS) {
-  const report = allocateIncome(0, rules);
-  let incomeCents = 0;
-  for (const transaction of transactions) {
-    if (transaction.kind !== 'actual' || transaction.direction !== 'in' || transaction.potId !== null) continue;
-    const allocation = allocateIncome(transaction.amountCents, rules);
-    incomeCents += transaction.amountCents;
-    report.jointCents += allocation.jointCents;
-    report.personalCents += allocation.personalCents;
-    allocation.pots.forEach((pot, index) => { report.pots[index]!.cents += pot.cents; });
-  }
-  return { incomeCents, ...report };
 }
 
 export interface IncomeRuleVersion {
@@ -51,18 +39,26 @@ export function rulesForDate(date: string, versions: readonly IncomeRuleVersion[
 }
 
 export function validateRuleVersion(version: IncomeRuleVersion): void {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(version.validFrom) ||
+  if (typeof version.validFrom !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(version.validFrom) ||
       !Number.isFinite(Date.parse(version.validFrom)) ||
       new Date(version.validFrom).toISOString().slice(0, 10) !== version.validFrom) throw new Error('Ongeldige ingangsdatum.');
   allocateIncome(0, version.rules);
 }
 
-/** A month may contain multiple rule versions; aggregate by pot name, not array index. */
-export function historicalIncomeReport(transactions: readonly Transaction[], versions: readonly IncomeRuleVersion[]) {
+export function isUnclassifiedIncome(transaction: Transaction): boolean {
+  return transaction.direction === 'in' && transaction.potId === null && transaction.incomeAllocationKind == null;
+}
+
+/** Berekent de verdeling per boeking. Bundelt potjes met dezelfde naam over meerdere regelversies. */
+export function historicalIncomeReport(
+  transactions: readonly Transaction[],
+  versions: readonly IncomeRuleVersion[],
+  kind: Transaction['kind'] = 'actual'
+) {
   let incomeCents = 0, jointCents = 0, personalCents = 0;
   const pots = new Map<string, { name: string; cents: number }>();
   for (const transaction of transactions) {
-    if (transaction.kind !== 'actual' || transaction.direction !== 'in' || transaction.potId !== null) continue;
+    if (transaction.kind !== kind || transaction.direction !== 'in' || transaction.potId !== null || transaction.incomeAllocationKind !== 'netto') continue;
     const allocation = allocateIncome(transaction.amountCents, rulesForDate(transaction.date, versions));
     incomeCents += transaction.amountCents;
     jointCents += allocation.jointCents;

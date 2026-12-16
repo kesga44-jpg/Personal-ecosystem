@@ -730,14 +730,14 @@ function ActionEditor({ data, run, action, repeat, goalId, insightId, onDone }: 
 
 function ActionsPage({ data, run }: { data: Data; run: Run }) {
   const [params, setParams] = useSearchParams();
-  const [filter, setFilter] = useState<'open' | 'klaar' | 'alle'>('open');
+  const [filter, setFilter] = useState<'open' | 'klaar' | 'alle' | 'inbox'>(() => params.get('filter') === 'inbox' ? 'inbox' : 'open');
   const [query, setQuery] = useState('');
   const today = todayKey();
   const editing = data.actions.find((action) => action.id === params.get('bewerk'));
   const repeat = !editing ? data.actions.find((action) => action.id === params.get('herhaal') && action.status === 'klaar') : undefined;
   const needle = query.trim().toLocaleLowerCase('nl-NL');
   const list = sortActions(
-    data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar')).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
+    data.actions.filter((action) => (filter === 'alle' ? true : filter === 'klaar' ? action.status === 'klaar' : action.status !== 'klaar' && (filter !== 'inbox' || action.inbox))).filter((action) => !needle || `${action.title} ${action.notes}`.toLocaleLowerCase('nl-NL').includes(needle)),
     today
   );
 
@@ -758,6 +758,7 @@ function ActionsPage({ data, run }: { data: Data; run: Run }) {
           <Field label="Tonen">
             <select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
               <option value="open">Open</option>
+              <option value="inbox">Inbox</option>
               <option value="klaar">Afgerond</option>
               <option value="alle">Alle</option>
             </select>
@@ -1319,14 +1320,14 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
         </form>
       </Card>
       <Card title="10/10-regel">
-        <p className="item-subtitle">10 % van je inkomen voor anderen helpen, 10 % voor persoonlijke ontwikkeling. Het inkomen komt uit Financiën: de werkelijke inkomsten van die maand, zonder opnames uit spaarpotten.</p>
+        <p className="item-subtitle">Gebruik het persoonlijke deel (25%) van je verdeelbare netto-inkomen als basis voor je 10/10-evaluatie. In Financiën beheer je de geplande verdeling over je potjes.</p>
         <form className="stack" noValidate onSubmit={(event) => void saveMonth(event)}>
           <div className="form-grid">
             <Field label="Maand">
               <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
             </Field>
             <div>
-              <p className="item-title">Inkomen uit Financiën</p>
+              <p className="item-title">Persoonlijk netto-inkomen uit Financiën</p>
               <p className="item-subtitle" role="status">
                 {incomeError ? 'Inkomen niet beschikbaar.' : incomeByMonth === null
                   ? 'Laden…'
@@ -1334,9 +1335,9 @@ function SystemPage({ data, run }: { data: Data; run: Run }) {
                     ? formatEuros(income.cents)
                     : income.source === 'handmatig'
                       ? `Geen inkomsten in Financiën; eerder zelf ingevuld: ${formatEuros(income.cents)}`
-                      : 'Geen werkelijke inkomsten in Financiën voor deze maand.'}
+                      : 'Geen geclassificeerd netto-inkomen in Financiën voor deze maand.'}
               </p>
-              <a className="text-button" href={`/financien/transacties?nieuw=1&maand=${encodeURIComponent(month)}`}>Inkomsten boeken in Financiën</a>
+              <a className="text-button" href={`/financien/transacties?nieuw=1&soort=inkomen&maand=${encodeURIComponent(month)}`}>Inkomsten boeken in Financiën</a>
             </div>
             <Field label="Anderen helpen (€)">
               <input inputMode="decimal" value={others} onChange={(event) => setOthers(event.target.value)} />

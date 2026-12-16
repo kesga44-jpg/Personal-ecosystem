@@ -5,7 +5,20 @@ import { databaseConfig } from './modules/groei/storage';
 import { validateAction, type Action } from './modules/groei/domain';
 import { installableApps } from './installableApps';
 
-const destinations = [['Doel toevoegen','/groei/doelen?nieuw=1'],['Reflectie schrijven','/lichaam/dagboek/schrijven'],['Training plannen','/sport/planning'],['Boek of cursus','/kennis'],['Recept toevoegen','/voeding/recepten/nieuw']];
+const destinations = [
+  ['Doel toevoegen', '/groei/doelen?nieuw=1'],
+  ['Boek of cursus toevoegen', '/kennis/bibliotheek?nieuw=1'],
+  ['Leerpunt toevoegen', '/kennis/inzichten?nieuw=1'],
+  ['Inkomen registreren', '/financien/transacties?nieuw=1&soort=inkomen'],
+  ['Recept toevoegen', '/voeding/recepten/nieuw'],
+  ['Maaltijd registreren', '/voeding/toevoegen'],
+  ['Training plannen', '/sport/planning'],
+  ['Krachttraining registreren', '/kracht/training'],
+  ['Duurtraining registreren', '/duur/toevoegen'],
+  ['Quest bekijken of toevoegen', '/quest/quests'],
+  ['Lichaamscheck-in', '/lichaam/invoeren'],
+  ['Reflectie schrijven', '/lichaam/dagboek/schrijven']
+] as const;
 export function Capture(){
   const ref=useRef<HTMLDialogElement>(null);
   const [value,set]=useState('');
@@ -14,18 +27,20 @@ export function Capture(){
   const [result,show]=useState('');
   const [error,warn]=useState('');
   const [saving,busy]=useState(false);
+  const inFlight = useRef(false);
   useEffect(()=>{
     function key(e:KeyboardEvent){
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
         e.preventDefault();
-        ref.current?.showModal();
+        if (!ref.current?.open) ref.current?.showModal();
       }
     }
     window.addEventListener('keydown',key);
     return ()=>window.removeEventListener('keydown',key);
   },[]);
   async function submit(){
-    if(!value.trim()||saving)return;
+    if(!value.trim()||inFlight.current)return;
+    inFlight.current = true;
     warn('');busy(true);
     try {
       const now=new Date().toISOString();
@@ -36,7 +51,7 @@ export function Capture(){
       set('');show(action.id);
       window.dispatchEvent(new Event('pe-captured'));
     } catch { warn('Opslaan mislukt. Je invoer staat nog in dit venster.'); }
-    finally { busy(false); }
+    finally { inFlight.current = false; busy(false); }
   }
   return <div className="pe-capture">
     <button type="button" onClick={()=>ref.current?.showModal()}>＋ Vastleggen</button>

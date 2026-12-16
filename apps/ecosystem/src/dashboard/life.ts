@@ -6,7 +6,7 @@ import { shiftDate, weekStart, type LifePreferences } from '../modules/groei/dom
 export const reviews = ['Dagstart','Dagafsluiting','Weekreview','Maandreview','Kwartaalreview','Jaarreview'];
 export const steps = [
   ['Focus bepalen','/groei/acties'],['Energie bekijken','/lichaam'],['Gewoontes','/groei/gewoontes'],
-  ['Bewegen','/sport/planning'],['Reflectie','/lichaam/dagboek'],['Inbox verwerken','/groei/acties'],
+  ['Bewegen','/sport/planning'],['Reflectie','/lichaam/dagboek'],['Inbox verwerken','/groei/acties?filter=inbox'],
   ['Doelen en projecten','/groei/doelen'],['Leren','/kennis'],['Voeding','/voeding'],
   ['Financiën','/financien'],['Visie','/groei/visie'],['Prioriteiten vastleggen','/groei/evaluaties']
 ] as const;
@@ -55,11 +55,16 @@ export function daily(data:DashboardData, now:Date, prefs:LifePreferences) {
     add(100, 'Bekijk verlopen acties', data.groei.overdueActions + ' voorbij de streefdatum', '/groei/acties', 'Groei');
   }
   const nextSession = pendingSessions[0];
-  if (nextSession) add(prefs.mode === 'Rust' ? 25 : 85, nextSession.title, nextSession.minutes + ' min gepland voor vandaag', '/sport/planning', 'Sport');
+  if (nextSession) add(prefs.mode === 'Rust' ? 25 : 85, nextSession.title, nextSession.minutes + ' min gepland voor vandaag', '/sport/planning#plan-' + encodeURIComponent(nextSession.id), 'Sport');
   if(data.groei?.habitsOpenToday) add(morning?88:69,'Kies een gewoonte',data.groei.habitsOpenToday+' dagelijkse gewoontes open','/groei/gewoontes','Groei');
   if(data.maaltijden && data.maaltijden.plannedToday>data.maaltijden.eatenToday) add(65,'Bekijk je maaltijdplan','Er staan nog geplande maaltijden open','/voeding/planning','Voeding');
-  if(evening && !data.dagboekDates.some(d=>d.date===day)) add(90,'Sluit je dag af','Vandaag nog geen reflectie','/lichaam/dagboek','Dagboek');
-  if(data.kennis?.inProgress && !data.kennis.minutesThisWeek) add(50,'Plan een leermoment','Deze week nog geen minuten bij lopende bronnen','/kennis','Kennis');
+  if(evening && !data.dagboekDates.some(d=>d.date===day)) add(90,'Sluit je dag af','Vandaag nog geen reflectie','/lichaam/dagboek/schrijven','Dagboek');
+  if(data.kennis?.inProgress && !data.kennis.minutesThisWeek) add(50,'Plan een leermoment','Deze week nog geen minuten bij lopende bronnen','/kennis/logboek','Kennis');
+  const inboxItem = plan?.inbox[0];
+  if (inboxItem && plan) {
+    add(45, 'Verwerk je inbox', plan.inbox.length + ' acties wachten op uitwerking',
+      '/groei/acties?filter=inbox&bewerk=' + encodeURIComponent(inboxItem.id), 'Groei');
+  }
   if(!action && data.groei?.openActions && !candidates.some(c=>c.href==='/groei/acties')) add(55,'Kies je volgende actie',data.groei.openActions+' open acties','/groei/acties','Groei');
   if(review>=2 || prefs.mode==='Review') add(prefs.mode==='Review'?110:60,'Bekijk je doelen',reviews[review]+' volgens je ritme','/groei/evaluaties','Groei');
   if(!candidates.length) add(1,'Bepaal je focus','Er is geen urgente actie gevonden','/groei/doelen','Groei');

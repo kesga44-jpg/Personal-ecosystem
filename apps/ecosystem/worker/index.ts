@@ -6,7 +6,7 @@
  * houdt alleen ID en naam over en bewaart die compacte lijst een week in de cache. Licentie en auteur van
  * één oefening komen pas bij kiezen uit exerciseinfo (ook een week in de cache).
  * Wat er doorgaat: alleen een barcode of zoekterm. Geen gebruikers-ID, geen cookies, geen innamegegevens.
- * Er wordt niets gelogd of opgeslagen behalve een gedeelde cache van openbare productgegevens.
+ * Alleen routegroep en HTTP-status van upstreamfouten worden gelogd. De cache bevat openbare productgegevens.
  */
 import { cleanQuery, isBarcode, parseOffProduct, parseOffSearch, type ProductResponse, type SearchResponse } from '../src/modules/voeding/product';
 import { WGER_LANGUAGE, buildCatalog, parseExerciseInfo, searchCatalog, translationsFromText, type WgerDetailResponse, type WgerSearchItem, type WgerSearchResponse } from '../src/modules/kracht/wger';
@@ -185,9 +185,14 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      if (url.pathname.startsWith('/api/voeding/')) return handleFoodApi(request, env);
-      if (url.pathname.startsWith('/api/kracht/')) return handleStrengthApi(request, env);
-      return problem(404, 'Onbekende route.');
+      const route = url.pathname.startsWith('/api/voeding/') ? 'voeding'
+        : url.pathname.startsWith('/api/kracht/') ? 'kracht' : null;
+      if (!route) return problem(404, 'Onbekende route.');
+      const response = await (route === 'voeding' ? handleFoodApi(request, env) : handleStrengthApi(request, env));
+      if (response.status >= 500 || response.status === 429) {
+        console.warn('Externe catalogus tijdelijk niet beschikbaar', { route, status: response.status });
+      }
+      return response;
     }
     return env.ASSETS.fetch(request);
   }

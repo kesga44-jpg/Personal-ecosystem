@@ -2,6 +2,12 @@
   "name": "pe-hub",
   "compatibility_date": "2026-11-15",
   "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
   // Worker alleen voor /api/* (doorgeefroute Open Food Facts); al het andere zijn statische bestanden.
   "main": "worker/index.ts",
   "assets": {

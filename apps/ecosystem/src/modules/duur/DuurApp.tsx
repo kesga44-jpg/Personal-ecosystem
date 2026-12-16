@@ -157,8 +157,8 @@ function DuurRoutes({ links }: { links: ModuleLink[] }) {
                 onSave={(items) =>
                   run(async (db) => {
                     for (const item of items) {
-                      await db.put('workouts', item.workout);
                       if (item.track) await db.put('tracks', item.track);
+                      await db.put('workouts', item.workout);
                     }
                   })
                 }
@@ -319,6 +319,17 @@ interface Pending {
   parsed: ParsedActivity;
   sport: Sport;
   duplicate: boolean;
+  includePossibleDuplicate?: boolean;
+  summary: ReturnType<typeof summarize>;
+}
+
+function matchesImport(item: Pending, other: Pick<Workout, 'startedAt' | 'durationSec' | 'distanceM' | 'sport'>): boolean {
+  const { durationSec, distanceM } = item.summary;
+  return item.sport === other.sport &&
+    Math.abs(Date.parse(item.parsed.startedAt) - Date.parse(other.startedAt)) <= 30_000 &&
+    Math.abs(durationSec - other.durationSec) <= Math.max(15, durationSec * 0.02) &&
+    (distanceM === null || other.distanceM === null ||
+      Math.abs(distanceM - other.distanceM) <= Math.max(50, distanceM * 0.02));
 }
 
 function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: string; onSave: (items: { workout: Workout; track: Track | null }[]) => Promise<boolean> }) {
@@ -327,6 +338,20 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const known = useMemo(() => new Set(workouts.map((workout) => workout.fingerprint).filter(Boolean)), [workouts]);
+
+  const candidates = useMemo(() => {
+    const accepted: Pending[] = [];
+    return pending.map(item => {
+      const duplicate = item.duplicate || known.has(item.fingerprint);
+      const possible = !duplicate && (
+        workouts.some(workout => matchesImport(item, workout)) ||
+        accepted.some(other => matchesImport(item, { ...other.summary, sport: other.sport, startedAt: other.parsed.startedAt }))
+      );
+      const include = !duplicate && (!possible || item.includePossibleDuplicate);
+      if (include) accepted.push(item);
+      return { item, duplicate, possible, include };
+    });
+  }, [known, pending, workouts]);
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
@@ -342,7 +367,7 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
       try {
         const { parsed, source, fingerprint } = await readActivityFile(file);
         const duplicate = known.has(fingerprint) || next.some((item) => item.fingerprint === fingerprint);
-        next.push({ key: newId(), fileName: file.name, source, fingerprint, parsed, sport: parsed.sport, duplicate });
+        next.push({ key: newId(), fileName: file.name, source, fingerprint, parsed, sport: parsed.sport, duplicate, summary: summarize(parsed) });
       } catch (cause) {
         errors.push(`${file.name}: ${message(cause, 'kon niet worden gelezen.')}`);
       }
@@ -354,9 +379,9 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
 
   async function save() {
     if (busy || error) return;
-    const items = pending
-      .filter((item) => !item.duplicate && !known.has(item.fingerprint))
-      .map((item) => workoutFromParsed({ ...item.parsed, sport: item.sport }, { id: newId(), fileName: item.fileName, fingerprint: item.fingerprint, source: item.source }));
+    const items = candidates
+      .filter(({ include }) => include)
+      .map(({ item }) => workoutFromParsed({ ...item.parsed, sport: item.sport }, { id: item.key, fileName: item.fileName, fingerprint: item.fingerprint, source: item.source }));
     try {
       for (const item of items) validateWorkout(item.workout, todayKey());
     } catch (cause) {
@@ -374,7 +399,7 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
     }
   }
 
-  const saveable = pending.filter((item) => !item.duplicate && !known.has(item.fingerprint)).length;
+  const saveable = candidates.filter(({ include }) => include).length;
 
   return (
     <div className="stack">
@@ -391,11 +416,10 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
       {pending.length > 0 && (
         <Card title="Controleren">
           <p role="status">{saveable} nieuw · {pending.length - saveable} dubbel</p>
-          <p className="item-subtitle">Identieke bestanden worden overgeslagen. Dezelfde training in een ander bestandsformaat kan alsnog dubbel zijn. Controleer datum, duur en afstand.</p>
+          <p className="item-subtitle">Een mogelijke dubbele training heeft een vergelijkbare starttijd, duur en afstand. Vink deze alleen aan als het om een aparte training gaat.</p>
           <div className="list">
-            {pending.map((item) => {
-              const summary = summarize(item.parsed);
-              const duplicate = item.duplicate || known.has(item.fingerprint);
+            {candidates.map(({ item, duplicate, possible }) => {
+              const { summary } = item;
               return (
                 <div className="list-item import-item" key={item.key}>
                   <div>
@@ -405,7 +429,17 @@ function ImportPage({ workouts, error, onSave }: { workouts: Workout[]; error: s
                       {summary.avgHr ? ` · ♥ ${summary.avgHr}` : ''}
                       {hasRoute(item.parsed.points) ? ' · met route' : ' · zonder GPS'}
                     </p>
-                    <StatusPill tone={duplicate ? "warning" : "good"}>{duplicate ? "Al geïmporteerd" : "Nieuw bestand"}</StatusPill>
+                    <StatusPill tone={duplicate || possible ? 'warning' : 'good'}>
+                      {duplicate ? 'Al geïmporteerd' : possible ? 'Mogelijk dezelfde training' : 'Nieuw bestand'}
+                    </StatusPill>
+                    {possible && <label>
+                      <input type="checkbox" checked={item.includePossibleDuplicate ?? false} disabled={busy}
+                        onChange={(event) => {
+                          const includePossibleDuplicate = event.target.checked;
+                          setPending(list => list.map(entry => entry.key === item.key ? { ...entry, includePossibleDuplicate } : entry));
+                        }} />
+                      Toch opnemen
+                    </label>}
                     <p className="item-subtitle">Bestandsformaat: {item.source.toUpperCase()}</p>
                   </div>
                   <select aria-label={`Sport voor ${item.fileName}`} value={item.sport} disabled={busy || duplicate} onChange={(event) => isSport(event.target.value) && setPending((list) => list.map((entry) => (entry.key === item.key ? { ...entry, sport: event.target.value as Sport } : entry)))}>

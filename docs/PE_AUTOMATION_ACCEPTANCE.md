@@ -28,3 +28,29 @@ Verwijder verplichte automatische schermvergrendeling alleen met expliciete veil
 ## Release
 
 Test lege en bestaande datasets, offline, heropenen, synchronisatie, back-up/herstel, dubbele invoer, mobiele navigatie en historische gegevens. Geen productie-uitrol vóór geslaagde controles.
+
+## Controle van de tien apps
+
+| App | Bestaande workflow | Wijziging of resterend acceptatiepunt |
+|---|---|---|
+| Home | Dagfocus, Today, voorbereide periodieke reviews en widgets | Inbox-items en geplande trainingen openen hun bron. Nieuwe invoer is bereikbaar vanuit Vastleggen. |
+| Groei | Doelen, acties, gewoontes, evaluaties en 10/10 | Inboxfilter verwerkt dezelfde actierecords. De 10/10-evaluatie leest het persoonlijke deel van geclassificeerd netto-inkomen. |
+| Kennis | Bibliotheek, leesstatus, studie, logboek en acties vanuit inzichten | Vastleggen opent direct de bron- of inzichteditor. Een leersuggestie opent het logboek. Het automatisch plannen van kennisherhaling vraagt nog acceptatie. |
+| Financiën | Transacties, budget, potten, Cashflow, Money Manual en Investment Plan | Historische 75/25-verdeling, versiegeschiedenis, controle van bijschrijvingen en aparte prognose. Een eenduidige koppeling van verdeelpot naar spaardoel of beleggingsplan moet nog worden gevalideerd. |
+| Voeding | Receptporties, automatische planning, voedingswaarden en registratie per geplande maaltijd | Vastleggen opent de bestaande editor. Afstemming van voedingsplanning op trainingen vraagt nog acceptatie. |
+| Sport | Planning, registratie, trainingsprogramma, weekoverzicht en agenda-export | Dagfocus en komende planning tonen rechtstreeks de bijbehorende trainingsregel. |
+| Kracht | Schema’s, herstelpauzes, vorige sets, volume, persoonlijke records | Vastleggen opent de bestaande training. De huidige setvoorstellen en records blijven de gebruikte workflow. |
+| Duur | FIT/TCX/GPX, tempo, afstand, historie en zones | Mogelijke dubbele activiteiten worden herkend op sport, starttijd, duur en afstand. De gebruiker kan ze alsnog bewust meenemen. |
+| SIDEQUEST | Quests, koppeling met Groei-gewoontes en optionele Sport-punten | Vastleggen opent het bestaande questoverzicht. Gebruik de bestaande idempotente beloningsworkflow. |
+| Lichaam & Dagboek | Check-ins, gewicht- en slaaptrends, dagboek en geschiedenis | Vastleggen opent beide invoerschermen afzonderlijk. De dagafsluiting opent direct het schrijfscherm. |
+
+Vastleggen blijft één ingang. Vrije tekst gaat via een Groei-actie naar de inbox. De andere opties openen de bijbehorende module-editor. Vrije tekst automatisch doorsturen naar een andere module en classificatiesuggesties zijn nog open.
+
+## Migratie en rollback
+
+- Financiën voegt lokaal alleen de store `incomeRules` toe. Back-ups van versie 1 worden voor validatie aangevuld met een lege store. Financiën valideert inkomende regels voor herstel en sync. Bestaande transacties blijven bewaard. Bijschrijvingen zonder classificatie zijn beschikbaar onder de taak om bijschrijvingen te controleren.
+- Rol uit via de bestaande GitHub/Cloudflare-build met Node 24, de productievariabelen uit `DEPLOYMENT.md` en bestaande Supabase Auth. Er is geen nieuwe SQL-migratie. Controleer in de Worker-versie de assets, navigatie, manifesten, cache en observability.
+- Houd bij rollback de databaseschemaversie 2 en de compatibele lezer in de Worker-build. Een oudere build die IndexedDB expliciet op versie 1 opent, kan de al bijgewerkte database weigeren. Verwijder hiervoor geen lokale gegevens. Maak vóór productie-uitrol een versleutelde back-up en leg de vorige Worker-versie vast.
+- De lokale optie ‘Nooit’ past alleen kluisinactiviteit aan. Een online herstart gebruikt de bestaande verificatie van de AAL2-accountsessie en exact dezelfde gebruiker, sessie en versie van de lokale kluis. Valideer heropenen, afmelden en geïnstalleerde contexten op het doelapparaat.
+- Cloudflare-observability staat in Wrangler voor een volgende uitrol. De Worker rapporteert bij upstreamfouten alleen de routegroep en HTTP-status. Automatische requestlogs en traces staan uit, en querystrings worden geredigeerd.
+- Live Supabase controle bevestigde het Free-abonnement, bestaande restrictieve AAL2-policies, geen anonieme SELECT-rechten en AAL-controle in de RPC. Het project bevatte bij de controle geen bestaande kluisrij voor een positieve eigenaarstest. Leaked password protection vereist Pro of hoger. Productieconfiguratie en database zijn niet gewijzigd.

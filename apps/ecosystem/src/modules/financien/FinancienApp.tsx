@@ -1,4 +1,4 @@
-import { historicalIncomeReport, rulesForDate, validateRuleVersion, type IncomeRuleVersion } from './incomeAllocation';
+import { historicalIncomeReport, isUnclassifiedIncome, rulesForDate, validateRuleVersion, type IncomeRuleVersion } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -7,6 +7,7 @@ import { AppFrame, BarChart, Button, Card, ConfirmAction, EmptyState, ErrorBanne
 import {
   FREQUENCIES,
   INCOME_TYPES,
+  INCOME_ALLOCATION_KINDS,
   MANUAL_SECTIONS,
   NOTE_KINDS,
   ON_TRACK,
@@ -48,6 +49,7 @@ import {
   type Direction,
   type Frequency,
   type IncomeSource,
+  type IncomeAllocationKind,
   type IncomeType,
   type InvestmentPlan,
   type InvestmentScenario,
@@ -82,7 +84,7 @@ function SecondaryLinks() {
       <Link className="chip" to="/cashflow">↗ Cashflow</Link>
       <Link className="chip" to="/rapportage">▤ Rapportage</Link>
       <Link className="chip" to="/money-manual">✎ Money Manual</Link>
-      <Link className="chip" to="/instellingen">⚙ Categorieën</Link>
+      <Link className="chip" to="/instellingen">⚙ Instellingen</Link>
     </div>
   );
 }
@@ -263,6 +265,8 @@ function OverviewPage({ data }: { data: Data }) {
   const monthly = inMonth(data.transactions, month);
   const t = totals(monthly);
   const allocation = historicalIncomeReport(monthly, data.incomeRules);
+  const expected = historicalIncomeReport(monthly, data.incomeRules, 'planned');
+  const unclassified = monthly.filter(isUnclassifiedIncome).length;
   const report = budgetReport(data.transactions, data.budgets, data.categories, month);
   const over = report.filter((row) => row.spentCents > row.budgetCents);
   const pots = data.pots.filter((pot) => !pot.archived);
@@ -277,13 +281,16 @@ function OverviewPage({ data }: { data: Data }) {
         action={<Link className="button button-primary" to="/transacties?nieuw=1">＋ Transactie</Link>}
       />
       <SecondaryLinks />
-      <Card title="Automatische inkomensverdeling">
-        <p>Verdeling van geregistreerde inkomsten deze maand volgens de geldende verdeelsleutel. Dit is een plan, geen bankoverschrijving of storting.</p>
-        <div className="list">
-          <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(allocation.jointCents)}</strong></div>
-          <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(allocation.personalCents)}</strong></div>
-          {allocation.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
-        </div>
+      <Card title="Automatische inkomensverdeling" action={<Link className="text-button" to="/instellingen">Verdeelsleutel</Link>}>
+        <p>Geplande bijdragen op basis van geregistreerd netto-inkomen. Stortingen houd je bij in je spaarpotten.</p>
+        <IncomeAllocationRows report={allocation} />
+        {unclassified > 0 && <Link className="text-button" to={`/transacties?maand=${month}&verdeling=controleren`}>
+          {unclassified} {unclassified === 1 ? 'bijschrijving controleren' : 'bijschrijvingen controleren'}
+        </Link>}
+        {expected.incomeCents > 0 && <details>
+          <summary>Verwacht inkomen deze maand · {formatEuros(expected.incomeCents)}</summary>
+          <IncomeAllocationRows report={expected} />
+        </details>}
       </Card>
       <div className="grid grid-4">
         <Metric label="Inkomsten deze maand" value={formatEuros(t.inCents)} note={formatMonth(month)} />
@@ -349,35 +356,62 @@ function OverviewPage({ data }: { data: Data }) {
   );
 }
 
+function IncomeAllocationRows({ report }: { report: ReturnType<typeof historicalIncomeReport> }) {
+  return (
+    <div className="list">
+      <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(report.jointCents)}</strong></div>
+      <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(report.personalCents)}</strong></div>
+      {report.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
+    </div>
+  );
+}
+
+const INCOME_ALLOCATION_LABELS: Record<IncomeAllocationKind, string> = {
+  netto: 'Netto-inkomen verdelen',
+  overboeking: 'Interne overboeking',
+  terugbetaling: 'Terugbetaling',
+  declaratie: 'Declaratie',
+  uitzondering: 'Andere uitzondering'
+};
+
 // ——— Transacties ———
 
 function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run: Run; transaction?: Transaction; onDone: () => void }) {
-  const [date, setDate] = useState(transaction?.date ?? todayKey());
+  const [params] = useSearchParams();
+  const requestedMonth = params.get('maand');
+  const currentDate = todayKey();
+  const initialDate = requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) && monthOf(currentDate) !== requestedMonth
+    ? `${requestedMonth}-01`
+    : currentDate;
+  const initialDirection = params.get('soort') === 'inkomen' ? 'in' : 'out';
+  const [date, setDate] = useState(transaction?.date ?? initialDate);
   const [amount, setAmount] = useState(transaction ? centsToInput(transaction.amountCents) : '');
-  const [direction, setDirection] = useState<Direction>(transaction?.direction ?? 'out');
+  const [direction, setDirection] = useState<Direction>(transaction?.direction ?? initialDirection);
   const [kind, setKind] = useState<TransactionKind>(transaction?.kind ?? 'actual');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? '');
   const [counterparty, setCounterparty] = useState(transaction?.counterparty ?? '');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [sourceId, setSourceId] = useState(transaction?.sourceId ?? '');
   const [potId, setPotId] = useState(transaction?.potId ?? '');
+  const [allocationKind, setAllocationKind] = useState<IncomeAllocationKind | ''>(transaction?.incomeAllocationKind ?? '');
   const [formError, setFormError] = useState('');
   const categories = data.categories.filter((c) => c.direction === direction && (!c.archived || c.id === categoryId));
   const concept = useFormConcept(
     'financien.transactie',
     transaction?.id ?? 'nieuw',
     'Transactie',
-    { date, amount, direction, kind, categoryId, counterparty, description, sourceId, potId },
+    { date, amount, direction, kind, categoryId, counterparty, description, sourceId, potId, allocationKind },
     {
-      date: transaction?.date ?? todayKey(),
+      date: transaction?.date ?? initialDate,
       amount: transaction ? centsToInput(transaction.amountCents) : '',
-      direction: transaction?.direction ?? ('out' as Direction),
+      direction: transaction?.direction ?? initialDirection,
       kind: transaction?.kind ?? ('actual' as TransactionKind),
       categoryId: transaction?.categoryId ?? '',
       counterparty: transaction?.counterparty ?? '',
       description: transaction?.description ?? '',
       sourceId: transaction?.sourceId ?? '',
-      potId: transaction?.potId ?? ''
+      potId: transaction?.potId ?? '',
+      allocationKind: transaction?.incomeAllocationKind ?? ''
     },
     (value) => {
       setDate(value.date);
@@ -389,6 +423,7 @@ function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run
       setDescription(value.description);
       setSourceId(value.sourceId);
       setPotId(value.potId);
+      setAllocationKind(INCOME_ALLOCATION_KINDS.find(kind => kind === value.allocationKind) ?? '');
     }
   );
 
@@ -412,6 +447,7 @@ function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run
         description: description.trim(),
         sourceId: direction === 'in' && sourceId ? sourceId : null,
         potId: potId || null,
+        incomeAllocationKind: direction === 'in' && !potId && allocationKind ? allocationKind : null,
         createdAt: transaction?.createdAt ?? now,
         updatedAt: now
       };
@@ -456,12 +492,22 @@ function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run
           </Field>
           {direction === 'in' && (
             <Field label="Inkomstenbron">
-              <select value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+              <select value={sourceId} onChange={(event) => {
+                const source = event.target.value;
+                setSourceId(source);
+                if (source && !potId && !allocationKind && !transaction) setAllocationKind('netto');
+              }}>
                 <option value="">Geen</option>
                 {data.sources.filter((s) => !s.archived || s.id === sourceId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </Field>
           )}
+          {direction === 'in' && !potId && <Field label="Inkomensverdeling">
+            <select value={allocationKind} onChange={(event) => setAllocationKind(event.target.value as IncomeAllocationKind | '')}>
+              <option value="">Later classificeren</option>
+              {INCOME_ALLOCATION_KINDS.map(value => <option key={value} value={value}>{INCOME_ALLOCATION_LABELS[value]}</option>)}
+            </select>
+          </Field>}
           <Field label="Spaarpot" hint="Uitgave = storting in de pot, inkomst = opname">
             <select value={potId} onChange={(event) => setPotId(event.target.value)}>
               <option value="">Geen</option>
@@ -495,14 +541,16 @@ function TransactionsPage({ data, run }: { data: Data; run: Run }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<TransactionSort>('datum');
   const editing = data.transactions.find((t) => t.id === params.get('bewerk'));
-  const list = filterTransactions(data.transactions, { ...(allMonths ? {} : { month }), direction, kind, categoryId, query, sort });
+  const review = params.get('verdeling') === 'controleren';
+  const list = filterTransactions(review ? data.transactions.filter(isUnclassifiedIncome) : data.transactions, { ...(allMonths ? {} : { month }), direction, kind, categoryId, query, sort });
   const duplicates = new Set(possibleDuplicates(data.transactions).flat());
   const t = totals(list);
 
   return (
     <div className="stack">
       <PageHeader eyebrow="Financiën" title="Transacties" description="Inkomsten en uitgaven, werkelijk of gepland." action={!params.get('nieuw') && !editing && <Button onClick={() => setParams({ nieuw: '1' })}>＋ Transactie</Button>} />
-      {(params.get('nieuw') === '1' || editing) && <TransactionEditor key={editing?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { transaction: editing } : {})} onDone={() => setParams({})} />}
+      {(params.get('nieuw') === '1' || editing) && <TransactionEditor key={editing?.id ?? 'nieuw'} data={data} run={run} {...(editing ? { transaction: editing } : {})} onDone={() => setParams(review ? { verdeling: 'controleren', maand: month } : {})} />}
+      {review && <p>Bijschrijvingen zonder classificatie. <Link to="/transacties">Alle transacties</Link></p>}
       <Card>
         <div className="form-grid">
           {!allMonths && <MonthPicker month={month} onChange={setMonth} />}
@@ -562,7 +610,7 @@ function TransactionsPage({ data, run }: { data: Data; run: Run }) {
                   </p>
                 </div>
                 <div className="row">
-                  <button type="button" className="text-button" onClick={() => setParams({ bewerk: tr.id })}>Aanpassen</button>
+                  <button type="button" className="text-button" onClick={() => setParams(review ? { bewerk: tr.id, verdeling: 'controleren', maand: month } : { bewerk: tr.id })}>Aanpassen</button>
                   <ConfirmAction label={`Transactie van ${formatDate(tr.date)} verwijderen`} confirmMessage="Deze transactie verwijderen? Dit kan niet ongedaan worden gemaakt." onConfirm={() => void run((db) => db.remove('transactions', tr.id))}>
                     Verwijderen
                   </ConfirmAction>
@@ -791,6 +839,7 @@ function ReportPage({ data }: { data: Data }) {
   const rows = yearReport(yearTx, year);
   const yearTotals = totals(yearTx);
   const outByCategory = byCategory(yearTx, 'out');
+  const allocation = historicalIncomeReport(yearTx, data.incomeRules);
   const years = useMemo(() => [...new Set([todayKey().slice(0, 4), ...data.transactions.map((t) => t.date.slice(0, 4))])].sort().reverse(), [data.transactions]);
 
   return (
@@ -854,6 +903,9 @@ function ReportPage({ data }: { data: Data }) {
           )}
         </Card>
       </div>
+      <Card title="Inkomensverdeling · jaarselectie">
+        <IncomeAllocationRows report={allocation} />
+      </Card>
       <Card title="Per maand">
         <div style={{ overflowX: 'auto' }}><table className="review-table">
           <caption className="visually-hidden">Inkomsten, uitgaven en saldo per maand in {year}</caption>
@@ -1463,10 +1515,11 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
     setFormError('');
     try {
       if (ruleDate < todayKey()) throw new Error('Kies vandaag of een toekomstige ingangsdatum.');
-      if (data.incomeRules.some(version => version.validFrom === ruleDate)) throw new Error('Er bestaat al een verdeelsleutel voor deze datum.');
       const version = { id: ruleDate, validFrom: ruleDate, rules, createdAt: nowIso(), updatedAt: nowIso() };
       validateRuleVersion(version);
-      await run(db => db.put('incomeRules', version));
+      await run(async db => {
+        if (!await db.putIfAbsent('incomeRules', version)) throw new Error('Er bestaat al een verdeelsleutel voor deze datum.');
+      });
     } catch (cause) {
       setFormError(cause instanceof Error ? cause.message : 'Ongeldige verdeelsleutel.');
     }
@@ -1536,6 +1589,14 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
           <Button type="submit">Verdeelsleutel opslaan</Button>
         </form>
       </Card>
+      {data.incomeRules.length > 0 && <Card title="Opgeslagen verdeelsleutels">
+        {data.incomeRules.slice().sort((a, b) => b.validFrom.localeCompare(a.validFrom)).map(version => (
+          <details key={version.validFrom}>
+            <summary>Vanaf {formatDate(version.validFrom)}</summary>
+            <ul>{version.rules.map(rule => <li key={rule.name}>{rule.name} · {rule.percent}%</li>)}</ul>
+          </details>
+        ))}
+      </Card>}
       <div className="grid grid-2">
         <Card title="Categorieën">
           <form className="stack" noValidate onSubmit={(event) => void addCategory(event)}>
@@ -1609,6 +1670,10 @@ function CashflowPage({ data }: { data: Data }) {
     const entries = inMonth(data.transactions, key);
     return { key, actual: entries.filter((entry) => entry.kind === 'actual').length, ...totals(entries) };
   });
+  const selected = inMonth(data.transactions, month);
+  const actualAllocation = historicalIncomeReport(selected, data.incomeRules);
+  const plannedAllocation = historicalIncomeReport(selected, data.incomeRules, 'planned');
+  const unclassified = selected.filter(isUnclassifiedIncome).length;
   const registered = rows.filter((row) => row.actual > 0);
   const period = registered.reduce((sum, row) => ({ inCents: sum.inCents + row.inCents, outCents: sum.outCents + row.outCents, balanceCents: sum.balanceCents + row.balanceCents }), { inCents: 0, outCents: 0, balanceCents: 0 });
   const completed = registered.filter((row) => row.key < monthOf(todayKey()));
@@ -1617,6 +1682,17 @@ function CashflowPage({ data }: { data: Data }) {
     <div className="stack">
       <PageHeader eyebrow="Financiën" title="Cashflow" description="Vergelijk zes maanden geregistreerde inkomsten en uitgaven. Geplande transacties tellen niet mee; spaarpotstortingen en opnames volgen de bestaande boekingsregels." />
       <Card><MonthPicker month={month} onChange={setMonth} /></Card>
+      {selected.length > 0 && <Card title="Maandafsluiting" action={<Link className="text-button" to={`/transacties?maand=${month}`}>Boekingen bekijken</Link>}>
+        {unclassified > 0 && <Link className="text-button" to={`/transacties?maand=${month}&verdeling=controleren`}>
+          Controleer {unclassified} {unclassified === 1 ? 'bijschrijving' : 'bijschrijvingen'}
+        </Link>}
+        <h3>Verdeling geregistreerd netto-inkomen</h3>
+        <IncomeAllocationRows report={actualAllocation} />
+        {plannedAllocation.incomeCents > 0 && <details>
+          <summary>Verdeling verwacht netto-inkomen · {formatEuros(plannedAllocation.incomeCents)}</summary>
+          <IncomeAllocationRows report={plannedAllocation} />
+        </details>}
+      </Card>}
       {registered.length > 0 && <Card title="Geregistreerde cashflow over zes maanden"><div className="grid grid-2"><div><p className="item-subtitle">Inkomsten</p><p className="item-title">{formatEuros(period.inCents)}</p></div><div><p className="item-subtitle">Uitgaven</p><p className="item-title">{formatEuros(period.outCents)}</p></div><div><p className="item-subtitle">Saldo</p><StatusPill tone={period.balanceCents < 0 ? 'warning' : 'neutral'}>{formatEuros(period.balanceCents)}</StatusPill></div><div><p className="item-subtitle">Registraties in {registered.length} van 6 maanden. Ontbrekende registraties zijn geen bewijs van nul inkomsten of uitgaven.</p></div></div></Card>}
       <Card title="Historisch maandgemiddelde">
         {average === null ? <p>Geen afgeronde maanden met werkelijke transacties in deze selectie.</p> : <><p className="item-title">{formatEuros(average)} gemiddeld geregistreerd saldo per maand</p><p>{completed.filter((row) => row.balanceCents < 0).length} van {completed.length} geregistreerde afgeronde maanden met een negatief saldo.</p></>}

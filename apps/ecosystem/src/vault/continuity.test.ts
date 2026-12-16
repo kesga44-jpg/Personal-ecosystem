@@ -3,14 +3,14 @@ import { expireIdleActivity, forget, hasRecentActivity, recall, remember, touch 
 
 it('restores a non-exportable PE key only within its binding and idle window', async () => {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  const id = await remember('owner/session/vault', key);
+  const id = await remember('owner/session/vault', key, 15);
   const restored = await recall('owner/session/vault', 15);
   expect(restored?.extractable).toBe(false);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array([42]));
   expect(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, restored!, encrypted))[0]).toBe(42);
   expect(await recall('owner/other/vault', 15)).toBeUndefined();
-  expect(await recall('owner/session/vault', 0)).toBeUndefined();
+  expect(await recall('owner/session/vault', 0)).toBeDefined();
   await forget();
   touch(id!);
   expect(await recall('owner/session/vault', 15)).toBeUndefined();
@@ -41,6 +41,27 @@ it('shares activity across tabs, isolates a new session and respects logout', as
     expect(await recall('owner/new/vault', 15)).toBeUndefined();
   } finally {
     clock.mockRestore();
+    await forget();
+  }
+});
+
+it('restores a persistent key only for its original binding and honours switching back to timed locking', async () => {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const time = vi.spyOn(Date, 'now').mockReturnValue(50_000);
+  try {
+    await remember('owner/session/vault', key, 15);
+    time.mockReturnValue(50_000 + 16 * 60_000);
+    expect(await recall('owner/session/vault', 0)).toBeUndefined();
+    await remember('owner/session/vault', key, 0);
+    time.mockReturnValue(50_000 + 24 * 60 * 60_000);
+    expect(await recall('owner/session/vault', 0)).toBeDefined();
+    expect(await recall('another-owner/session/vault', 0)).toBeUndefined();
+    expect(await recall('owner/session/changed-vault', 0)).toBeUndefined();
+    expect(await recall('owner/session/vault', 15)).toBeUndefined();
+    await forget();
+    expect(await recall('owner/session/vault', 0)).toBeUndefined();
+  } finally {
+    time.mockRestore();
     await forget();
   }
 });

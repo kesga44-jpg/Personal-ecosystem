@@ -430,6 +430,11 @@ function PlanningPage({
     setGoalMinutes(goal.minutes?.toString() ?? '');
   }, [goal.sessions, goal.minutes]);
 
+  useEffect(() => {
+    const plan = plans.find(item => window.location.hash === '#plan-' + encodeURIComponent(item.id));
+    if (plan) document.getElementById('plan-' + plan.id)?.scrollIntoView({ block: 'center' });
+  }, [plans]);
+
   async function saveGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError('');
@@ -510,7 +515,7 @@ function PlanningPage({
               {day.plans.map((plan) => {
                 const status = planStatus(plan, completedPlans, today);
                 return (
-                  <div className="plan-item" key={plan.id}>
+                  <div className="plan-item" id={`plan-${plan.id}`} key={plan.id}>
                     <span>{plan.title} · {plan.minutes} min</span>
                     <StatusPill tone={status === 'gedaan' ? 'good' : status === 'gemist' ? 'warning' : 'neutral'}>{statusLabels[status]}</StatusPill>
                     <Button type="button" variant="secondary" onClick={() => { try { downloadTrainingCalendar(plan); } catch { setFormError('Agenda-export mislukt.'); } }}>Agenda (.ics)</Button>

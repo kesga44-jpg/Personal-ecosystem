@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PropsWithChildren } from 'react';
 import { installDatabaseOpener } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader } from '@ecosystem/ui';
-import { remember, recall, forget, touch, expireIdleActivity } from './localData';
+import { ACTIVITY_KEY, VAULT_RECORD_KEY, VAULT_SETTINGS_KEY, remember, recall, forget, touch, expireIdleActivity, hasRecentActivity, subscribeToVaultStorage } from './localData';
 import { useAccountMaterial, useContinuityId, useLoginKey, useVerifiedAccountId } from './AccountGate';
 import { bindVaultOwner, loadVaultOwner } from './localData';
 import { changePassword, type VaultRecord } from './crypto';
@@ -17,7 +17,7 @@ import { MAX_INACTIVITY_TIMEOUT_MINUTES, MIN_INACTIVITY_TIMEOUT_MINUTES, VaultSe
  *
  * - Sessieherstel vereist hetzelfde geverifieerde account, dezelfde sessie en dezelfde kluis.
  * - Zolang de kluis dicht is, wordt geen module geladen of getoond.
- * - Vergrendelen: knop, inactiviteit (standaard 15 min, instelbaar 5–60). Mislukt het opslaan van
+ * - Vergrendelen: handmatig of na een ingestelde periode van inactiviteit. Mislukt het opslaan van
  *   openstaande invoer, dan blijft de kluis open en kiest de gebruiker.
  *
  * Alleen actief in een build met `VITE_PE_VAULT=1`; productie blijft ongewijzigd tot P-6 is vrijgegeven.
@@ -83,6 +83,7 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
   const [busy, setBusy] = useState(false);
   const [lockFailure, setLockFailure] = useState('');
   const [generation, setGeneration] = useState(0);
+  const [lockMinutes, setLockMinutes] = useState(() => loadInactivityMinutes());
   const pendingVault = useRef<VaultRecord | null>(null);
   const sealedValues = useRef<SealedValues | null>(null);
   const phaseRef = useRef(phase);
@@ -126,6 +127,39 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
     for (const event of events) window.addEventListener(event, onActivity, { passive: true });
     return () => { for (const event of events) window.removeEventListener(event, onActivity); };
   }, [phase.name, session]);
+
+  useEffect(() => subscribeToVaultStorage((key) => {
+    if (key === VAULT_SETTINGS_KEY) {
+      const minutes = loadInactivityMinutes();
+      session.setInactivityTimeout(minutes);
+      setLockMinutes(minutes);
+    }
+    const activityChanged = key === ACTIVITY_KEY && activityId.current && !hasRecentActivity(activityId.current, 0);
+    if (activityChanged || key === VAULT_RECORD_KEY || key === null) {
+      lifetime.current++;
+      activityId.current = undefined;
+      if (session.status !== 'locked') session.revoke();
+      if (key === VAULT_RECORD_KEY || key === null) {
+        try {
+          const vault = loadVaultRecord();
+          setPhase(vault ? { name: 'locked', vault } : { name: 'starting' });
+        } catch (cause) {
+          setPhase({ name: 'starting' });
+          setError(message(cause));
+        }
+      }
+    }
+  }), [session]);
+
+  async function changeLockMinutes(minutes: number, vault: VaultRecord) {
+    saveInactivityMinutes(minutes);
+    session.setInactivityTimeout(minutes);
+    setLockMinutes(minutes);
+    const currentBinding = binding(vault);
+    if (currentBinding && session.isUnlocked) {
+      activityId.current = await remember(currentBinding, session.getKey(), minutes);
+    }
+  }
 
   const run = useCallback(async (action: () => Promise<void>) => {
     setBusy(true);
@@ -249,10 +283,9 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
           <div>
             <strong>Account met Authenticator</strong>
             <a href="/back-up">Back-up en herstel</a>
-            <label>Vergrendel na <select defaultValue={session.inactivityTimeoutMinutes} onChange={(event) => {
+            <label>Vergrendel na <select value={lockMinutes} onChange={(event) => {
               const minutes = Number(event.target.value);
-              session.setInactivityTimeout(minutes);
-              saveInactivityMinutes(minutes);
+              void run(() => changeLockMinutes(minutes, phase.vault));
             }}>{INACTIVITY_CHOICES.map(minutes => <option key={minutes} value={minutes}>{minutes === 0 ? 'Nooit' : `${minutes} min`}</option>)}</select></label>
             <Button disabled={busy} onClick={() => void lock()}>Vergrendelen</Button>
             <Button disabled={busy} onClick={() => void run(async () => {
@@ -266,11 +299,10 @@ export function VaultGate({ children, onSignOut }: PropsWithChildren<{ onSignOut
             Automatisch vergrendelen na{' '}
             <select
               aria-label="Automatisch vergrendelen na"
-              defaultValue={session.inactivityTimeoutMinutes}
+              value={lockMinutes}
               onChange={(event) => {
                 const minutes = Number(event.target.value);
-                session.setInactivityTimeout(minutes);
-                saveInactivityMinutes(minutes);
+                void run(() => changeLockMinutes(minutes, phase.vault));
               }}
             >
               {INACTIVITY_CHOICES.map((minutes) => <option key={minutes} value={minutes}>{minutes === 0 ? 'Nooit' : `${minutes} min`}</option>)}
