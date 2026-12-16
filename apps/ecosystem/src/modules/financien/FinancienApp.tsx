@@ -399,6 +399,7 @@ function TransactionEditor({ data, run, transaction, onDone }: { data: Data; run
         description: description.trim(),
         sourceId: direction === 'in' && sourceId ? sourceId : null,
         potId: potId || null,
+        incomeAllocationKind: direction === 'in' && !potId ? transaction?.incomeAllocationKind ?? null : null,
         createdAt: transaction?.createdAt ?? now,
         updatedAt: now
       };
