@@ -48,7 +48,13 @@ describe('income allocation', () => {
     ];
     const report = historicalIncomeReport([salary, { ...salary, id: 'later', date: '2026-12-15' }], versions);
     expect(report.pots).toEqual([{ name: 'Sparen', cents: 200, potId: 'buffer' }]);
-    expect(() => allocateIncome(400, [{ name: 'Sparen', percent: 100, potId: '' }])).toThrow('spaarpot');
+    expect(() => allocateIncome(400, [{ name: 'Sparen', percent: 100, potId: '' }])).toThrow('koppeling');
+  });
+  it('attributes the investment amount to a separate destination, without changing the split', () => {
+    const versions = [{ validFrom: '2026-12-01', rules: [{ name: 'Beleggen', percent: 100, investmentPlanId: 'plan-a' }] }];
+    const report = historicalIncomeReport([salary], versions);
+    expect(report.pots).toEqual([{ name: 'Beleggen', cents: 100, investmentPlanId: 'plan-a' }]);
+    expect(() => allocateIncome(400, [{ name: 'Sparen', percent: 100, potId: 'buffer', investmentPlanId: 'plan-a' }])).toThrow('koppeling');
   });
   it('excludes expenses, planned income and pot withdrawals', () => {
     const transactions: Transaction[] = [

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId, type EcosystemModuleLink } from '@ecosystem/core';
 import { Button, Card, ConfirmAction, EmptyState, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
-import { MEALS, isMeal, mealLabels, parseNumber, validateFoodEntry, type FoodEntry, type Meal } from './domain';
+import { MEALS, isDateKey, isMeal, mealLabels, parseNumber, validateFoodEntry, type FoodEntry, type Meal } from './domain';
 import { copyMeal, dayTotals, entryFromPlanned, mealName, mealNutrition, mealsOfPlan, moveMeal, planDates, recipeFromMeal, repeatDay, shoppingList, shoppingText, targetCheck, type Library } from './mealplan';
 import { validatePlan, validatePlannedMeal, type NutritionPlan, type PlanTargets, type PlannedMeal } from './planner';
 import { UNITS, unitLabels, validateRecipe, validateRecipeIngredient, type Unit } from './recipes';
@@ -51,8 +51,8 @@ function parseTarget(raw: string): number | null {
 
 // ——— Overzicht en nieuw plan ———
 
-function PlanForm({ plan, run, onDone }: { plan?: NutritionPlan; run: Run; onDone: (id?: string) => void }) {
-  const today = todayKey();
+function PlanForm({ plan, run, onDone, startDate }: { plan?: NutritionPlan; run: Run; onDone: (id?: string) => void; startDate?: string }) {
+  const today = startDate ?? todayKey();
   const [name, setName] = useState(plan?.name ?? '');
   const [from, setFrom] = useState(plan?.from ?? today);
   const [to, setTo] = useState(plan?.to ?? addDays(today, 6));
@@ -144,6 +144,9 @@ export function PlansPage({ data, run }: { data: PlannerData; run: Run }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const plans = [...data.plans].sort((a, b) => b.from.localeCompare(a.from));
+  const requested = params.get('dag');
+  const day = isDateKey(requested) ? requested : undefined;
+  const matching = day ? plans.filter(plan => plan.from <= day && day <= plan.to) : [];
   return (
     <div className="stack">
       <PageHeader
@@ -152,7 +155,11 @@ export function PlansPage({ data, run }: { data: PlannerData; run: Run }) {
         description="Je persoonlijke maaltijdplanning met eigen doelen en porties. Het gedeelde weekmenu en opgeslagen boodschappenlijsten staan in Samen Thuis."
         action={params.get('nieuw') !== '1' && <div className="row"><Link className="button button-secondary" to="/planning/automatisch">Automatisch plannen</Link><Button onClick={() => setParams({ nieuw: '1' })}>＋ Plan</Button></div>}
       />
-      {params.get('nieuw') === '1' && <PlanForm run={run} onDone={(id) => (id ? navigate(`/planning/${id}`) : setParams({}))} />}
+      {day && params.get('nieuw') !== '1' && <Card title={`Maaltijden op ${formatDay(day)}`}>
+        {matching.map(plan => <p key={plan.id}><Link to={`/planning/${encodeURIComponent(plan.id)}?dag=${day}`}>{plan.name}</Link></p>)}
+        {!matching.length && <Button onClick={() => setParams({ dag: day, nieuw: '1' })}>Plan maken vanaf deze dag</Button>}
+      </Card>}
+      {params.get('nieuw') === '1' && <PlanForm key={day ?? 'nieuw'} {...(day ? { startDate: day } : {})} run={run} onDone={(id) => (id ? navigate(`/planning/${id}${day ? `?dag=${day}` : ''}`) : setParams(day ? { dag: day } : {}))} />}
       <Card>
         {plans.length ? (
           <div className="list">

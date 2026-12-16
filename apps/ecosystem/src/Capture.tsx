@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { databaseConfig } from './modules/groei/storage';
-import { validateAction, type Action } from './modules/groei/domain';
+import { INBOX_CATEGORIES, suggestInboxCategory, validateAction, type Action, type InboxCategory } from './modules/groei/domain';
 import { installableApps } from './installableApps';
 
 const destinations = [
@@ -25,6 +25,8 @@ export function Capture(){
   const [query,search]=useState('');
   const [inbox,queue]=useState(true);
   const [result,show]=useState('');
+  const [category, setCategory] = useState<InboxCategory | ''>('');
+  const suggested = suggestInboxCategory(value);
   const [error,warn]=useState('');
   const [saving,busy]=useState(false);
   const inFlight = useRef(false);
@@ -44,11 +46,11 @@ export function Capture(){
     warn('');busy(true);
     try {
       const now=new Date().toISOString();
-      const action:Action={id:newId(),title:value.trim(),inbox,notes:'',status:'open',goalId:null,skillId:null,dueDate:null,doneAt:null,createdAt:now,updatedAt:now};
+      const action:Action={id:newId(),title:value.trim(),inbox,...(inbox && category ? { inboxCategory: category } : {}),notes:'',status:'open',goalId:null,skillId:null,dueDate:null,doneAt:null,createdAt:now,updatedAt:now};
       validateAction(action);
       const db=await openLocalDatabase(databaseConfig);
       try { await db.put('actions',action); } finally { db.close(); }
-      set('');show(action.id);
+      set('');setCategory('');show(action.id);
       window.dispatchEvent(new Event('pe-captured'));
     } catch { warn('Opslaan mislukt. Je invoer staat nog in dit venster.'); }
     finally { inFlight.current = false; busy(false); }
@@ -61,6 +63,15 @@ export function Capture(){
       <form onSubmit={e=>{e.preventDefault();void submit();}}>
         <input aria-label="Idee of actie" placeholder="Idee of actie" maxLength={200} value={value} disabled={saving} onChange={e=>{set(e.target.value);show('');}}/>
         <label><input type="checkbox" checked={inbox} onChange={()=>queue(!inbox)}/> Later uitwerken in Groei</label>
+        {inbox && <label>Categorie <select value={category} disabled={saving} onChange={event => {
+          setCategory(INBOX_CATEGORIES.find(item => item === event.target.value) ?? '');
+        }}>
+          <option value="">Zonder categorie</option>
+          {INBOX_CATEGORIES.map(item => <option key={item} value={item}>{item}</option>)}
+        </select></label>}
+        {inbox && !category && suggested && <button type="button" onClick={() => setCategory(suggested)}>
+          Suggestie gebruiken · {suggested}
+        </button>}
         <button disabled={!value.trim()||saving}>Als actie bewaren</button>
       </form>
       {result&&<p role="status">Lokaal bewaard · <a onClick={()=>ref.current?.close()} href={'/groei/acties?bewerk='+encodeURIComponent(result)}>Actie openen</a></p>}

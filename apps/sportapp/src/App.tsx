@@ -233,6 +233,7 @@ function App({ basename = '/', moduleLinks = [], otherSessions = [] }: AppProps 
                 onGoal={(next) => runStorageAction((db) => db.put('planning', next))}
                 onPlan={(plan) => runStorageAction((db) => db.put('planning', plan))}
                 onDelete={(id) => runStorageAction((db) => db.remove('planning', id))}
+                integrated={basename !== "/"}
                 error={error}
               />
             }
@@ -401,6 +402,7 @@ function PlanningPage({
   onGoal,
   onPlan,
   onDelete,
+  integrated,
   error
 }: {
   sessions: SessionDay[];
@@ -410,6 +412,7 @@ function PlanningPage({
   onGoal: (goal: WeekGoal) => Promise<boolean>;
   onPlan: (plan: PlannedSession) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
+  integrated: boolean;
   error: string;
 }) {
   const today = localDay();
@@ -518,6 +521,7 @@ function PlanningPage({
                   <div className="plan-item" id={`plan-${plan.id}`} key={plan.id}>
                     <span>{plan.title} · {plan.minutes} min</span>
                     <StatusPill tone={status === 'gedaan' ? 'good' : status === 'gemist' ? 'warning' : 'neutral'}>{statusLabels[status]}</StatusPill>
+                    {integrated && <a className="text-button" href={`/voeding/planning?dag=${encodeURIComponent(plan.date)}`}>Maaltijden plannen</a>}
                     <Button type="button" variant="secondary" onClick={() => { try { downloadTrainingCalendar(plan); } catch { setFormError('Agenda-export mislukt.'); } }}>Agenda (.ics)</Button>
                     <ConfirmAction label={`${plan.title} op ${shortDay(plan.date)} verwijderen`} confirmMessage={`Geplande training "${plan.title}" verwijderen?`} onConfirm={() => void onDelete(plan.id)}>×</ConfirmAction>
                   </div>

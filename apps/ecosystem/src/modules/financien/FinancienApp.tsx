@@ -1,4 +1,4 @@
-import { historicalIncomeReport, isUnclassifiedIncome, rulesForDate, validateRuleVersion, type IncomeRuleVersion } from './incomeAllocation';
+import { allocationPotKey, historicalIncomeReport, isUnclassifiedIncome, rulesForDate, validateRuleVersion, type IncomeRuleVersion } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -361,7 +361,7 @@ function IncomeAllocationRows({ report }: { report: ReturnType<typeof historical
     <div className="list">
       <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(report.jointCents)}</strong></div>
       <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(report.personalCents)}</strong></div>
-      {report.pots.map(pot => <div className="list-item" key={pot.potId ? `id:${pot.potId}` : `name:${pot.name}`}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
+      {report.pots.map(pot => <div className="list-item" key={allocationPotKey(pot)}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
     </div>
   );
 }
@@ -1268,6 +1268,11 @@ function PlanDetailPage({ data, run }: { data: Data; run: Run }) {
     );
   }
   const today = todayKey();
+  const monthly = inMonth(data.transactions, monthOf(today));
+  const allocation = historicalIncomeReport(monthly, data.incomeRules).pots.find(pot => pot.investmentPlanId === plan.id);
+  const forecast = historicalIncomeReport(monthly, data.incomeRules, 'planned').pots.find(pot => pot.investmentPlanId === plan.id);
+  const linked = rulesForDate(today, data.incomeRules).some(pot => pot.investmentPlanId === plan.id);
+
   const scenarios = data.scenarios.filter((s) => s.planId === plan.id);
   const notes = data.notes.filter((n) => n.planId === plan.id);
   const evaluation = latestEvaluation(data.notes, plan.id);
@@ -1282,6 +1287,11 @@ function PlanDetailPage({ data, run }: { data: Data; run: Run }) {
         <Metric label="Geplande inleg per jaar" value={formatEuros(plannedYearlyContribution(plan))} note={`${formatEuros(plan.contributionCents)} ${FREQ_LABEL[plan.frequency]} vanaf ${formatDate(plan.startDate)}`} />
         <Metric label="Voortgang" value={evaluation?.onTrack ?? '—'} note={evaluation ? `Evaluatie ${formatDate(evaluation.date)}` : 'Nog niet geëvalueerd'} />
       </div>
+      {(linked || allocation || forecast) && <Card title="Bijdrage volgens inkomensverdeling" action={<Link className="text-button" to="/instellingen">Verdeelsleutel</Link>}>
+        <p>Op basis van geregistreerd netto-inkomen deze maand · {formatEuros(allocation?.cents ?? 0)}</p>
+        {forecast && <p>Op basis van verwacht netto-inkomen deze maand · {formatEuros(forecast.cents)}</p>}
+        <p className="item-subtitle">Deze adviesbedragen staan los van de inleg die je in het plan hebt vastgelegd.</p>
+      </Card>}
       <div className="grid grid-2">
         <Card title="Doel en strategie">
           <p><strong>Doel:</strong> {plan.goal || '—'}{plan.targetCents !== null && <> ({formatEuros(plan.targetCents)})</>}</p>
@@ -1598,6 +1608,16 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
                 <option value="">Geen gekoppelde spaarpot</option>
                 {rule.potId && !data.pots.some(pot => pot.id === rule.potId) && <option value={rule.potId}>{UNAVAILABLE}</option>}
                 {data.pots.filter(pot => !pot.archived || pot.id === rule.potId).map(pot => <option key={pot.id} value={pot.id}>{pot.name}</option>)}
+              </select>
+            </Field>}
+            {data.plans.length > 0 && <Field label="Koppelen aan beleggingsplan">
+              <select value={rule.investmentPlanId ?? ''} onChange={(event) => {
+                const investmentPlanId = event.target.value;
+                setRules(old => old.map((item, i) => i === index ? { name: item.name, percent: item.percent, ...(investmentPlanId ? { investmentPlanId } : {}) } : item));
+              }}>
+                <option value="">Geen gekoppeld beleggingsplan</option>
+                {rule.investmentPlanId && !data.plans.some(plan => plan.id === rule.investmentPlanId) && <option value={rule.investmentPlanId}>{UNAVAILABLE}</option>}
+                {data.plans.filter(plan => plan.status !== 'afgerond' || plan.id === rule.investmentPlanId).map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
               </select>
             </Field>}
             <Button type="button" variant="secondary" onClick={() => setRules(old => old.filter((_, i) => i !== index))}>Verwijderen</Button>
