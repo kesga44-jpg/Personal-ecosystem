@@ -1,4 +1,4 @@
-import { historicalIncomeReport, type IncomeRuleVersion } from './incomeAllocation';
+import { historicalIncomeReport, rulesForDate, validateRuleVersion, type IncomeRuleVersion } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -1456,6 +1456,21 @@ function NotesCard({ plan, notes, run }: { plan: InvestmentPlan; notes: PlanNote
 // ——— Categorieën en inkomstenbronnen ———
 
 function SettingsPage({ data, run }: { data: Data; run: Run }) {
+  const [ruleDate, setRuleDate] = useState(todayKey);
+  const [rules, setRules] = useState(() => rulesForDate(todayKey(), data.incomeRules).map(rule => ({ ...rule })));
+  async function saveRules(event: FormEvent) {
+    event.preventDefault();
+    setFormError('');
+    try {
+      if (ruleDate < todayKey()) throw new Error('Kies vandaag of een toekomstige ingangsdatum.');
+      if (data.incomeRules.some(version => version.validFrom === ruleDate)) throw new Error('Er bestaat al een verdeelsleutel voor deze datum.');
+      const version = { id: ruleDate, validFrom: ruleDate, rules, createdAt: nowIso(), updatedAt: nowIso() };
+      validateRuleVersion(version);
+      await run(db => db.put('incomeRules', version));
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'Ongeldige verdeelsleutel.');
+    }
+  }
   const [catName, setCatName] = useState('');
   const [catDirection, setCatDirection] = useState<Direction>('out');
   const [srcName, setSrcName] = useState('');
@@ -1505,8 +1520,22 @@ function SettingsPage({ data, run }: { data: Data; run: Run }) {
 
   return (
     <div className="stack">
-      <PageHeader eyebrow="Financiën" title="Categorieën" description="Categorieën en inkomstenbronnen. Archiveren laat oude transacties ongemoeid." />
+      <PageHeader eyebrow="Financiën" title="Instellingen" description="Verdeelregels, categorieën en inkomstenbronnen." />
       {formError && <ErrorBanner message={formError} />}
+      <Card title="Persoonlijke inkomensverdeling">
+        <p>75% gezamenlijk, 25% persoonlijk. Verdeel het persoonlijke deel over je potjes.</p>
+        <form className="stack" onSubmit={event => void saveRules(event)}>
+          <Field label="Ingangsdatum"><input type="date" min={todayKey()} value={ruleDate} onChange={event => setRuleDate(event.target.value)} required /></Field>
+          {rules.map((rule, index) => <div className="form-grid" key={index}>
+            <Field label="Potje"><input required value={rule.name} onChange={event => setRules(old => old.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></Field>
+            <Field label="Percentage"><input type="number" min={0} max={100} step={1} required value={rule.percent} onChange={event => setRules(old => old.map((item, i) => i === index ? { ...item, percent: Number(event.target.value) } : item))} /></Field>
+            <Button type="button" variant="secondary" onClick={() => setRules(old => old.filter((_, i) => i !== index))}>Verwijderen</Button>
+          </div>)}
+          <Button type="button" variant="secondary" onClick={() => setRules(old => [...old, { name: '', percent: 0 }])}>Potje toevoegen</Button>
+          <p>Totaal: {rules.reduce((sum, rule) => sum + rule.percent, 0)}%</p>
+          <Button type="submit">Verdeelsleutel opslaan</Button>
+        </form>
+      </Card>
       <div className="grid grid-2">
         <Card title="Categorieën">
           <form className="stack" noValidate onSubmit={(event) => void addCategory(event)}>
