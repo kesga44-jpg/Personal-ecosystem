@@ -92,6 +92,17 @@ describe('VaultSession', () => {
     expect(session.status).toBe('locked');
   }, 30_000);
 
+  it('kan automatische vergrendeling uitschakelen zonder handmatige lock te verliezen', async () => {
+    await session.unlockWithPassword(vault, PASSWORD);
+    session.setInactivityTimeout(0);
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60_000);
+    expect(session.isUnlocked).toBe(true);
+    expect(prepareToLock).not.toHaveBeenCalled();
+    await session.lock();
+    expect(session.status).toBe('locked');
+    expect(prepareToLock).toHaveBeenCalledWith('manual');
+  }, 30_000);
+
   it('houdt de kluis en openstaande gegevens beschikbaar wanneer voorbereiding op vergrendeling faalt', async () => {
     const failure = new Error('Opslag mislukt: test failure');
     prepareToLock.mockRejectedValueOnce(failure);
