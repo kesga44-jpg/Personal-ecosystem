@@ -59,7 +59,9 @@ export async function openEncryptedSyncAdapter(
     if (!module) throw new Error('Onbekende syncmodule.');
     const [store, id] = decodeId(record.id);
     if (!module.config.stores.includes(store)) throw new Error('Onbekende store voor syncmodule.');
-    return { database: module.database, store, id, value: recordValue(record.value, id) };
+    const value = recordValue(record.value, id);
+    if (value) module.config.validateIncomingRecord?.(store, value);
+    return { database: module.database, store, id, value };
   }
 
   return {
