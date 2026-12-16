@@ -1,4 +1,4 @@
-import { incomeAllocationReport } from './incomeAllocation';
+import { historicalIncomeReport } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -259,7 +259,7 @@ function OverviewPage({ data }: { data: Data }) {
   const month = monthOf(today);
   const monthly = inMonth(data.transactions, month);
   const t = totals(monthly);
-  const allocation = incomeAllocationReport(monthly);
+  const allocation = historicalIncomeReport(monthly, []);
   const report = budgetReport(data.transactions, data.budgets, data.categories, month);
   const over = report.filter((row) => row.spentCents > row.budgetCents);
   const pots = data.pots.filter((pot) => !pot.archived);
@@ -275,11 +275,11 @@ function OverviewPage({ data }: { data: Data }) {
       />
       <SecondaryLinks />
       <Card title="Automatische inkomensverdeling">
-        <p>Verdeling van geregistreerde inkomsten deze maand. Dit is een plan, geen bankoverschrijving of storting.</p>
+        <p>Verdeling van geregistreerde inkomsten deze maand volgens de geldende verdeelsleutel. Dit is een plan, geen bankoverschrijving of storting.</p>
         <div className="list">
           <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(allocation.jointCents)}</strong></div>
           <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(allocation.personalCents)}</strong></div>
-          {allocation.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name} ({pot.percent}% persoonlijk)</span><strong>{formatEuros(pot.cents)}</strong></div>)}
+          {allocation.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name}</span><strong>{formatEuros(pot.cents)}</strong></div>)}
         </div>
       </Card>
       <div className="grid grid-4">
