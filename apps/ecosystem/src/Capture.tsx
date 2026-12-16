@@ -63,7 +63,7 @@ export function Capture(){
       <form onSubmit={e=>{e.preventDefault();void submit();}}>
         <input aria-label="Idee of actie" placeholder="Idee of actie" maxLength={200} value={value} disabled={saving} onChange={e=>{set(e.target.value);show('');}}/>
         <label><input type="checkbox" checked={inbox} onChange={()=>queue(!inbox)}/> Later uitwerken in Groei</label>
-        {inbox && <label>Type inbox-item <select value={category} disabled={saving} onChange={event => {
+        {inbox && <label>Type inbox-item <select aria-label="Type inbox-item" value={category} disabled={saving} onChange={event => {
           setCategory(INBOX_CATEGORIES.find(item => item === event.target.value) ?? '');
         }}>
           <option value="">Zonder categorie</option>
