@@ -1,3 +1,4 @@
+import { incomeAllocationReport } from './incomeAllocation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { newId } from '@ecosystem/core';
@@ -258,6 +259,7 @@ function OverviewPage({ data }: { data: Data }) {
   const month = monthOf(today);
   const monthly = inMonth(data.transactions, month);
   const t = totals(monthly);
+  const allocation = incomeAllocationReport(monthly);
   const report = budgetReport(data.transactions, data.budgets, data.categories, month);
   const over = report.filter((row) => row.spentCents > row.budgetCents);
   const pots = data.pots.filter((pot) => !pot.archived);
@@ -272,6 +274,14 @@ function OverviewPage({ data }: { data: Data }) {
         action={<Link className="button button-primary" to="/transacties?nieuw=1">＋ Transactie</Link>}
       />
       <SecondaryLinks />
+      <Card title="Automatische inkomensverdeling">
+        <p>Verdeling van geregistreerde inkomsten deze maand. Dit is een plan, geen bankoverschrijving of storting.</p>
+        <div className="list">
+          <div className="list-item"><span>Gezamenlijk (75%)</span><strong>{formatEuros(allocation.jointCents)}</strong></div>
+          <div className="list-item"><span>Persoonlijk (25%)</span><strong>{formatEuros(allocation.personalCents)}</strong></div>
+          {allocation.pots.map(pot => <div className="list-item" key={pot.name}><span>{pot.name} ({pot.percent}% persoonlijk)</span><strong>{formatEuros(pot.cents)}</strong></div>)}
+        </div>
+      </Card>
       <div className="grid grid-4">
         <Metric label="Inkomsten deze maand" value={formatEuros(t.inCents)} note={formatMonth(month)} />
         <Metric label="Uitgaven deze maand" value={formatEuros(t.outCents)} note={`${monthly.filter((x) => x.kind === 'planned').length} gepland, telt niet mee`} />
