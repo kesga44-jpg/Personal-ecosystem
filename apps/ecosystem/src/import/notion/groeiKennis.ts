@@ -322,5 +322,32 @@ export async function mapProfileDatabases(
       relations: [...counts.values()], error: work.error
     });
   }
+  // A proposed record may refer to another proposed record that failed validation.
+  // Propagate blocked dependencies until no further records need to be skipped.
+  const available = new Set(Object.values(stores).flatMap(records => (records ?? []).map(record => record.id)));
+  const proposed = results.flatMap(result => result.rows.map(row => ({ row, target: result.target })));
+  for (const { row } of proposed) {
+    if (row.record && typeof row.record.id === 'string') available.add(row.record.id);
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const { row, target } of proposed) {
+      if (!row.record) continue;
+      const missing = target.fields.filter(field => {
+        if (field.kind !== 'relation' && field.kind !== 'relations') return false;
+        const value = row.record![field.key];
+        const ids = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+        return ids.some(id => typeof id === 'string' && !available.has(id));
+      });
+      if (!missing.length) continue;
+      const id = row.record.id;
+      if (typeof id === 'string' && !Object.values(stores).some(records => records?.some(record => record.id === id))) available.delete(id);
+      row.record = null;
+      row.status = 'overgeslagen';
+      row.reason = 'Gekoppeld record niet beschikbaar: ' + missing.map(field => field.label).join(', ');
+      changed = true;
+    }
+  }
   return results;
 }
