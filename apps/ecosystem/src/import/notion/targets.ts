@@ -4,7 +4,7 @@ import {
 } from '../../modules/groei/domain';
 import {
   CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
-  validateHighlight, validateInsight, validateSource, validateCreator
+  validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS
 } from '../../modules/kennis/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
@@ -16,7 +16,7 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks' | 'creators';
+  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -177,6 +177,30 @@ export const TARGETS: readonly TargetDefinition[] = [
       startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
     },
     validate: validateSource
+  },
+  {
+    id: 'studyPrograms', label: 'Studieprogramma’s', module: 'Kennis', mapper: 'notion-kennis-study-programs@1',
+    fields: [
+      { ...relation('sourceId', 'Bron', 'sources'), required: true },
+      ...STUDY_STEPS.flatMap((step, index): FieldDefinition[] => [
+        { key: 'note' + index, label: step + ' — notitie', kind: 'text' },
+        { key: 'doneAt' + index, label: step + ' — afgerond op', kind: 'date' }
+      ]),
+      { key: 'measureStart', label: 'Begin meting', kind: 'date' },
+      { key: 'measureResult', label: 'Meetresultaat', kind: 'text' }
+    ],
+    defaults: { sourceId: null, measureStart: null, measureResult: '' },
+    finish: (values) => ({
+      sourceId: values.sourceId,
+      steps: STUDY_STEPS.map((_, index) => ({
+        note: values['note' + index] ?? '',
+        doneAt: values['doneAt' + index] ?? null,
+        done: values['doneAt' + index] != null
+      })),
+      measureStart: values.measureStart,
+      measureResult: values.measureResult
+    }),
+    validate: validateStudyProgram
   },
   {
     id: 'highlights', label: 'Highlights', module: 'Kennis', mapper: 'notion-kennis-highlights@1',
