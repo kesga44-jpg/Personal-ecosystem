@@ -96,11 +96,31 @@ export interface RelationCell {
   unresolved: boolean;
 }
 
-/** Relation cell, e.g. `Titel (Map/Titel%20<id>.md), Ander (https://www.notion.so/Ander-<id>)`. */
+const PAGE_ID_AT_END = /(?:^|[^0-9a-f])([0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/iu;
+
+function relationPageId(part: string): string | null {
+  const reference = (part.match(/\(([^()]*)\)?$/u)?.[1] ?? part).trim();
+  let path: string;
+  if (/^https:\/\//iu.test(reference)) {
+    let url: URL;
+    try { url = new URL(reference); } catch { return null; }
+    if (!/(?:^|\.)(?:notion\.so|notion\.site|notion\.com)$/iu.test(url.hostname)) return null;
+    path = url.pathname.replace(/\/$/u, '');
+  } else {
+    const relative = reference.match(/^((?![a-z][a-z0-9+.-]*:|\/).+)\.md(?:#[^\s]*)?$/iu);
+    if (!relative) return null;
+    path = relative[1]!;
+  }
+  try { path = decodeURIComponent(path); } catch { return null; }
+  return path.match(PAGE_ID_AT_END)?.[1]?.replaceAll('-', '').toLowerCase() ?? null;
+}
+
+/** Read the page ID from each exported Notion link or Markdown path. */
 export function parseRelation(cell: string): RelationCell {
-  const value = cell.trim();
-  if (!value) return { pageIds: [], unresolved: false };
-  const pageIds = [...new Set([...value.matchAll(/([0-9a-f]{32})(?=\.md|\?|\)|,|\s|$)/giu)].map((match) => match[1]!.toLowerCase()))];
-  const parts = value.split(/\)\s*,\s*/u).filter((part) => part.trim());
-  return { pageIds, unresolved: pageIds.length < parts.length };
+  const parts = cell.trim().split(/\)\s*,\s*/u).filter(part => part.trim());
+  const ids = parts.map(relationPageId);
+  return {
+    pageIds: [...new Set(ids.filter(id => id !== null))],
+    unresolved: ids.some(id => id === null)
+  };
 }

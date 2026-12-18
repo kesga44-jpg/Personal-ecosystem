@@ -17,3 +17,14 @@ Extend the existing import, not a parallel system. No private source records, so
 - No new Supabase project or Worker unless demonstrated necessary. Existing encrypted storage and Auth remain authoritative.
 - Import and permanent sync remain disabled until their respective acceptance tests pass.
 - Report actual verified progress by package, not estimated completion based on documentation.
+
+## Testen voor de migratie
+
+1. Open op je vertrouwde apparaat **Back-up → Notion-import** in een testbuild.
+2. Pak alle delen van de Markdown/CSV-export uit en kies de overkoepelende map. Controleer ontbrekende links, bijlagen, databases zonder `_all.csv` en losse pagina’s voordat je een bron selecteert.
+3. Kies per database een bestemming en koppel de velden. Bij receptkolommen kies je een bestaand voedingsproduct en de eenheid uit de export. Deze koppelingen gelden tijdens de huidige droogloop. Controleer dat een recept zijn ingrediënten uit één bron haalt.
+4. Draai de droogloop. Controleer overgeslagen rijen, dubbele bronsleutels en conflicten. Een dagboek- of lichaamsregistratie deelt zijn datum met de bestaande registratie van die dag en kan bij een conflict niet worden voorgesteld als nieuw.
+5. Vergelijk een losse Markdown-pagina via **Money Manual vergelijken** met een bestaande sectie. De tekstvergelijking gebeurt lokaal.
+6. Bewaar het overzicht privé. Het kan brontitels en bestandsnamen bevatten.
+
+Deze stappen controleren alleen de bron en het voorstel. Vrijgave van de schrijfactie vereist een herstelbare versleutelde back-up, hervatbare schrijfbatches en een controle van de geschreven records volgens ADR 0025. Permanente Notion-synchronisatie vereist een eigen geautoriseerde Notion-verbinding van de PE-app. Leesrechten via een externe connector gelden alleen voor de inventarisatie.

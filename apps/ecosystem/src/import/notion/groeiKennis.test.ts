@@ -92,6 +92,11 @@ describe('conversie van Notion-waarden', () => {
   it('haalt pagina-ID’s uit relatiecellen en meldt namen zonder ID', () => {
     expect(parseRelation(`X (Map/X%20${G1}.md), Y (https://www.notion.so/Y-${G2}?pvs=21)`)).toEqual({ pageIds: [G1, G2], unresolved: false });
     expect(parseRelation(`X (Map/X%20${G1}.md), Alleen een naam`)).toEqual({ pageIds: [G1], unresolved: true });
+    const uuid = S1.replace(/^(........)(....)(....)(....)(............)$/u, '$1-$2-$3-$4-$5');
+    expect(parseRelation(`Titel, met komma (https://app.notion.com/p/${uuid}), Zelfde (Map/X%20${S1}.md)`))
+      .toEqual({ pageIds: [S1], unresolved: false });
+    expect(parseRelation(`Naam ${G1}, Buiten Notion (https://example.org/${G2})`))
+      .toEqual({ pageIds: [], unresolved: true });
     expect(parseRelation('')).toEqual({ pageIds: [], unresolved: false });
   });
 });

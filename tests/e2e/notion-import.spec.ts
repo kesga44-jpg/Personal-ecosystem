@@ -58,6 +58,13 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
   await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
   await expect(overview).toBeVisible();
 
+  // The already-open tool must process the same local export again without network access.
+  const baseline = await overview.getByRole('region', { name: 'Overzicht Recepten' }).innerText();
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  await expect.poll(() => overview.getByRole('region', { name: 'Overzicht Recepten' }).innerText()).toBe(baseline);
+  await page.context().setOffline(false);
+
   // Nothing was written: the Voeding database has no recipes.
   const recipes = await page.evaluate(() => new Promise<number>((resolve, reject) => {
     const request = indexedDB.open('personal-ecosystem-voeding');
