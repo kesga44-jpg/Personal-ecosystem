@@ -291,7 +291,7 @@ export async function mapProfileDatabases(
       let record: Record<string, unknown> = { id: item.id, ...item.values, createdAt: importedAt, updatedAt: importedAt };
       if (work.target.finish && !item.errors.length) {
         try {
-          record = { id: item.id, ...(work.target.id === 'studyPrograms' ? { createdAt: importedAt, updatedAt: importedAt } : {}), ...work.target.finish(item.values, lookups) };
+          record = { id: item.id, ...((work.target.id === 'studyPrograms' || work.target.id === 'transactions') ? { createdAt: importedAt, updatedAt: importedAt } : {}), ...work.target.finish(item.values, lookups) };
         } catch (cause) {
           item.errors.push(cause instanceof Error ? cause.message : 'Ongeldig record.');
         }
