@@ -4,7 +4,7 @@ import {
 } from '../../modules/groei/domain';
 import {
   CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
-  validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS
+  validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS, LOG_KINDS, validateLearningLog
 } from '../../modules/kennis/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
@@ -16,7 +16,7 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms';
+  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -177,6 +177,18 @@ export const TARGETS: readonly TargetDefinition[] = [
       startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
     },
     validate: validateSource
+  },
+  {
+    id: 'learningLog', label: 'Leerregistraties', module: 'Kennis', mapper: 'notion-kennis-learning-log@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'kind', label: 'Activiteit', kind: 'enum', options: LOG_KINDS, required: true },
+      { key: 'minutes', label: 'Minuten', kind: 'integer', min: 1, max: 1440, required: true },
+      { key: 'note', label: 'Notitie', kind: 'text' },
+      relation('sourceId', 'Bron', 'sources')
+    ],
+    defaults: { note: '', sourceId: null },
+    validate: validateLearningLog
   },
   {
     id: 'studyPrograms', label: 'Studieprogramma’s', module: 'Kennis', mapper: 'notion-kennis-study-programs@1',
