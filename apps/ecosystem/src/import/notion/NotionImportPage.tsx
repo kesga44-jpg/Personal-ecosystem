@@ -3,6 +3,7 @@ import { summarizeImportCoverage } from './coverage';
 import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
+import { databaseConfig as financienConfig } from '../../modules/financien/storage';
 import { databaseConfig as groeiConfig } from '../../modules/groei/storage';
 import { databaseConfig as krachtConfig } from '../../modules/kracht/storage';
 import { allExercises } from '../../modules/kracht/domain';
@@ -51,6 +52,7 @@ async function readContext(): Promise<DryRunContext> {
   }
   const stores: TargetStores = {
     ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'learningLog', 'highlights', 'insights', 'habitChecks']),
+    ...await readStores(financienConfig, ['transactions']),
     ...await readStores(sportConfig, ['activities']),
     ...await readStores(krachtConfig, ['sessions'])
   };
