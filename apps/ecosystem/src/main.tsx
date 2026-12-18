@@ -104,7 +104,9 @@ function Shell() {
     const run = () => {
       void import('./reminders/input')
         .then((module) => module.countVisibleReminders())
-        .then((next) => alive && setCount(next));
+        .then((next) => alive && setCount(next))
+        // The optional reminder chunk may be unavailable before the offline cache is warm.
+        .catch(() => undefined);
     };
     const first = window.setTimeout(run, 800);
     const interval = window.setInterval(() => document.visibilityState === 'visible' && run(), 5 * 60_000);
