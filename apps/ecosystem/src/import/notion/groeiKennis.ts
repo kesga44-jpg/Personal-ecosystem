@@ -264,13 +264,20 @@ export async function mapProfileDatabases(
           const page = pages.get(pageId);
           if (!sourceHasPage || !page || page.target !== field.target) {
             count.missing++;
+            item.errors.push(`${field.label}: gekoppeld record ontbreekt of heeft een ander type.`);
             continue;
           }
           ids.push(page.id);
           count.fromExport++;
-          if (page.unconfirmed || UNCONFIRMED.has(item.row.origin.rowMatch.confidence)) count.viaUnconfirmedMatch++;
+          if (page.unconfirmed || UNCONFIRMED.has(item.row.origin.rowMatch.confidence)) {
+            count.viaUnconfirmedMatch++;
+            item.errors.push(`${field.label}: gekoppeld record vereist bevestiging.`);
+          }
         }
-        if (cell.unresolved) count.missing++;
+        if (cell.unresolved) {
+          count.missing++;
+          item.errors.push(`${field.label}: bronverwijzing is niet eenduidig.`);
+        }
         if (field.kind === 'relations') item.values[key] = [...new Set(ids)];
         else if (ids.length > 1) item.errors.push(`${field.label}: meer dan één verwijzing.`);
         else item.values[key] = ids[0] ?? null;
