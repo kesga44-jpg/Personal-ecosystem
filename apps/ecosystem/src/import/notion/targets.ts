@@ -3,8 +3,8 @@ import {
   validateAction, validateEvaluation, validateGoal, validateHabit, validateSkill
 } from '../../modules/groei/domain';
 import {
-  CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES,
-  validateHighlight, validateInsight, validateSource
+  CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
+  validateHighlight, validateInsight, validateSource, validateCreator
 } from '../../modules/kennis/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
@@ -16,7 +16,7 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks';
+  | 'activities' | 'sessions' | 'habitChecks' | 'creators';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -143,6 +143,15 @@ export const TARGETS: readonly TargetDefinition[] = [
     validate: validateEvaluation
   },
   {
+    id: 'creators', label: 'Makers', module: 'Kennis', mapper: 'notion-kennis-creators@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'role', label: 'Rol', kind: 'enum', options: CREATOR_ROLES, required: true }
+    ],
+    defaults: {},
+    validate: validateCreator
+  },
+  {
     id: 'sources', label: 'Bronnen', module: 'Kennis', mapper: 'notion-kennis-sources@1',
     fields: [
       { key: 'title', label: 'Titel', kind: 'title', required: true },
@@ -160,7 +169,8 @@ export const TARGETS: readonly TargetDefinition[] = [
       { key: 'summary', label: 'Samenvatting', kind: 'text' },
       { key: 'notes', label: 'Notities', kind: 'text' },
       relations('goalIds', 'Doelen', 'goals'),
-      relations('skillIds', 'Vaardigheden', 'skills')
+      relations('skillIds', 'Vaardigheden', 'skills'),
+      relations('creatorIds', 'Makers', 'creators')
     ],
     defaults: {
       type: 'overig', category: 'algemeen', status: 'wil ik', labels: [], platform: '', url: '', progress: 0,
