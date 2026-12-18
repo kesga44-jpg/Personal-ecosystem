@@ -6,6 +6,7 @@ import {
   CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
   validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS, LOG_KINDS, validateLearningLog
 } from '../../modules/kennis/domain';
+import { DIRECTIONS, TRANSACTION_KINDS, INCOME_ALLOCATION_KINDS, MAX_CENTS, parseEuros, validateTransaction } from '../../modules/financien/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
 
@@ -16,7 +17,7 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog';
+  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -57,7 +58,7 @@ export interface FieldDefinition {
 export interface TargetDefinition {
   id: TargetId;
   label: string;
-  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht';
+  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht' | 'Financiën';
   mapper: string;
   fields: readonly FieldDefinition[];
   /** Values of a new record in the app, used for fields that are not mapped. */
@@ -177,6 +178,28 @@ export const TARGETS: readonly TargetDefinition[] = [
       startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
     },
     validate: validateSource
+  },
+  {
+    id: 'transactions', label: 'Persoonlijke transacties', module: 'Financiën', mapper: 'notion-financien-transactions@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'amount', label: 'Bedrag in EUR (positief)', kind: 'text', required: true },
+      { key: 'direction', label: 'Richting', kind: 'enum', options: DIRECTIONS, required: true },
+      { key: 'kind', label: 'Werkelijk of gepland', kind: 'enum', options: TRANSACTION_KINDS, required: true },
+      { key: 'incomeAllocationKind', label: 'Inkomensclassificatie', kind: 'enum', options: INCOME_ALLOCATION_KINDS },
+      { key: 'category', label: 'Categorie', kind: 'text' },
+      { key: 'counterparty', label: 'Tegenpartij', kind: 'text' },
+      { key: 'description', label: 'Omschrijving', kind: 'text' }
+    ],
+    defaults: { category: '', counterparty: '', description: '', incomeAllocationKind: null },
+    finish: (values) => {
+      const amountCents = parseEuros(String(values.amount));
+      if (amountCents <= 0 || amountCents > MAX_CENTS) throw new Error('Ongeldig bedrag.');
+      return { date: values.date, amountCents, direction: values.direction, kind: values.kind,
+        category: values.category, counterparty: values.counterparty, description: values.description,
+        incomeAllocationKind: values.incomeAllocationKind, categoryId: null, sourceId: null, potId: null };
+    },
+    validate: validateTransaction
   },
   {
     id: 'learningLog', label: 'Leerregistraties', module: 'Kennis', mapper: 'notion-kennis-learning-log@1',
