@@ -123,7 +123,8 @@ describe('mappers voor Groei en Kennis', () => {
     const results = await mapProfileDatabases(await inputs({ [ACTIONS]: profile }), exportedAt, {}, {}, importedAt);
     const actions = results.find((result) => result.databaseId === ACTIONS)!;
     const goals = results.find((result) => result.databaseId === GOALS)!;
-    expect(actions.rows[0]).toMatchObject({ status: 'nieuw', record: { status: 'klaar', doneAt: '2026-12-01', goalId: goals.rows[0]!.record!.id } });
+    expect(goals.rows[0]!.record).not.toBeNull();
+    expect(actions.rows[0]).toMatchObject({ status: 'overgeslagen', record: null, reason: expect.stringContaining('bronverwijzing is niet eenduidig') });
     expect(actions.rows[1]).toMatchObject({ status: 'overgeslagen', reason: 'Afgeronde actie zonder datum van afronden.' });
     // "Zonder pagina" is only a name in the relation cell.
     expect(actions.relations).toEqual([{ field: 'goalId', label: 'Doel', fromExport: 1, missing: 1, viaUnconfirmedMatch: 0 }]);
@@ -137,7 +138,7 @@ describe('mappers voor Groei en Kennis', () => {
     const insight = (await mapProfileDatabases((await inputs({ [HIGHLIGHTS]: crossed })).filter((input) => input.database.databaseId === HIGHLIGHTS), exportedAt, {}, {}, importedAt))[0]!;
     // The source database is not part of this run, so the relation cannot be resolved.
     expect(insight.relations[0]).toMatchObject({ fromExport: 0, missing: 1 });
-    expect(insight.rows[0]!.record).toMatchObject({ sourceId: null });
+    expect(insight.rows[0]).toMatchObject({ status: 'overgeslagen', record: null, reason: expect.stringContaining('gekoppeld record ontbreekt') });
   });
 
   it('vraagt eerst de verplichte velden en een kolom die in de export staat', async () => {
@@ -159,7 +160,9 @@ describe('mappers voor Groei en Kennis', () => {
     const second = await mapProfileDatabases(await inputs({ [ACTIONS]: { ...actionProfile, values: { status: { Yes: 'klaar', '': 'open' } } } }), exportedAt, { goals: stored }, {}, importedAt);
     const goalsAgain = second.find((result) => result.databaseId === GOALS)!;
     expect(goalsAgain.rows.map((row) => row.status)).toEqual(['ongewijzigd', 'lokaal_gewijzigd', 'nieuwe_kandidaat']);
-    expect(second.find((result) => result.databaseId === ACTIONS)!.rows[0]!.record).toMatchObject({ goalId: 'goal-0' });
+    expect(second.find((result) => result.databaseId === ACTIONS)!.rows[0]).toMatchObject({ status: 'overgeslagen', record: null });
+    const child = goalsAgain.rows[1]!;
+    expect(child.status).toBe('lokaal_gewijzigd');
   });
 
   it('een dagelijkse gewoonte krijgt altijd zeven keer per week', async () => {
