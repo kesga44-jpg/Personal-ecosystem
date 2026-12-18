@@ -10,6 +10,8 @@ import { DIRECTIONS, TRANSACTION_KINDS, INCOME_ALLOCATION_KINDS, MAX_CENTS, pars
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
 
+import { MODULE_TARGETS } from './moduleTargets';
+
 /**
  * Import targets: Groei and Kennis (A9), Sport, Kracht and habit checks (A15). Only the app fields are
  * defined here. Which Notion column feeds which field, and which source value means which status, is chosen
@@ -17,10 +19,11 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
+  | 'products' | 'exercises' | 'workouts' | 'quests' | 'entries' | 'days'
   | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions' | 'investmentPlans';
 
 export type FieldKind =
-  | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
+  | 'title' | 'text' | 'date' | 'timestamp' | 'lines' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
   /** A source value is matched by the owner to an existing app record (an exercise, a habit). */
   | 'lookup'
   /** Several source columns, each matched by the owner to an existing app record (habit checkbox columns). */
@@ -58,13 +61,14 @@ export interface FieldDefinition {
 export interface TargetDefinition {
   id: TargetId;
   label: string;
-  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht' | 'Financiën';
+  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht' | 'Financiën' | 'Voeding' | 'Duur' | 'SIDEQUEST' | 'Lichaam & Dagboek';
   mapper: string;
+  naturalDateId?: boolean;
   fields: readonly FieldDefinition[];
   /** Values of a new record in the app, used for fields that are not mapped. */
   defaults: Readonly<Record<string, unknown>>;
   /** Turns field values into the record shape of the module, when that differs from the fields. May throw. */
-  finish?(values: Record<string, unknown>, lookups: Lookups): Record<string, unknown>;
+  finish?(values: Record<string, unknown>, lookups: Lookups, importedAt: string): Record<string, unknown>;
   validate(record: unknown): void;
 }
 
@@ -334,7 +338,8 @@ export const TARGETS: readonly TargetDefinition[] = [
     ],
     defaults: {},
     validate: () => undefined
-  }
+  },
+  ...MODULE_TARGETS
 ];
 
 export function targetById(id: string): TargetDefinition | undefined {

@@ -3,6 +3,10 @@ import { summarizeImportCoverage } from './coverage';
 import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
+import { databaseConfig as dagboekConfig } from '../../modules/dagboek/storage';
+import { databaseConfig as duurConfig } from '../../modules/duur/storage';
+import { databaseConfig as lichaamConfig } from '../../modules/lichaam/storage';
+import { databaseConfig as sidequestConfig } from '@ecosystem/sidequest/App';
 import { databaseConfig as financienConfig } from '../../modules/financien/storage';
 import { databaseConfig as groeiConfig } from '../../modules/groei/storage';
 import { databaseConfig as krachtConfig } from '../../modules/kracht/storage';
@@ -19,6 +23,7 @@ import type { StoredRecord, TargetStores } from './groeiKennis';
 import { loadProfiles, newProfile, parseProfiles, saveProfiles, type ImportProfiles } from './profile';
 import type { IngredientColumnMapping } from '../../modules/voeding/migration/ingredientColumns';
 import { RecipeIngredientEditor } from './RecipeIngredientEditor';
+import { ManualPreviewCard } from './ManualPreviewCard';
 import { ProfileEditor, readColumns } from './ProfileEditor';
 import { buildReport, reportFileName } from './report';
 import type { Lookups } from './targets';
@@ -56,7 +61,12 @@ async function readContext(): Promise<DryRunContext> {
     ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'learningLog', 'highlights', 'insights', 'habitChecks']),
     ...await readStores(financienConfig, ['transactions', 'investmentPlans']),
     ...await readStores(sportConfig, ['activities']),
-    ...await readStores(krachtConfig, ['sessions'])
+    ...await readStores(krachtConfig, ['sessions', 'exercises']),
+    ...await readStores(duurConfig, ['workouts']),
+    ...await readStores(dagboekConfig, ['entries']),
+    ...await readStores(lichaamConfig, ['days']),
+    ...await readStores(sidequestConfig, ['quests']),
+    products: products.map(product => ({ ...product }))
   };
   return { recipes, recipeLines, products, stores, lookups: await readLookups(), excludedKeys: new Set(), tombstoneKeys: new Set() };
 }
@@ -369,12 +379,17 @@ export default function NotionImportPage() {
                       ))}</ul>
                     </details>
                   )}
-                  {analysis.rows.some((row) => row.status === 'overgeslagen') && (
-                    <details>
-                      <summary>Overgeslagen rijen ({analysis.statuses.overgeslagen})</summary>
-                      <ul>{analysis.rows.filter((row) => row.status === 'overgeslagen').map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {row.reason}</li>)}</ul>
-                    </details>
-                  )}
+                  {(['overgeslagen', 'conflict', 'fout', 'nieuwe_kandidaat'] as const).map(status => {
+                    const rows = analysis.rows.filter(row => row.status === status);
+                    if (!rows.length) return null;
+                    const label = status === 'overgeslagen' ? 'Overgeslagen rijen' : ROW_STATUS_LABELS[status];
+                    return (
+                      <details key={status}>
+                        <summary>{label} ({rows.length})</summary>
+                        <ul>{rows.map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {row.reason}</li>)}</ul>
+                      </details>
+                    );
+                  })}
                   {analysis.coverage.withoutRow.length > 0 && <p>Pagina’s zonder rij (niet geïmporteerd): {analysis.coverage.withoutRow.length}</p>}
                 </>
               )}
@@ -382,6 +397,8 @@ export default function NotionImportPage() {
           ))}
         </Card>
       )}
+
+      <ManualPreviewCard />
 
       <Card title="5. Importeren">
         <p className="item-subtitle">

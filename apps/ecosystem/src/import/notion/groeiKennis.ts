@@ -1,6 +1,6 @@
 import type { ImportOrigin, RowMatchConfidence } from '@ecosystem/core';
 import { canonicalJson, sha256Hex } from '../../backup';
-import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseUrl, Unreadable, type RelationCell } from './convert';
+import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseTimestamp, parseUrl, Unreadable, type RelationCell } from './convert';
 import { parseNotionDatabase, type ParsedDatabase, type ParsedRow } from './database';
 import { classifyRows, type DryRunOptions, type ExistingImport, type RowStatus } from './dryRun';
 import type { ScannedDatabase } from './exportScan';
@@ -69,6 +69,10 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
     case 'title':
     case 'text':
       return cell.trim();
+    case 'timestamp':
+      return parseTimestamp(cell);
+    case 'lines':
+      return cell.split(/\r\n|\r|\n/u).map(line => line.trim()).filter(Boolean);
     case 'date':
       return parseDate(cell);
     case 'integer':
@@ -221,10 +225,19 @@ export async function mapProfileDatabases(
           return;
         }
         if (UNCONFIRMED.has(row.origin.rowMatch.confidence)) errors.push('Rijkoppeling vereist goedkeuring in de inventaris.');
-        const decision = decisions.rows[rowIndex]!;
+        let decision = decisions.rows[rowIndex]!;
+        let id = decision.recordId ?? `nieuw-${databaseIndex}-${rowIndex}`;
+        if (target.naturalDateId && typeof values.date === 'string') {
+          if (decision.recordId && decision.recordId !== values.date) {
+            decision = { status: 'conflict', reason: 'De datum van het bestaande record wijkt af.' };
+          } else if (decision.status === 'nieuw' && stores[target.id]?.some(record => record.id === values.date)) {
+            decision = { status: 'conflict', reason: 'Er staat al een registratie op deze datum.' };
+          }
+          id = values.date;
+        }
         work.rows.push({
           row, values, relations, errors,
-          id: decision.recordId ?? `nieuw-${databaseIndex}-${rowIndex}`,
+          id,
           status: decision.status, reason: decision.reason
         });
       });
@@ -251,10 +264,15 @@ export async function mapProfileDatabases(
     }
   }
   const occurrences = new Map<string, number>();
+  const dateOccurrences = new Map<string, number>();
   for (const work of working) {
     for (const item of work.rows) {
       const key = pageKey(work.target.id, item.row.origin.key.value);
       occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+      if (work.target.naturalDateId && typeof item.values.date === 'string') {
+        const dateKey = pageKey(work.target.id, item.id);
+        dateOccurrences.set(dateKey, (dateOccurrences.get(dateKey) ?? 0) + 1);
+      }
     }
   }
   for (const work of working) {
@@ -264,6 +282,11 @@ export async function mapProfileDatabases(
       if ((occurrences.get(key) ?? 0) > 1) {
         item.status = 'fout';
         item.reason = 'Dezelfde sleutel staat meer dan eens in de export.';
+      }
+      if ((dateOccurrences.get(pageKey(work.target.id, item.id)) ?? 0) > 1 &&
+          (item.status === 'nieuw' || item.status === 'bijgewerkt')) {
+        item.status = 'conflict';
+        item.reason = 'Meerdere bronrijen gebruiken deze datum.';
       }
       if (options.tombstoneKeys?.has(origin.key.value)) {
         pages.delete(key);
@@ -327,7 +350,7 @@ export async function mapProfileDatabases(
       let record: Record<string, unknown> = { id: item.id, ...item.values, createdAt: importedAt, updatedAt: importedAt };
       if (work.target.finish && !item.errors.length) {
         try {
-          record = { id: item.id, ...((work.target.id === 'studyPrograms' || work.target.id === 'transactions' || work.target.id === 'investmentPlans') ? { createdAt: importedAt, updatedAt: importedAt } : {}), ...work.target.finish(item.values, lookups) };
+          record = { id: item.id, ...((work.target.id === 'studyPrograms' || work.target.id === 'transactions' || work.target.id === 'investmentPlans') ? { createdAt: importedAt, updatedAt: importedAt } : {}), ...work.target.finish(item.values, lookups, importedAt) };
         } catch (cause) {
           item.errors.push(cause instanceof Error ? cause.message : 'Ongeldig record.');
         }

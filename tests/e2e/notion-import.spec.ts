@@ -197,3 +197,31 @@ test('Notion-import: receptkolom koppelen aan een bestaand voedingsproduct', asy
   await overview.getByText('Ingrediënten in de droogloop').click();
   await expect(overview.getByText('Voorbeeldpap — 12.5 ml Testproduct')).toBeVisible();
 });
+
+test('Notion-import: Money Manual toont lokale verschillen en behoudt de bestaande sectie', async ({ page }) => {
+  await page.goto(`${base}/back-up/notion-import`);
+  const section = page.locator('section.card', { has: page.getByRole('heading', { name: 'Money Manual vergelijken' }) });
+  await section.getByLabel('Markdown-bestand').setInputFiles({
+    name: 'notion-manual.md', mimeType: 'text/markdown', buffer: Buffer.from('Nieuwe voorbeeldregel')
+  });
+  await section.getByLabel('Sectie in Financiën').selectOption('strategie');
+  await section.getByRole('button', { name: 'Sectie vergelijken' }).click();
+  await expect(section.getByRole('status')).toHaveText('Nieuwe tekst voor een lege sectie.');
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('personal-ecosystem-financien');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('manual', 'readwrite');
+      transaction.objectStore('manual').add({ id: 'strategie', text: 'Bestaande voorbeeldregel', updatedAt: '2026-11-30T12:00:00Z' });
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => { database.close(); reject(transaction.error); };
+    };
+  }));
+  await section.getByRole('button', { name: 'Sectie vergelijken' }).click();
+  await expect(section.getByRole('status')).toHaveText('De brontekst verschilt van de bestaande sectie.');
+  await section.getByText('Bestaande sectie bekijken').click();
+  await section.getByText('Brontekst bekijken').click();
+  await expect(section.getByText('Bestaande voorbeeldregel')).toBeVisible();
+  await expect(section.getByText('Nieuwe voorbeeldregel')).toBeVisible();
+});

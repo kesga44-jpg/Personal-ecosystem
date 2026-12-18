@@ -34,6 +34,16 @@ export function parseDate(cell: string): string | null {
   throw new Unreadable('datum');
 }
 
+/** Require a source timestamp with an explicit UTC offset. */
+export function parseTimestamp(cell: string): string | null {
+  const value = cell.trim();
+  if (!value) return null;
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u.test(value) ||
+      !Number.isFinite(Date.parse(value))) throw new Unreadable('starttijd met tijdzone');
+  parseDate(value);
+  return value;
+}
+
 /** Whole number within bounds. Empty gives null. */
 export function parseInteger(cell: string, min: number, max: number): number | null {
   const value = cell.trim();
