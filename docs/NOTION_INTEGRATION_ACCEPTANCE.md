@@ -28,3 +28,9 @@ Extend the existing import, not a parallel system. No private source records, so
 6. Bewaar het overzicht privé. Het kan brontitels en bestandsnamen bevatten.
 
 Deze stappen controleren alleen de bron en het voorstel. Vrijgave van de schrijfactie vereist een herstelbare versleutelde back-up, hervatbare schrijfbatches en een controle van de geschreven records volgens ADR 0025. Permanente Notion-synchronisatie vereist een eigen geautoriseerde Notion-verbinding van de PE-app. Leesrechten via een externe connector gelden alleen voor de inventarisatie.
+
+### Krachttrainingen met gekoppelde sets
+
+Kies **Krachttrainingen met gekoppelde sets** voor de bron met trainingen en **Losse sets voor gekoppelde trainingen** voor de bron met de setregels. Koppel in de training de relatie naar de sets. Koppel per set de oefening via de gekozen oefenbron of via een bestaand record in Kracht. Onderscheid herhalingen, kilogram en seconden als afzonderlijke velden.
+
+De droogloop volgt de volgorde van de setrelatie. Opeenvolgende sets van dezelfde oefening staan bij elkaar. Als dezelfde oefening later terugkomt, begint een nieuw blok. Een ontbrekende, ongeldige of dubbel gekoppelde set blokkeert de betrokken training. Oorspronkelijke start- en eindtijden kunnen samen worden opgegeven. Bij een bron met alleen een datum blijft de afspraak van de bestaande mapper gelden, met 12:00 UTC als technische tijd.

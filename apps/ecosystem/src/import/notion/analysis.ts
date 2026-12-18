@@ -1,3 +1,4 @@
+import type { SessionExercise } from '../../modules/kracht/domain';
 import type { RowMatchConfidence } from '@ecosystem/core';
 import { pageCoverage, parseNotionDatabase, type PageCoverage } from './database';
 import type { ExportScan, ScannedDatabase } from './exportScan';
@@ -60,6 +61,7 @@ export interface ReviewRow {
 
 export interface StatusRow {
   ingredients?: string[];
+  strengthExercises?: readonly SessionExercise[];
   title: string;
   status: RowStatus;
   reason: string;
@@ -247,7 +249,12 @@ export async function analyzeExport(
       analysis.unknownColumns = result.parsed.normalizedColumns.filter((column) => !used.has(column));
       summarize(analysis, result.parsed);
       analysis.coverage = pageCoverage(result.parsed);
-      analysis.rows = result.rows.map((row) => ({ title: row.row.title, status: row.status, reason: row.reason }));
+      analysis.rows = result.rows.map((row) => ({
+        title: row.row.title,
+        status: row.status,
+        reason: row.reason,
+        ...(row.strengthExercises ? { strengthExercises: row.strengthExercises } : {})
+      }));
       analysis.relations = result.relations;
     }
     analysis.statuses = countStatuses(analysis.rows);

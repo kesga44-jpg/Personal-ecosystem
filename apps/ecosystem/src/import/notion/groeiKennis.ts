@@ -1,7 +1,9 @@
+import type { SessionExercise } from '../../modules/kracht/domain';
 import type { ImportOrigin, RowMatchConfidence } from '@ecosystem/core';
 import { canonicalJson, sha256Hex } from '../../backup';
 import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseTimestamp, parseUrl, Unreadable, type RelationCell } from './convert';
 import { parseNotionDatabase, type ParsedDatabase, type ParsedRow } from './database';
+import { assembleStrengthWorkouts } from './strengthWorkouts';
 import { classifyRows, type DryRunOptions, type ExistingImport, type RowStatus } from './dryRun';
 import type { ScannedDatabase } from './exportScan';
 import type { DatabaseProfile } from './profile';
@@ -30,6 +32,8 @@ export interface MappedRow {
   record: Record<string, unknown> | null;
   status: RowStatus;
   reason: string;
+  strengthExercises?: readonly SessionExercise[];
+  strengthSetOrigins?: ParsedRow['origin'][];
 }
 
 /** Relation counts per field (ADR 0025 § 5, § 5a). */
@@ -80,7 +84,9 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
     case 'decimal':
       return parseDecimal(cell, field.min!, field.max!);
     case 'lookup': {
-      const id = profile.values[field.key]?.[cell.trim()];
+      const value = cell.trim();
+      const id = profile.values[field.key]?.[value];
+      if (!field.required && !value && id === undefined) return null;
       if (id === undefined) throw new Unreadable('waarde niet gekoppeld');
       if (!lookups[field.lookup!].some((option) => option.id === id)) throw new Unreadable('gekoppeld record bestaat niet meer;');
       return id;
@@ -110,6 +116,10 @@ function notionOrigin(value: unknown): ImportOrigin | null {
   if (origin.source !== 'notion' || !key || typeof key.value !== 'string' || typeof origin.databaseId !== 'string' ||
       typeof origin.sourceHash !== 'string' || typeof origin.importedHash !== 'string') return null;
   return origin as unknown as ImportOrigin;
+}
+
+function storageTarget(target: TargetId): TargetId {
+  return target === 'strengthWorkouts' ? 'sessions' : target;
 }
 
 interface Working {
@@ -198,7 +208,7 @@ export async function mapProfileDatabases(
       }
       const decisions = classifyRows(
         parsed.rows.map((row) => ({ key: row.origin.key, databaseId: row.origin.databaseId, sourceHash: row.origin.sourceHash })),
-        existing.filter((record) => record.target === target.id),
+        existing.filter((record) => record.target === storageTarget(target.id)),
         options
       );
       parsed.rows.forEach((row, rowIndex) => {
@@ -267,7 +277,7 @@ export async function mapProfileDatabases(
   const dateOccurrences = new Map<string, number>();
   for (const work of working) {
     for (const item of work.rows) {
-      const key = pageKey(work.target.id, item.row.origin.key.value);
+      const key = pageKey(storageTarget(work.target.id), item.row.origin.key.value);
       occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
       if (work.target.naturalDateId && typeof item.values.date === 'string') {
         const dateKey = pageKey(work.target.id, item.id);
@@ -279,7 +289,7 @@ export async function mapProfileDatabases(
     for (const item of work.rows) {
       const origin = item.row.origin;
       const key = pageKey(work.target.id, origin.key.value);
-      if ((occurrences.get(key) ?? 0) > 1) {
+      if ((occurrences.get(pageKey(storageTarget(work.target.id), origin.key.value)) ?? 0) > 1) {
         item.status = 'fout';
         item.reason = 'Dezelfde sleutel staat meer dan eens in de export.';
       }
@@ -294,6 +304,18 @@ export async function mapProfileDatabases(
       }
       if (origin.key.kind !== 'notion_page_id' || item.errors.length || item.status !== 'nieuw') continue;
       addPage(work.target.id, origin.key.value, { id: item.id, unconfirmed: false });
+    }
+  }
+
+  const selectedWorkouts = working.filter(work => work.target.id === 'strengthWorkouts')
+    .flatMap(work => work.rows).filter(row => row.status !== 'uitgesloten' && row.status !== 'eerder_verwijderd');
+  const setOwners = new Map<string, number>();
+  for (const workout of selectedWorkouts) {
+    for (const id of workout.relations.get('setIds')?.pageIds ?? []) setOwners.set(id, (setOwners.get(id) ?? 0) + 1);
+  }
+  for (const workout of selectedWorkouts) {
+    if (workout.relations.get('setIds')?.pageIds.some(id => (setOwners.get(id) ?? 0) > 1)) {
+      workout.errors.push('Een set hoort bij meer dan één training.');
     }
   }
 
@@ -363,10 +385,12 @@ export async function mapProfileDatabases(
         }
       }
       const writes = item.status === 'nieuw' || item.status === 'bijgewerkt';
-      if (writes && item.errors.length) {
+      const compareGrouped = work.target.id === 'strengthWorkouts' &&
+        (item.status === 'ongewijzigd' || item.status === 'lokaal_gewijzigd');
+      if ((writes || compareGrouped) && item.errors.length) {
         rows.push({ row: item.row, record: null, status: 'overgeslagen', reason: item.errors.join(' ') });
       } else {
-        rows.push({ row: item.row, record: writes ? record : null, status: item.status, reason: item.reason });
+        rows.push({ row: item.row, record: (writes || compareGrouped) ? record : null, status: item.status, reason: item.reason });
       }
     }
     results.push({
@@ -413,5 +437,6 @@ export async function mapProfileDatabases(
       changed = true;
     }
   }
+  await assembleStrengthWorkouts(results, stores, lookups, existing, recordHash);
   return results;
 }

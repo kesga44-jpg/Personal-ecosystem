@@ -20,7 +20,7 @@ import { MODULE_TARGETS } from './moduleTargets';
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
   | 'products' | 'exercises' | 'workouts' | 'quests' | 'entries' | 'days'
-  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions' | 'investmentPlans';
+  | 'activities' | 'sessions' | 'strengthWorkouts' | 'strengthSets' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions' | 'investmentPlans';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'timestamp' | 'lines' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -329,6 +329,36 @@ export const TARGETS: readonly TargetDefinition[] = [
       };
     },
     validate: (record) => validateSession(record)
+  },
+  {
+    id: 'strengthWorkouts', label: 'Krachttrainingen met gekoppelde sets', module: 'Kracht', mapper: 'notion-kracht-linked-sessions@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'startedAt', label: 'Start (ISO 8601 met tijdzone)', kind: 'timestamp' },
+      { key: 'finishedAt', label: 'Einde (ISO 8601 met tijdzone)', kind: 'timestamp' },
+      { ...relations('setIds', 'Gekoppelde sets', 'strengthSets'), required: true }
+    ],
+    defaults: { startedAt: null, finishedAt: null },
+    validate: value => {
+      const row = value as { setIds?: unknown[] };
+      if (!row.setIds?.length) throw new Error('Koppel minstens één set uit de export.');
+    }
+  },
+  {
+    id: 'strengthSets', label: 'Losse sets voor gekoppelde trainingen', module: 'Kracht', mapper: 'notion-kracht-set-rows@1',
+    fields: [
+      relation('exerciseId', 'Relatie naar oefening', 'exercises'),
+      { key: 'exerciseLookup', label: 'Oefening uit Kracht kiezen', kind: 'lookup', lookup: 'exercises' },
+      { key: 'reps', label: 'Herhalingen', kind: 'integer', min: 1, max: 500 },
+      { key: 'weightKg', label: 'Gewicht (kg)', kind: 'decimal', min: 0, max: 500 },
+      { key: 'seconds', label: 'Duur (seconden)', kind: 'integer', min: 1, max: 7200 }
+    ],
+    defaults: { exerciseId: null, exerciseLookup: null, reps: null, weightKg: null, seconds: null },
+    validate: value => {
+      const row = value as { exerciseId: string | null; exerciseLookup: string | null };
+      if (Boolean(row.exerciseId) === Boolean(row.exerciseLookup)) throw new Error('Kies precies één manier om de oefening te koppelen.');
+    }
   },
   {
     id: 'habitChecks', label: 'Afvinkingen van gewoontes', module: 'Groei', mapper: 'notion-groei-habit-checks@1',

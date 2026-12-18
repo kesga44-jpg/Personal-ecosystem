@@ -232,3 +232,43 @@ test('Notion-import: Money Manual toont lokale verschillen en behoudt de bestaan
   await expect(section.getByText('Bestaande voorbeeldregel')).toBeVisible();
   await expect(section.getByText('Nieuwe voorbeeldregel')).toBeVisible();
 });
+
+test('Notion-import: gekoppelde Kracht-sets behouden hun volgorde en waarden', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('gekoppelde-kracht-sets');
+  const secondId = '9'.repeat(32);
+  const workoutId = '8'.repeat(32);
+  const links = `Tweede (https://www.notion.so/Tweede-${secondId}), Eerste (https://www.notion.so/Eerste-${P1})`;
+  const exportFiles: Record<string, string> = {
+    [`Training ${DB}_all.csv`]: `Naam,Datum,Sets\nProeftraining,2026-11-30,"${links}"\n`,
+    [`Training/Proeftraining ${workoutId}.md`]: `# Proeftraining\n\nDatum: 2026-11-30\nSets: ${links}\n`,
+    [`Setregels ${DB2}_all.csv`]: 'Naam,Oefening,Herhalingen,Gewicht\nEerste,Kniebuiging,8,30\nTweede,Kniebuiging,10,32.5\n',
+    [`Setregels/Eerste ${P1}.md`]: '# Eerste\n\nOefening: Kniebuiging\nHerhalingen: 8\nGewicht: 30\n',
+    [`Setregels/Tweede ${secondId}.md`]: '# Tweede\n\nOefening: Kniebuiging\nHerhalingen: 10\nGewicht: 32.5\n'
+  };
+  for (const [path, content] of Object.entries(exportFiles)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), content);
+  }
+
+  await page.goto(`${base}/back-up/notion-import`);
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await page.getByLabel('Mapping voor Training').selectOption({ label: 'Krachttrainingen met gekoppelde sets → Kracht' });
+  const workout = page.getByRole('group', { name: 'Velden voor Training' });
+  await workout.getByLabel('Datum (verplicht)').selectOption('Datum');
+  await workout.getByLabel('Gekoppelde sets (verplicht)').selectOption('Sets');
+
+  await page.getByLabel('Mapping voor Setregels').selectOption({ label: 'Losse sets voor gekoppelde trainingen → Kracht' });
+  const sets = page.getByRole('group', { name: 'Velden voor Setregels' });
+  await sets.getByRole('combobox', { name: /^Oefening uit Kracht kiezen Per waarde/ }).selectOption('Oefening');
+  await sets.getByRole('combobox', { name: 'Oefening uit Kracht kiezen: Kniebuiging', exact: true }).selectOption({ label: 'Squat' });
+  await sets.getByRole('combobox', { name: 'Herhalingen', exact: true }).selectOption('Herhalingen');
+  await sets.getByRole('combobox', { name: /^Gewicht .* Getal/ }).selectOption('Gewicht');
+
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  const proposed = page.getByRole('region', { name: 'Overzicht Training' });
+  await expect(proposed).toContainText('Nieuw: 1');
+  await expect(page.getByRole('region', { name: 'Overzicht Setregels' })).toContainText('Opgenomen in een training: 2');
+  await proposed.getByText('Krachttrainingen in de droogloop').click();
+  await expect(proposed.locator('ol > li')).toHaveText(['10 herhalingen · 32.5 kg', '8 herhalingen · 30 kg']);
+  await expect(page.getByRole('button', { name: 'Importeren (nog niet vrijgegeven)' })).toBeDisabled();
+});

@@ -379,6 +379,27 @@ export default function NotionImportPage() {
                       ))}</ul>
                     </details>
                   )}
+                  {analysis.rows.some(row => row.strengthExercises) && (
+                    <details>
+                      <summary>Krachttrainingen in de droogloop</summary>
+                      {analysis.rows.filter(row => row.strengthExercises).map((row, index) => (
+                        <section key={index}>
+                          <h4>{row.title || '(zonder titel)'}</h4>
+                          <ul>{row.strengthExercises!.map((exercise, block) => (
+                            <li key={block}>
+                              {exercise.name}
+                              <ol>{exercise.sets.map((set, position) => (
+                                <li key={position}>
+                                  {set.reps === null ? `${set.seconds} s` : `${set.reps} herhalingen`}
+                                  {set.weightKg !== null && ` · ${set.weightKg} kg`}
+                                </li>
+                              ))}</ol>
+                            </li>
+                          ))}</ul>
+                        </section>
+                      ))}
+                    </details>
+                  )}
                   {(['overgeslagen', 'conflict', 'fout', 'nieuwe_kandidaat'] as const).map(status => {
                     const rows = analysis.rows.filter(row => row.status === status);
                     if (!rows.length) return null;
