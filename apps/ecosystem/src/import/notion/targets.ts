@@ -6,7 +6,7 @@ import {
   CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
   validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS, LOG_KINDS, validateLearningLog
 } from '../../modules/kennis/domain';
-import { DIRECTIONS, TRANSACTION_KINDS, INCOME_ALLOCATION_KINDS, MAX_CENTS, parseEuros, validateTransaction } from '../../modules/financien/domain';
+import { DIRECTIONS, TRANSACTION_KINDS, INCOME_ALLOCATION_KINDS, MAX_CENTS, parseEuros, validateTransaction, validateInvestmentPlan, PLAN_STATUSES, RISK_PROFILES, FREQUENCIES } from '../../modules/financien/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
 
@@ -17,7 +17,7 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions';
+  | 'activities' | 'sessions' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions' | 'investmentPlans';
 
 export type FieldKind =
   | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
@@ -178,6 +178,28 @@ export const TARGETS: readonly TargetDefinition[] = [
       startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
     },
     validate: validateSource
+  },
+  {
+    id: 'investmentPlans', label: 'Investeringsstrategie', module: 'Financiën', mapper: 'notion-financien-investment-plans@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'status', label: 'Status', kind: 'enum', options: PLAN_STATUSES },
+      { key: 'strategy', label: 'Strategie', kind: 'text' },
+      { key: 'principles', label: 'Principes', kind: 'text' },
+      { key: 'goal', label: 'Doel', kind: 'text' },
+      { key: 'target', label: 'Doelbedrag EUR', kind: 'text' },
+      { key: 'horizonYear', label: 'Horizonjaar', kind: 'integer', min: 2000, max: 2200, required: true },
+      { key: 'riskProfile', label: 'Risicoprofiel', kind: 'enum', options: RISK_PROFILES, required: true },
+      { key: 'contribution', label: 'Geplande periodieke inleg EUR', kind: 'text', required: true },
+      { key: 'frequency', label: 'Frequentie', kind: 'enum', options: FREQUENCIES, required: true },
+      { key: 'startDate', label: 'Startdatum', kind: 'date', required: true }
+    ],
+    defaults: { status: 'concept', strategy: '', principles: '', goal: '', target: '' },
+    finish: ({ target, contribution, ...values }) => ({
+      ...values, targetCents: target ? parseEuros(String(target)) : null,
+      contributionCents: parseEuros(String(contribution)), allocation: []
+    }),
+    validate: validateInvestmentPlan
   },
   {
     id: 'transactions', label: 'Persoonlijke transacties', module: 'Financiën', mapper: 'notion-financien-transactions@1',
