@@ -58,6 +58,13 @@ test('Notion-import: herkenning, mapping en droogloop schrijven niets', async ({
   await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
   await expect(overview).toBeVisible();
 
+  // The already-open tool must process the same local export again without network access.
+  const baseline = await overview.getByRole('region', { name: 'Overzicht Recepten' }).innerText();
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  await expect.poll(() => overview.getByRole('region', { name: 'Overzicht Recepten' }).innerText()).toBe(baseline);
+  await page.context().setOffline(false);
+
   // Nothing was written: the Voeding database has no recipes.
   const recipes = await page.evaluate(() => new Promise<number>((resolve, reject) => {
     const request = indexedDB.open('personal-ecosystem-voeding');
@@ -79,10 +86,13 @@ test('Notion-import: Groei-doelen koppelen met een eigen profiel, droogloop met 
   page.on('pageerror', (error) => errors.push(error.message));
   const G = 'cccccccccccccccccccccccccccccccc';
   const P = '44444444444444444444444444444444';
+  const child = '55555555555555555555555555555555';
+  const relation = `Fitter worden (Doelen/Fitter%20worden%20${P}.md)`;
   const folder = testInfo.outputPath('Notion-groei');
   const exportFiles: Record<string, string> = {
-    [`Doelen ${G}_all.csv`]: `Doel,Fase,Hoofd\nFitter worden,Loopt,\nEerste 5 km,Loopt,"Fitter worden (Doelen/Fitter%20worden%20${P}.md)"\n`,
-    [`Doelen/Fitter worden ${P}.md`]: '# Fitter worden\n\nFase: Loopt\n'
+    [`Doelen ${G}_all.csv`]: `Doel,Fase,Hoofd\nFitter worden,Loopt,\nEerste 5 km,Loopt,"${relation}"\nVolgende loop,Loopt,"${relation}"\n`,
+    [`Doelen/Fitter worden ${P}.md`]: '# Fitter worden\n\nFase: Loopt\n',
+    [`Doelen/Eerste 5 km ${child}.md`]: `# Eerste 5 km\n\nFase: Loopt\nHoofd: ${relation}\n`
   };
   for (const [path, content] of Object.entries(exportFiles)) {
     await mkdir(dirname(join(folder, path)), { recursive: true });
@@ -102,8 +112,10 @@ test('Notion-import: Groei-doelen koppelen met een eigen profiel, droogloop met 
   await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
   const overview = page.getByRole('region', { name: 'Overzicht Doelen' });
   await expect(overview).toContainText('Nieuw: 2');
-  // The second row has no page of its own (replacement key), so its relation cannot be laid (ADR 0025 § 5).
-  await expect(overview.getByRole('list', { name: 'Relaties Doelen' })).toContainText('Hoofddoel: 0 uit de export, 1 ontbrekend in de bronexport');
+  await expect(overview).toContainText('Overgeslagen: 1');
+  await expect(overview.getByRole('list', { name: 'Relaties Doelen' })).toContainText('Hoofddoel: 1 uit de export, 1 ontbrekend in de bronexport');
+  await overview.getByText('Overgeslagen rijen (1)').click();
+  await expect(overview).toContainText('Volgende loop: Hoofddoel');
 
   // The profile stays on this device; after reloading, the same choice is preset.
   await page.reload();
@@ -154,4 +166,109 @@ test('Notion-import: een workout-database naar Kracht, met de oefening gekoppeld
   }));
   expect(sessions).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('Notion-import: receptkolom koppelen aan een bestaand voedingsproduct', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('Notion-ingredienten');
+  await mkdir(join(folder, 'Recepten'), { recursive: true });
+  await writeFile(join(folder, `Recepten ${DB}_all.csv`), 'Naam,Porties,Hoeveelheid\nVoorbeeldpap,2,"12,5"\n');
+  await writeFile(join(folder, 'Recepten', `Voorbeeldpap ${P1}.md`),
+    '# Voorbeeldpap\n\nPorties: 2\nHoeveelheid: 12,5\n\n## Bereiding\n\n1. Mengen.\n');
+
+  await page.goto(`${base}/back-up/notion-import`);
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await expect(page.getByLabel('Mapping voor Recepten')).toBeVisible();
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('personal-ecosystem-voeding');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('products', 'readwrite');
+      transaction.objectStore('products').add({
+        id: 'existing', name: 'Testproduct', brand: '', barcode: null,
+        per100: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+        servingGrams: null, source: 'eigen', updatedAt: '2026-11-30T12:00:00Z'
+      });
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => { database.close(); reject(transaction.error); };
+    };
+  }));
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await page.getByText('Ingrediëntkolommen koppelen').click();
+  await expect(page.getByLabel('Product voor Hoeveelheid')).toBeDisabled();
+  await page.getByLabel('Eenheid voor Hoeveelheid').selectOption('ml');
+  await page.getByLabel('Product voor Hoeveelheid').selectOption({ label: 'Testproduct' });
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  const overview = page.getByRole('region', { name: 'Overzicht Recepten' });
+  await expect(overview).toContainText('Nieuw: 1');
+  await overview.getByText('Ingrediënten in de droogloop').click();
+  await expect(overview.getByText('Voorbeeldpap — 12.5 ml Testproduct')).toBeVisible();
+});
+
+test('Notion-import: Money Manual toont lokale verschillen en behoudt de bestaande sectie', async ({ page }) => {
+  await page.goto(`${base}/back-up/notion-import`);
+  const section = page.locator('section.card', { has: page.getByRole('heading', { name: 'Money Manual vergelijken' }) });
+  await section.getByLabel('Markdown-bestand').setInputFiles({
+    name: 'notion-manual.md', mimeType: 'text/markdown', buffer: Buffer.from('Nieuwe voorbeeldregel')
+  });
+  await section.getByLabel('Sectie in Financiën').selectOption('strategie');
+  await section.getByRole('button', { name: 'Sectie vergelijken' }).click();
+  await expect(section.getByRole('status')).toHaveText('Nieuwe tekst voor een lege sectie.');
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('personal-ecosystem-financien');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction('manual', 'readwrite');
+      transaction.objectStore('manual').add({ id: 'strategie', text: 'Bestaande voorbeeldregel', updatedAt: '2026-11-30T12:00:00Z' });
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => { database.close(); reject(transaction.error); };
+    };
+  }));
+  await section.getByRole('button', { name: 'Sectie vergelijken' }).click();
+  await expect(section.getByRole('status')).toHaveText('De brontekst verschilt van de bestaande sectie.');
+  await section.getByText('Bestaande sectie bekijken').click();
+  await section.getByText('Brontekst bekijken').click();
+  await expect(section.getByText('Bestaande voorbeeldregel')).toBeVisible();
+  await expect(section.getByText('Nieuwe voorbeeldregel')).toBeVisible();
+});
+
+test('Notion-import: gekoppelde Kracht-sets behouden hun volgorde en waarden', async ({ page }, testInfo) => {
+  const folder = testInfo.outputPath('gekoppelde-kracht-sets');
+  const secondId = '9'.repeat(32);
+  const workoutId = '8'.repeat(32);
+  const links = `Tweede (https://www.notion.so/Tweede-${secondId}), Eerste (https://www.notion.so/Eerste-${P1})`;
+  const exportFiles: Record<string, string> = {
+    [`Training ${DB}_all.csv`]: `Naam,Datum,Sets\nProeftraining,2026-11-30,"${links}"\n`,
+    [`Training/Proeftraining ${workoutId}.md`]: `# Proeftraining\n\nDatum: 2026-11-30\nSets: ${links}\n`,
+    [`Setregels ${DB2}_all.csv`]: 'Naam,Oefening,Herhalingen,Gewicht\nEerste,Kniebuiging,8,30\nTweede,Kniebuiging,10,32.5\n',
+    [`Setregels/Eerste ${P1}.md`]: '# Eerste\n\nOefening: Kniebuiging\nHerhalingen: 8\nGewicht: 30\n',
+    [`Setregels/Tweede ${secondId}.md`]: '# Tweede\n\nOefening: Kniebuiging\nHerhalingen: 10\nGewicht: 32.5\n'
+  };
+  for (const [path, content] of Object.entries(exportFiles)) {
+    await mkdir(dirname(join(folder, path)), { recursive: true });
+    await writeFile(join(folder, path), content);
+  }
+
+  await page.goto(`${base}/back-up/notion-import`);
+  await page.getByLabel('Exportmap').setInputFiles(folder);
+  await page.getByLabel('Mapping voor Training').selectOption({ label: 'Krachttrainingen met gekoppelde sets → Kracht' });
+  const workout = page.getByRole('group', { name: 'Velden voor Training' });
+  await workout.getByLabel('Datum (verplicht)').selectOption('Datum');
+  await workout.getByLabel('Gekoppelde sets (verplicht)').selectOption('Sets');
+
+  await page.getByLabel('Mapping voor Setregels').selectOption({ label: 'Losse sets voor gekoppelde trainingen → Kracht' });
+  const sets = page.getByRole('group', { name: 'Velden voor Setregels' });
+  await sets.getByRole('combobox', { name: /^Oefening uit Kracht kiezen Per waarde/ }).selectOption('Oefening');
+  await sets.getByRole('combobox', { name: 'Oefening uit Kracht kiezen: Kniebuiging', exact: true }).selectOption({ label: 'Squat' });
+  await sets.getByRole('combobox', { name: 'Herhalingen', exact: true }).selectOption('Herhalingen');
+  await sets.getByRole('combobox', { name: /^Gewicht .* Getal/ }).selectOption('Gewicht');
+
+  await page.getByRole('button', { name: 'Droogloop uitvoeren' }).click();
+  const proposed = page.getByRole('region', { name: 'Overzicht Training' });
+  await expect(proposed).toContainText('Nieuw: 1');
+  await expect(page.getByRole('region', { name: 'Overzicht Setregels' })).toContainText('Opgenomen in een training: 2');
+  await proposed.getByText('Krachttrainingen in de droogloop').click();
+  await expect(proposed.locator('ol > li')).toHaveText(['10 herhalingen · 32.5 kg', '8 herhalingen · 30 kg']);
+  await expect(page.getByRole('button', { name: 'Importeren (nog niet vrijgegeven)' })).toBeDisabled();
 });

@@ -3,11 +3,14 @@ import {
   validateAction, validateEvaluation, validateGoal, validateHabit, validateSkill
 } from '../../modules/groei/domain';
 import {
-  CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES,
-  validateHighlight, validateInsight, validateSource
+  CATEGORIES, SOURCE_STATUSES, SOURCE_TYPES, CREATOR_ROLES,
+  validateHighlight, validateInsight, validateSource, validateCreator, validateStudyProgram, STUDY_STEPS, LOG_KINDS, validateLearningLog
 } from '../../modules/kennis/domain';
+import { DIRECTIONS, TRANSACTION_KINDS, INCOME_ALLOCATION_KINDS, MAX_CENTS, parseEuros, validateTransaction, validateInvestmentPlan, PLAN_STATUSES, RISK_PROFILES, FREQUENCIES } from '../../modules/financien/domain';
 import { validateSession } from '../../modules/kracht/domain';
 import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
+
+import { MODULE_TARGETS } from './moduleTargets';
 
 /**
  * Import targets: Groei and Kennis (A9), Sport, Kracht and habit checks (A15). Only the app fields are
@@ -16,10 +19,11 @@ import { sportLabels, validateSportActivity } from '@ecosystem/sportapp/domain';
  */
 export type TargetId =
   | 'goals' | 'skills' | 'habits' | 'actions' | 'evaluations' | 'sources' | 'highlights' | 'insights'
-  | 'activities' | 'sessions' | 'habitChecks';
+  | 'products' | 'exercises' | 'workouts' | 'quests' | 'entries' | 'days'
+  | 'activities' | 'sessions' | 'strengthWorkouts' | 'strengthSets' | 'habitChecks' | 'creators' | 'studyPrograms' | 'learningLog' | 'transactions' | 'investmentPlans';
 
 export type FieldKind =
-  | 'title' | 'text' | 'date' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
+  | 'title' | 'text' | 'date' | 'timestamp' | 'lines' | 'integer' | 'decimal' | 'percent' | 'enum' | 'checkbox' | 'list' | 'url' | 'relation' | 'relations'
   /** A source value is matched by the owner to an existing app record (an exercise, a habit). */
   | 'lookup'
   /** Several source columns, each matched by the owner to an existing app record (habit checkbox columns). */
@@ -57,13 +61,14 @@ export interface FieldDefinition {
 export interface TargetDefinition {
   id: TargetId;
   label: string;
-  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht';
+  module: 'Groei' | 'Kennis' | 'Sport' | 'Kracht' | 'Financiën' | 'Voeding' | 'Duur' | 'SIDEQUEST' | 'Lichaam & Dagboek';
   mapper: string;
+  naturalDateId?: boolean;
   fields: readonly FieldDefinition[];
   /** Values of a new record in the app, used for fields that are not mapped. */
   defaults: Readonly<Record<string, unknown>>;
   /** Turns field values into the record shape of the module, when that differs from the fields. May throw. */
-  finish?(values: Record<string, unknown>, lookups: Lookups): Record<string, unknown>;
+  finish?(values: Record<string, unknown>, lookups: Lookups, importedAt: string): Record<string, unknown>;
   validate(record: unknown): void;
 }
 
@@ -143,6 +148,15 @@ export const TARGETS: readonly TargetDefinition[] = [
     validate: validateEvaluation
   },
   {
+    id: 'creators', label: 'Makers', module: 'Kennis', mapper: 'notion-kennis-creators@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'role', label: 'Rol', kind: 'enum', options: CREATOR_ROLES, required: true }
+    ],
+    defaults: {},
+    validate: validateCreator
+  },
+  {
     id: 'sources', label: 'Bronnen', module: 'Kennis', mapper: 'notion-kennis-sources@1',
     fields: [
       { key: 'title', label: 'Titel', kind: 'title', required: true },
@@ -160,13 +174,94 @@ export const TARGETS: readonly TargetDefinition[] = [
       { key: 'summary', label: 'Samenvatting', kind: 'text' },
       { key: 'notes', label: 'Notities', kind: 'text' },
       relations('goalIds', 'Doelen', 'goals'),
-      relations('skillIds', 'Vaardigheden', 'skills')
+      relations('skillIds', 'Vaardigheden', 'skills'),
+      relations('creatorIds', 'Makers', 'creators')
     ],
     defaults: {
       type: 'overig', category: 'algemeen', status: 'wil ik', labels: [], platform: '', url: '', progress: 0,
       startedAt: null, finishedAt: null, rating: null, favorite: false, summary: '', notes: '', goalIds: [], skillIds: [], creatorIds: []
     },
     validate: validateSource
+  },
+  {
+    id: 'investmentPlans', label: 'Investeringsstrategie', module: 'Financiën', mapper: 'notion-financien-investment-plans@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'status', label: 'Status', kind: 'enum', options: PLAN_STATUSES },
+      { key: 'strategy', label: 'Strategie', kind: 'text' },
+      { key: 'principles', label: 'Principes', kind: 'text' },
+      { key: 'goal', label: 'Doel', kind: 'text' },
+      { key: 'target', label: 'Doelbedrag EUR', kind: 'text' },
+      { key: 'horizonYear', label: 'Horizonjaar', kind: 'integer', min: 2000, max: 2200, required: true },
+      { key: 'riskProfile', label: 'Risicoprofiel', kind: 'enum', options: RISK_PROFILES, required: true },
+      { key: 'contribution', label: 'Geplande periodieke inleg EUR', kind: 'text', required: true },
+      { key: 'frequency', label: 'Frequentie', kind: 'enum', options: FREQUENCIES, required: true },
+      { key: 'startDate', label: 'Startdatum', kind: 'date', required: true }
+    ],
+    defaults: { status: 'concept', strategy: '', principles: '', goal: '', target: '' },
+    finish: ({ target, contribution, ...values }) => ({
+      ...values, targetCents: target ? parseEuros(String(target)) : null,
+      contributionCents: parseEuros(String(contribution)), allocation: []
+    }),
+    validate: validateInvestmentPlan
+  },
+  {
+    id: 'transactions', label: 'Persoonlijke transacties', module: 'Financiën', mapper: 'notion-financien-transactions@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'amount', label: 'Bedrag in EUR (positief)', kind: 'text', required: true },
+      { key: 'direction', label: 'Richting', kind: 'enum', options: DIRECTIONS, required: true },
+      { key: 'kind', label: 'Werkelijk of gepland', kind: 'enum', options: TRANSACTION_KINDS, required: true },
+      { key: 'incomeAllocationKind', label: 'Inkomensclassificatie', kind: 'enum', options: INCOME_ALLOCATION_KINDS },
+      { key: 'category', label: 'Categorie', kind: 'text' },
+      { key: 'counterparty', label: 'Tegenpartij', kind: 'text' },
+      { key: 'description', label: 'Omschrijving', kind: 'text' }
+    ],
+    defaults: { category: '', counterparty: '', description: '', incomeAllocationKind: null },
+    finish: (values) => {
+      const amountCents = parseEuros(String(values.amount));
+      if (amountCents <= 0 || amountCents > MAX_CENTS) throw new Error('Ongeldig bedrag.');
+      return { date: values.date, amountCents, direction: values.direction, kind: values.kind,
+        category: values.category, counterparty: values.counterparty, description: values.description,
+        incomeAllocationKind: values.incomeAllocationKind, categoryId: null, sourceId: null, potId: null };
+    },
+    validate: validateTransaction
+  },
+  {
+    id: 'learningLog', label: 'Leerregistraties', module: 'Kennis', mapper: 'notion-kennis-learning-log@1',
+    fields: [
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'kind', label: 'Activiteit', kind: 'enum', options: LOG_KINDS, required: true },
+      { key: 'minutes', label: 'Minuten', kind: 'integer', min: 1, max: 1440, required: true },
+      { key: 'note', label: 'Notitie', kind: 'text' },
+      relation('sourceId', 'Bron', 'sources')
+    ],
+    defaults: { note: '', sourceId: null },
+    validate: validateLearningLog
+  },
+  {
+    id: 'studyPrograms', label: 'Studieprogramma’s', module: 'Kennis', mapper: 'notion-kennis-study-programs@1',
+    fields: [
+      { ...relation('sourceId', 'Bron', 'sources'), required: true },
+      ...STUDY_STEPS.flatMap((step, index): FieldDefinition[] => [
+        { key: 'note' + index, label: step + ' — notitie', kind: 'text' },
+        { key: 'doneAt' + index, label: step + ' — afgerond op', kind: 'date' }
+      ]),
+      { key: 'measureStart', label: 'Begin meting', kind: 'date' },
+      { key: 'measureResult', label: 'Meetresultaat', kind: 'text' }
+    ],
+    defaults: { sourceId: null, measureStart: null, measureResult: '' },
+    finish: (values) => ({
+      sourceId: values.sourceId,
+      steps: STUDY_STEPS.map((_, index) => ({
+        note: values['note' + index] ?? '',
+        doneAt: values['doneAt' + index] ?? null,
+        done: values['doneAt' + index] != null
+      })),
+      measureStart: values.measureStart,
+      measureResult: values.measureResult
+    }),
+    validate: validateStudyProgram
   },
   {
     id: 'highlights', label: 'Highlights', module: 'Kennis', mapper: 'notion-kennis-highlights@1',
@@ -236,6 +331,36 @@ export const TARGETS: readonly TargetDefinition[] = [
     validate: (record) => validateSession(record)
   },
   {
+    id: 'strengthWorkouts', label: 'Krachttrainingen met gekoppelde sets', module: 'Kracht', mapper: 'notion-kracht-linked-sessions@1',
+    fields: [
+      { key: 'name', label: 'Naam', kind: 'title', required: true },
+      { key: 'date', label: 'Datum', kind: 'date', required: true },
+      { key: 'startedAt', label: 'Start (ISO 8601 met tijdzone)', kind: 'timestamp' },
+      { key: 'finishedAt', label: 'Einde (ISO 8601 met tijdzone)', kind: 'timestamp' },
+      { ...relations('setIds', 'Gekoppelde sets', 'strengthSets'), required: true }
+    ],
+    defaults: { startedAt: null, finishedAt: null },
+    validate: value => {
+      const row = value as { setIds?: unknown[] };
+      if (!row.setIds?.length) throw new Error('Koppel minstens één set uit de export.');
+    }
+  },
+  {
+    id: 'strengthSets', label: 'Losse sets voor gekoppelde trainingen', module: 'Kracht', mapper: 'notion-kracht-set-rows@1',
+    fields: [
+      relation('exerciseId', 'Relatie naar oefening', 'exercises'),
+      { key: 'exerciseLookup', label: 'Oefening uit Kracht kiezen', kind: 'lookup', lookup: 'exercises' },
+      { key: 'reps', label: 'Herhalingen', kind: 'integer', min: 1, max: 500 },
+      { key: 'weightKg', label: 'Gewicht (kg)', kind: 'decimal', min: 0, max: 500 },
+      { key: 'seconds', label: 'Duur (seconden)', kind: 'integer', min: 1, max: 7200 }
+    ],
+    defaults: { exerciseId: null, exerciseLookup: null, reps: null, weightKg: null, seconds: null },
+    validate: value => {
+      const row = value as { exerciseId: string | null; exerciseLookup: string | null };
+      if (Boolean(row.exerciseId) === Boolean(row.exerciseLookup)) throw new Error('Kies precies één manier om de oefening te koppelen.');
+    }
+  },
+  {
     id: 'habitChecks', label: 'Afvinkingen van gewoontes', module: 'Groei', mapper: 'notion-groei-habit-checks@1',
     fields: [
       { key: 'date', label: 'Datum', kind: 'date', required: true },
@@ -243,7 +368,8 @@ export const TARGETS: readonly TargetDefinition[] = [
     ],
     defaults: {},
     validate: () => undefined
-  }
+  },
+  ...MODULE_TARGETS
 ];
 
 export function targetById(id: string): TargetDefinition | undefined {

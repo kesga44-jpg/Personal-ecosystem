@@ -1,7 +1,9 @@
-import type { RowMatchConfidence } from '@ecosystem/core';
+import type { SessionExercise } from '../../modules/kracht/domain';
+import type { ImportOrigin, RowMatchConfidence } from '@ecosystem/core';
 import { canonicalJson, sha256Hex } from '../../backup';
-import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseUrl, Unreadable, type RelationCell } from './convert';
+import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseTimestamp, parseUrl, Unreadable, type RelationCell } from './convert';
 import { parseNotionDatabase, type ParsedDatabase, type ParsedRow } from './database';
+import { assembleStrengthWorkouts } from './strengthWorkouts';
 import { classifyRows, type DryRunOptions, type ExistingImport, type RowStatus } from './dryRun';
 import type { ScannedDatabase } from './exportScan';
 import type { DatabaseProfile } from './profile';
@@ -30,6 +32,8 @@ export interface MappedRow {
   record: Record<string, unknown> | null;
   status: RowStatus;
   reason: string;
+  strengthExercises?: readonly SessionExercise[];
+  strengthSetOrigins?: ParsedRow['origin'][];
 }
 
 /** Relation counts per field (ADR 0025 § 5, § 5a). */
@@ -69,6 +73,10 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
     case 'title':
     case 'text':
       return cell.trim();
+    case 'timestamp':
+      return parseTimestamp(cell);
+    case 'lines':
+      return cell.split(/\r\n|\r|\n/u).map(line => line.trim()).filter(Boolean);
     case 'date':
       return parseDate(cell);
     case 'integer':
@@ -76,7 +84,9 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
     case 'decimal':
       return parseDecimal(cell, field.min!, field.max!);
     case 'lookup': {
-      const id = profile.values[field.key]?.[cell.trim()];
+      const value = cell.trim();
+      const id = profile.values[field.key]?.[value];
+      if (!field.required && !value && id === undefined) return null;
       if (id === undefined) throw new Unreadable('waarde niet gekoppeld');
       if (!lookups[field.lookup!].some((option) => option.id === id)) throw new Unreadable('gekoppeld record bestaat niet meer;');
       return id;
@@ -99,13 +109,17 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
   }
 }
 
-function notionOrigin(value: unknown): ExistingImport['origin'] | null {
+function notionOrigin(value: unknown): ImportOrigin | null {
   if (!value || typeof value !== 'object') return null;
   const origin = value as Record<string, unknown>;
   const key = origin.key as Record<string, unknown> | undefined;
   if (origin.source !== 'notion' || !key || typeof key.value !== 'string' || typeof origin.databaseId !== 'string' ||
       typeof origin.sourceHash !== 'string' || typeof origin.importedHash !== 'string') return null;
-  return origin as unknown as ExistingImport['origin'];
+  return origin as unknown as ImportOrigin;
+}
+
+function storageTarget(target: TargetId): TargetId {
+  return target === 'strengthWorkouts' ? 'sessions' : target;
 }
 
 interface Working {
@@ -138,7 +152,7 @@ export async function mapProfileDatabases(
 ): Promise<ProfileDatabaseResult[]> {
   const existingChecks = new Set((stores.habitChecks ?? []).map((check) => check.id));
   const seenChecks = new Set<string>();
-  const existing: (ExistingImport & { target: TargetId })[] = [];
+  const existing: (ExistingImport & { target: TargetId; origin: ImportOrigin })[] = [];
   for (const [target, records] of Object.entries(stores) as [TargetId, readonly StoredRecord[]][]) {
     for (const record of records) {
       const origin = notionOrigin(record.origin);
@@ -194,7 +208,7 @@ export async function mapProfileDatabases(
       }
       const decisions = classifyRows(
         parsed.rows.map((row) => ({ key: row.origin.key, databaseId: row.origin.databaseId, sourceHash: row.origin.sourceHash })),
-        existing.filter((record) => record.target === target.id),
+        existing.filter((record) => record.target === storageTarget(target.id)),
         options
       );
       parsed.rows.forEach((row, rowIndex) => {
@@ -221,10 +235,19 @@ export async function mapProfileDatabases(
           return;
         }
         if (UNCONFIRMED.has(row.origin.rowMatch.confidence)) errors.push('Rijkoppeling vereist goedkeuring in de inventaris.');
-        const decision = decisions.rows[rowIndex]!;
+        let decision = decisions.rows[rowIndex]!;
+        let id = decision.recordId ?? `nieuw-${databaseIndex}-${rowIndex}`;
+        if (target.naturalDateId && typeof values.date === 'string') {
+          if (decision.recordId && decision.recordId !== values.date) {
+            decision = { status: 'conflict', reason: 'De datum van het bestaande record wijkt af.' };
+          } else if (decision.status === 'nieuw' && stores[target.id]?.some(record => record.id === values.date)) {
+            decision = { status: 'conflict', reason: 'Er staat al een registratie op deze datum.' };
+          }
+          id = values.date;
+        }
         work.rows.push({
           row, values, relations, errors,
-          id: decision.recordId ?? `nieuw-${databaseIndex}-${rowIndex}`,
+          id,
           status: decision.status, reason: decision.reason
         });
       });
@@ -233,15 +256,66 @@ export async function mapProfileDatabases(
     }
   }
 
-  // Round two: page ID → record, only for rows with a real Notion page ID (§ 5).
-  const pages = new Map<string, { target: TargetId; id: string; unconfirmed: boolean }>();
+  // Scope identities to the relation's destination store and keep ambiguity visible.
+  type Page = { id: string; unconfirmed: boolean };
+  const pageKey = (target: TargetId, pageId: string) => `${target}:${pageId}`;
+  const pages = new Map<string, Page | null>();
+  function addPage(target: TargetId, pageId: string, page: Page) {
+    const key = pageKey(target, pageId);
+    pages.set(key, pages.has(key) ? null : page);
+  }
   for (const record of existing) {
-    if (record.origin.key.kind === 'notion_page_id') pages.set(record.origin.key.value, { target: record.target, id: record.recordId, unconfirmed: false });
+    const keys = [record.origin.key, ...(record.origin.previousKeys ?? [])];
+    for (const key of new Set(keys.filter(key => key.kind === 'notion_page_id').map(key => key.value))) {
+      addPage(record.target, key, {
+        id: record.recordId,
+        unconfirmed: UNCONFIRMED.has(record.origin.rowMatch?.confidence)
+      });
+    }
+  }
+  const occurrences = new Map<string, number>();
+  const dateOccurrences = new Map<string, number>();
+  for (const work of working) {
+    for (const item of work.rows) {
+      const key = pageKey(storageTarget(work.target.id), item.row.origin.key.value);
+      occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+      if (work.target.naturalDateId && typeof item.values.date === 'string') {
+        const dateKey = pageKey(work.target.id, item.id);
+        dateOccurrences.set(dateKey, (dateOccurrences.get(dateKey) ?? 0) + 1);
+      }
+    }
   }
   for (const work of working) {
     for (const item of work.rows) {
-      if (item.row.origin.key.kind !== 'notion_page_id' || item.errors.length || item.status === 'fout' || item.status === 'uitgesloten' || item.status === 'eerder_verwijderd') continue;
-      pages.set(item.row.origin.key.value, { target: work.target.id, id: item.id, unconfirmed: UNCONFIRMED.has(item.row.origin.rowMatch.confidence) });
+      const origin = item.row.origin;
+      const key = pageKey(work.target.id, origin.key.value);
+      if ((occurrences.get(pageKey(storageTarget(work.target.id), origin.key.value)) ?? 0) > 1) {
+        item.status = 'fout';
+        item.reason = 'Dezelfde sleutel staat meer dan eens in de export.';
+      }
+      if ((dateOccurrences.get(pageKey(work.target.id, item.id)) ?? 0) > 1 &&
+          (item.status === 'nieuw' || item.status === 'bijgewerkt')) {
+        item.status = 'conflict';
+        item.reason = 'Meerdere bronrijen gebruiken deze datum.';
+      }
+      if (options.tombstoneKeys?.has(origin.key.value)) {
+        pages.delete(key);
+        continue;
+      }
+      if (origin.key.kind !== 'notion_page_id' || item.errors.length || item.status !== 'nieuw') continue;
+      addPage(work.target.id, origin.key.value, { id: item.id, unconfirmed: false });
+    }
+  }
+
+  const selectedWorkouts = working.filter(work => work.target.id === 'strengthWorkouts')
+    .flatMap(work => work.rows).filter(row => row.status !== 'uitgesloten' && row.status !== 'eerder_verwijderd');
+  const setOwners = new Map<string, number>();
+  for (const workout of selectedWorkouts) {
+    for (const id of workout.relations.get('setIds')?.pageIds ?? []) setOwners.set(id, (setOwners.get(id) ?? 0) + 1);
+  }
+  for (const workout of selectedWorkouts) {
+    if (workout.relations.get('setIds')?.pageIds.some(id => (setOwners.get(id) ?? 0) > 1)) {
+      workout.errors.push('Een set hoort bij meer dan één training.');
     }
   }
 
@@ -261,16 +335,23 @@ export async function mapProfileDatabases(
         const count = counts.get(key)!;
         const ids: string[] = [];
         for (const pageId of cell.pageIds) {
-          const page = pages.get(pageId);
-          if (!sourceHasPage || !page || page.target !== field.target) {
+          const page = pages.get(pageKey(field.target!, pageId));
+          if (!sourceHasPage || !page) {
             count.missing++;
+            item.errors.push(`${field.label}: gekoppeld record ontbreekt of heeft een ander type.`);
             continue;
           }
           ids.push(page.id);
           count.fromExport++;
-          if (page.unconfirmed || UNCONFIRMED.has(item.row.origin.rowMatch.confidence)) count.viaUnconfirmedMatch++;
+          if (page.unconfirmed || UNCONFIRMED.has(item.row.origin.rowMatch.confidence)) {
+            count.viaUnconfirmedMatch++;
+            item.errors.push(`${field.label}: gekoppeld record vereist bevestiging.`);
+          }
         }
-        if (cell.unresolved) count.missing++;
+        if (cell.unresolved) {
+          count.missing++;
+          item.errors.push(`${field.label}: bronverwijzing is niet eenduidig.`);
+        }
         if (field.kind === 'relations') item.values[key] = [...new Set(ids)];
         else if (ids.length > 1) item.errors.push(`${field.label}: meer dan één verwijzing.`);
         else item.values[key] = ids[0] ?? null;
@@ -291,7 +372,7 @@ export async function mapProfileDatabases(
       let record: Record<string, unknown> = { id: item.id, ...item.values, createdAt: importedAt, updatedAt: importedAt };
       if (work.target.finish && !item.errors.length) {
         try {
-          record = { id: item.id, ...work.target.finish(item.values, lookups) };
+          record = { id: item.id, ...((work.target.id === 'studyPrograms' || work.target.id === 'transactions' || work.target.id === 'investmentPlans') ? { createdAt: importedAt, updatedAt: importedAt } : {}), ...work.target.finish(item.values, lookups, importedAt) };
         } catch (cause) {
           item.errors.push(cause instanceof Error ? cause.message : 'Ongeldig record.');
         }
@@ -304,10 +385,12 @@ export async function mapProfileDatabases(
         }
       }
       const writes = item.status === 'nieuw' || item.status === 'bijgewerkt';
-      if (writes && item.errors.length) {
+      const compareGrouped = work.target.id === 'strengthWorkouts' &&
+        (item.status === 'ongewijzigd' || item.status === 'lokaal_gewijzigd');
+      if ((writes || compareGrouped) && item.errors.length) {
         rows.push({ row: item.row, record: null, status: 'overgeslagen', reason: item.errors.join(' ') });
       } else {
-        rows.push({ row: item.row, record: writes ? record : null, status: item.status, reason: item.reason });
+        rows.push({ row: item.row, record: (writes || compareGrouped) ? record : null, status: item.status, reason: item.reason });
       }
     }
     results.push({
@@ -315,5 +398,45 @@ export async function mapProfileDatabases(
       relations: [...counts.values()], error: work.error
     });
   }
+  // A proposed record may refer to another proposed record that failed validation.
+  // Propagate blocked dependencies until no further records need to be skipped.
+  const persisted = new Set(Object.entries(stores).flatMap(([target, records]) =>
+    records.map(record => pageKey(target as TargetId, record.id))));
+  const available = new Set(persisted);
+  const proposed = results.flatMap(result => result.rows.map(row => ({ row, target: result.target, result })));
+  for (const { row, target } of proposed) {
+    if (row.record && typeof row.record.id === 'string') available.add(pageKey(target.id, row.record.id));
+  }
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const { row, target, result } of proposed) {
+      if (!row.record) continue;
+      const missing = target.fields.filter(field => {
+        if (field.kind !== 'relation' && field.kind !== 'relations') return false;
+        const value = row.record![field.key];
+        const ids = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+        return ids.some(id => typeof id === 'string' && !available.has(pageKey(field.target!, id)));
+      });
+      if (!missing.length) continue;
+      const id = row.record.id;
+      if (typeof id === 'string' && !persisted.has(pageKey(target.id, id))) {
+        available.delete(pageKey(target.id, id));
+      }
+      for (const field of missing) {
+        const count = result.relations.find(relation => relation.field === field.key)!;
+        const value = row.record[field.key];
+        const ids = Array.isArray(value) ? value : [value];
+        const lost = ids.filter(id => typeof id === 'string' && !available.has(pageKey(field.target!, id))).length;
+        count.fromExport -= lost;
+        count.missing += lost;
+      }
+      row.record = null;
+      row.status = 'overgeslagen';
+      row.reason = 'Gekoppeld record niet beschikbaar: ' + missing.map(field => field.label).join(', ');
+      changed = true;
+    }
+  }
+  await assembleStrengthWorkouts(results, stores, lookups, existing, recordHash);
   return results;
 }

@@ -11,6 +11,7 @@ import {
   SOURCE_STATUSES,
   SOURCE_TYPES,
   STUDY_STEPS,
+  TEXT_MAX,
   allLabels,
   filterSources,
   finishedInYear,
@@ -1089,22 +1090,37 @@ function StudyPage({ data, run }: { data: Data; run: Run }) {
 }
 
 function ProgramCard({ program, data, run, today }: { program: StudyProgram; data: Data; run: Run; today: string }) {
-  const [result, setResult] = useState(program.measureResult);
+  const [result, setResult] = useState<string | null>(null);
+  const source = data.sources.find(item => item.id === program.sourceId);
   const measure = measureState(program, today);
-  const save = (next: StudyProgram) => {
+  const save = (change: (current: StudyProgram) => StudyProgram) => run(async db => {
+    const current = await db.get<StudyProgram>('studyPrograms', program.id);
+    if (!current) throw new Error('Dit studieprogramma bestaat niet meer.');
+    const next = change(current);
     validateStudyProgram(next);
-    return run((db) => db.put('studyPrograms', next));
-  };
+    await db.put('studyPrograms', next);
+  });
   return (
     <Card title={titleOf(data.sources, program.sourceId)} action={<StatusPill tone={programProgress(program) === 100 ? 'good' : 'neutral'}>{programProgress(program)}%</StatusPill>}>
+      {source && (
+        <div className="chip-row">
+          <Link className="chip" to={`/bibliotheek/${encodeURIComponent(source.id)}`}>Bron openen</Link>
+          <Link className="chip" to={`/logboek?herhaal=${encodeURIComponent(source.id)}`}>Leermoment noteren</Link>
+        </div>
+      )}
       <ol className="stack">
         {STUDY_STEPS.map((step, index) => (
           <li key={step}>
             <label className="row" style={{ justifyContent: 'flex-start', gap: '0.5rem' }}>
-              <input type="checkbox" checked={program.steps[index]!.done} onChange={() => void save(toggleStudyStep(program, index, today))} aria-label={`${step} afgerond`} />
+              <input type="checkbox" checked={program.steps[index]!.done} onChange={() => void save(current => toggleStudyStep(current, index, today))} aria-label={`${step} afgerond`} />
               <span>{step}</span>
               {program.steps[index]!.doneAt && <small className="item-subtitle">{formatDate(program.steps[index]!.doneAt)}</small>}
             </label>
+            <StudyStepNote note={program.steps[index]!.note} label={step} onSave={note => save(current => ({
+              ...current,
+              steps: current.steps.map((item, position) => position === index ? { ...item, note } : item),
+              updatedAt: nowIso()
+            }))} />
           </li>
         ))}
       </ol>
@@ -1113,12 +1129,36 @@ function ProgramCard({ program, data, run, today }: { program: StudyProgram; dat
         {measure.state === 'niet gestart' ? 'start zodra je stap 3 afvinkt' : measure.state === 'loopt' ? `nog ${measure.daysLeft} dagen (meten op ${formatDate(measure.due)})` : `meet nu je verbetering (sinds ${formatDate(measure.due)})`}
       </p>
       <Field label="Meetresultaat">
-        <textarea value={result} onChange={(event) => setResult(event.target.value)} onBlur={() => result !== program.measureResult && void save({ ...program, measureResult: result, updatedAt: nowIso() })} />
+        <textarea maxLength={TEXT_MAX} value={result ?? program.measureResult} onChange={event => setResult(event.target.value)} />
+        <Button variant="secondary" disabled={result === null || result === program.measureResult} onClick={async () => {
+          if (result !== null && await save(current => ({ ...current, measureResult: result, updatedAt: nowIso() }))) {
+            setResult(draft => draft === result ? null : draft);
+          }
+        }}>Meetresultaat opslaan</Button>
       </Field>
       <ConfirmAction label="Studieprogramma verwijderen" confirmMessage="Dit studieprogramma verwijderen?" onConfirm={() => void run((db) => db.remove('studyPrograms', program.id))}>
         Verwijderen
       </ConfirmAction>
     </Card>
+  );
+}
+
+function StudyStepNote({ note, label, onSave }: {
+  note: string;
+  label: string;
+  onSave(note: string): Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <details>
+      <summary>{note ? 'Notitie bekijken' : 'Notitie toevoegen'}</summary>
+      <Field label={`Notitie bij ${label}`}>
+        <textarea maxLength={TEXT_MAX} value={draft ?? note} onChange={event => setDraft(event.target.value)} />
+      </Field>
+      <Button variant="secondary" disabled={draft === null || draft === note} onClick={async () => {
+        if (draft !== null && await onSave(draft)) setDraft(current => current === draft ? null : current);
+      }}>Notitie opslaan</Button>
+    </details>
   );
 }
 

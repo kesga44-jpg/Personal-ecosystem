@@ -52,6 +52,12 @@ export function ProfileEditor({ databaseName, csv, lookups, profile, onChange }:
   return (
     <fieldset className="stack" aria-label={`Velden voor ${databaseName}`}>
       <legend>Velden voor {databaseName} ({target.label})</legend>
+      {target.id === 'strengthWorkouts' && (
+        <p>Koppel de kolom met de sets in hun oorspronkelijke volgorde. Kies voor de aparte bron met setregels ‘Losse sets voor gekoppelde trainingen’.</p>
+      )}
+      {target.id === 'strengthSets' && (
+        <p>Koppel de oefening via de Notion-relatie of kies per bronwaarde een bestaande oefening in Kracht.</p>
+      )}
       {target.fields.map((field) => {
         if (field.kind === 'columns') {
           const options = lookups[field.lookup!];
@@ -117,7 +123,7 @@ export function ProfileEditor({ databaseName, csv, lookups, profile, onChange }:
                           onChange({ ...profile, values: { ...profile.values, [field.key]: map } });
                         }}
                       >
-                        <option value="">— niet koppelen (rij wordt overgeslagen)</option>
+                        <option value="">{target.id === 'strengthSets' ? '— niet koppelen' : '— niet koppelen (rij wordt overgeslagen)'}</option>
                         {field.kind === 'enum'
                           ? field.options!.map((option) => <option key={option} value={option}>{option}</option>)
                           : lookups[field.lookup!].map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}

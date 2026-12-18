@@ -92,6 +92,11 @@ describe('conversie van Notion-waarden', () => {
   it('haalt pagina-ID’s uit relatiecellen en meldt namen zonder ID', () => {
     expect(parseRelation(`X (Map/X%20${G1}.md), Y (https://www.notion.so/Y-${G2}?pvs=21)`)).toEqual({ pageIds: [G1, G2], unresolved: false });
     expect(parseRelation(`X (Map/X%20${G1}.md), Alleen een naam`)).toEqual({ pageIds: [G1], unresolved: true });
+    const uuid = S1.replace(/^(........)(....)(....)(....)(............)$/u, '$1-$2-$3-$4-$5');
+    expect(parseRelation(`Titel, met komma (https://app.notion.com/p/${uuid}), Zelfde (Map/X%20${S1}.md)`))
+      .toEqual({ pageIds: [S1], unresolved: false });
+    expect(parseRelation(`Naam ${G1}, Buiten Notion (https://example.org/${G2})`))
+      .toEqual({ pageIds: [], unresolved: true });
     expect(parseRelation('')).toEqual({ pageIds: [], unresolved: false });
   });
 });
@@ -123,7 +128,8 @@ describe('mappers voor Groei en Kennis', () => {
     const results = await mapProfileDatabases(await inputs({ [ACTIONS]: profile }), exportedAt, {}, {}, importedAt);
     const actions = results.find((result) => result.databaseId === ACTIONS)!;
     const goals = results.find((result) => result.databaseId === GOALS)!;
-    expect(actions.rows[0]).toMatchObject({ status: 'nieuw', record: { status: 'klaar', doneAt: '2026-12-01', goalId: goals.rows[0]!.record!.id } });
+    expect(goals.rows[0]!.record).not.toBeNull();
+    expect(actions.rows[0]).toMatchObject({ status: 'overgeslagen', record: null, reason: expect.stringContaining('bronverwijzing is niet eenduidig') });
     expect(actions.rows[1]).toMatchObject({ status: 'overgeslagen', reason: 'Afgeronde actie zonder datum van afronden.' });
     // "Zonder pagina" is only a name in the relation cell.
     expect(actions.relations).toEqual([{ field: 'goalId', label: 'Doel', fromExport: 1, missing: 1, viaUnconfirmedMatch: 0 }]);
@@ -137,7 +143,64 @@ describe('mappers voor Groei en Kennis', () => {
     const insight = (await mapProfileDatabases((await inputs({ [HIGHLIGHTS]: crossed })).filter((input) => input.database.databaseId === HIGHLIGHTS), exportedAt, {}, {}, importedAt))[0]!;
     // The source database is not part of this run, so the relation cannot be resolved.
     expect(insight.relations[0]).toMatchObject({ fromExport: 0, missing: 1 });
-    expect(insight.rows[0]!.record).toMatchObject({ sourceId: null });
+    expect(insight.rows[0]).toMatchObject({ status: 'overgeslagen', record: null, reason: expect.stringContaining('gekoppeld record ontbreekt') });
+  });
+
+  it('gebruikt de eerdere Notion-sleutel van een bestaand record als relatie', async () => {
+    const all = await inputs();
+    const [exported] = await mapProfileDatabases(all.filter(input => input.profile.target === 'sources'), exportedAt, {}, {}, importedAt);
+    const original = exported!.rows[0]!;
+    const record = { ...original.record, id: 'existing-book' };
+    const [highlight] = await mapProfileDatabases(all.filter(input => input.profile.target === 'highlights'), exportedAt, {
+      sources: [{ ...record, origin: {
+        ...original.row.origin,
+        key: { kind: 'notion_page_id', value: G1 },
+        previousKeys: [original.row.origin.key],
+        importedAt,
+        importedHash: await recordHash(record)
+      } }]
+    }, {}, importedAt);
+    expect(highlight!.rows[0]!.record).toMatchObject({ sourceId: 'existing-book' });
+    expect(highlight!.relations[0]).toMatchObject({ fromExport: 1, missing: 0 });
+  });
+
+  it('blokkeert een relatie naar een dubbele pagina-ID uit twee bronbestanden', async () => {
+    const all = await inputs();
+    const source = all.find(input => input.profile.target === 'sources')!;
+    const results = await mapProfileDatabases([
+      ...all,
+      { ...source, database: { ...source.database, databaseId: 'e'.repeat(32) } }
+    ], exportedAt, {}, {}, importedAt);
+    expect(results.filter(result => result.target.id === 'sources').map(result => result.rows[0]!.status)).toEqual(['fout', 'fout']);
+    expect(results.find(result => result.target.id === 'highlights')!.rows[0]).toMatchObject({ status: 'overgeslagen', record: null });
+  });
+
+  it('blokkeert indirecte afhankelijkheden als een bronrecord bij validatie afvalt', async () => {
+    const all = await inputs();
+    const input = all.find(item => item.profile.target === 'goals')!;
+    const g3 = '10000000000000000000000000000003';
+    const missing = '10000000000000000000000000000004';
+    const g1Relation = `Ontbreekt (Map/Ontbreekt%20${missing}.md)`;
+    const g2Relation = `Eerste 5 km (Doelen/Eerste%205%20km%20${G2}.md)`;
+    const database = {
+      ...input.database,
+      csv: { ...input.database.csv, content: input.database.csv.content
+        .replace('November 30, 2026",', `November 30, 2026","${g1Relation}"`)
+        + `Derde doel,Loopt,,"${g2Relation}"\n` },
+      pages: [
+        ...input.database.pages.map(file => file.path.includes(G1)
+          ? { ...file, content: page('Fitter worden', { Fase: 'Loopt', 'Klaar voor': 'November 30, 2026', Hoofd: g1Relation }) }
+          : file),
+        { path: `E/Doelen/Derde doel ${g3}.md`, content: page('Derde doel', { Fase: 'Loopt', Hoofd: g2Relation }) }
+      ]
+    };
+    const [goals] = await mapProfileDatabases([{ ...input, database }], exportedAt, {
+      // The dry-run ID for the first row collides outside the destination store.
+      sources: [{ id: 'nieuw-0-0' }]
+    }, {}, importedAt);
+    expect(goals!.rows.filter(row => row.row.title !== 'Zonder pagina').map(row => [row.status, row.record]))
+      .toEqual(Array.from({ length: 3 }, () => ['overgeslagen', null]));
+    expect(goals!.relations[0]).toMatchObject({ fromExport: 0, missing: 3 });
   });
 
   it('vraagt eerst de verplichte velden en een kolom die in de export staat', async () => {
@@ -159,7 +222,9 @@ describe('mappers voor Groei en Kennis', () => {
     const second = await mapProfileDatabases(await inputs({ [ACTIONS]: { ...actionProfile, values: { status: { Yes: 'klaar', '': 'open' } } } }), exportedAt, { goals: stored }, {}, importedAt);
     const goalsAgain = second.find((result) => result.databaseId === GOALS)!;
     expect(goalsAgain.rows.map((row) => row.status)).toEqual(['ongewijzigd', 'lokaal_gewijzigd', 'nieuwe_kandidaat']);
-    expect(second.find((result) => result.databaseId === ACTIONS)!.rows[0]!.record).toMatchObject({ goalId: 'goal-0' });
+    expect(second.find((result) => result.databaseId === ACTIONS)!.rows[0]).toMatchObject({ status: 'overgeslagen', record: null });
+    const child = goalsAgain.rows[1]!;
+    expect(child.status).toBe('lokaal_gewijzigd');
   });
 
   it('een dagelijkse gewoonte krijgt altijd zeven keer per week', async () => {

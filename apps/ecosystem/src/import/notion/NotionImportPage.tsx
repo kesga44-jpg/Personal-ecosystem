@@ -1,7 +1,13 @@
 import { useState } from 'react';
+import { summarizeImportCoverage } from './coverage';
 import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
+import { databaseConfig as dagboekConfig } from '../../modules/dagboek/storage';
+import { databaseConfig as duurConfig } from '../../modules/duur/storage';
+import { databaseConfig as lichaamConfig } from '../../modules/lichaam/storage';
+import { databaseConfig as sidequestConfig } from '@ecosystem/sidequest/App';
+import { databaseConfig as financienConfig } from '../../modules/financien/storage';
 import { databaseConfig as groeiConfig } from '../../modules/groei/storage';
 import { databaseConfig as krachtConfig } from '../../modules/kracht/storage';
 import { allExercises } from '../../modules/kracht/domain';
@@ -9,12 +15,15 @@ import type { Exercise } from '../../modules/kracht/exercises';
 import { databaseConfig as sportConfig } from '@ecosystem/sportapp/App';
 import { databaseConfig as voedingConfig } from '../../modules/voeding/storage';
 import type { Ingredient, Recipe, RecipeIngredient } from '../../modules/voeding/recipes';
-import { analyzeExport, MAPPERS, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
+import { analyzeExport, MAPPERS, RECIPE_MAPPER, suggestMapper, type DatabaseAnalysis, type DryRunContext } from './analysis';
 import { parseCsv } from './database';
 import { ROW_STATUS_LABELS, type RowStatus } from './dryRun';
 import { entriesFromFiles, scanExport, type ExportScan } from './exportScan';
 import type { StoredRecord, TargetStores } from './groeiKennis';
 import { loadProfiles, newProfile, parseProfiles, saveProfiles, type ImportProfiles } from './profile';
+import type { IngredientColumnMapping } from '../../modules/voeding/migration/ingredientColumns';
+import { RecipeIngredientEditor } from './RecipeIngredientEditor';
+import { ManualPreviewCard } from './ManualPreviewCard';
 import { ProfileEditor, readColumns } from './ProfileEditor';
 import { buildReport, reportFileName } from './report';
 import type { Lookups } from './targets';
@@ -49,9 +58,15 @@ async function readContext(): Promise<DryRunContext> {
     voeding.close();
   }
   const stores: TargetStores = {
-    ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'highlights', 'insights', 'habitChecks']),
+    ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'learningLog', 'highlights', 'insights', 'habitChecks']),
+    ...await readStores(financienConfig, ['transactions', 'investmentPlans']),
     ...await readStores(sportConfig, ['activities']),
-    ...await readStores(krachtConfig, ['sessions'])
+    ...await readStores(krachtConfig, ['sessions', 'exercises']),
+    ...await readStores(duurConfig, ['workouts']),
+    ...await readStores(dagboekConfig, ['entries']),
+    ...await readStores(lichaamConfig, ['days']),
+    ...await readStores(sidequestConfig, ['quests']),
+    products: products.map(product => ({ ...product }))
   };
   return { recipes, recipeLines, products, stores, lookups: await readLookups(), excludedKeys: new Set(), tombstoneKeys: new Set() };
 }
@@ -98,6 +113,8 @@ export default function NotionImportPage() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [profiles, setProfiles] = useState<ImportProfiles>(loadProfiles);
   const [lookups, setLookups] = useState<Lookups>({ exercises: [], habits: [] });
+  const [products, setProducts] = useState<Ingredient[]>([]);
+  const [ingredientMappings, setIngredientMappings] = useState<Record<string, IngredientColumnMapping[]>>({});
   const [analyses, setAnalyses] = useState<DatabaseAnalysis[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,12 +122,21 @@ export default function NotionImportPage() {
   async function choose(files: FileList | null) {
     setError('');
     setScan(null);
+    setIngredientMappings({});
     setAnalyses(null);
     if (!files?.length) return;
     setBusy(true);
     try {
       const result = await scanExport(entriesFromFiles(files));
-      setLookups(await readLookups());
+      const [lookups, products] = await Promise.all([
+        readLookups(),
+        openLocalDatabase(voedingConfig).then(async db => {
+          try { return await db.list<Ingredient>('products'); }
+          finally { db.close(); }
+        })
+      ]);
+      setLookups(lookups);
+      setProducts(products);
       setScan(result);
       setMapping(Object.fromEntries(result.databases.map((database) => {
         const stored = profiles.databases[database.databaseId];
@@ -132,7 +158,7 @@ export default function NotionImportPage() {
     try {
       if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Vul een geldige exportdatum in.');
       const context = await readContext();
-      setAnalyses(await analyzeExport(scan, exportedAt, mapping, profiles, context));
+      setAnalyses(await analyzeExport(scan, exportedAt, mapping, profiles, context, ingredientMappings));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'De droogloop is mislukt.');
     } finally {
@@ -184,6 +210,8 @@ export default function NotionImportPage() {
     const now = new Date();
     downloadText(reportFileName(now), buildReport(scan, analyses, exportedAt, now));
   }
+
+  const coverage = analyses ? summarizeImportCoverage(analyses) : null;
 
   return (
     <div className="stack">
@@ -260,7 +288,9 @@ export default function NotionImportPage() {
               const csv = readColumns(database.csv.content);
               const profile = mapper?.target ? profiles.databases[database.databaseId] : undefined;
               const known = profile ? Object.values(profile.columns) : mapper?.knownColumns ?? [];
-              const unknown = csv.columns.filter((column) => !known.includes(column));
+              const isRecipe = mapper?.id === RECIPE_MAPPER;
+              const selectedIngredients = isRecipe ? ingredientMappings[database.databaseId] ?? [] : [];
+              const unknown = csv.columns.filter(column => !known.includes(column) && !selectedIngredients.some(item => item.column === column));
               return (
                 <div key={database.databaseId} className="stack">
                   <Field label={`Mapping voor ${database.databaseName}`}>
@@ -281,6 +311,17 @@ export default function NotionImportPage() {
                       onChange={(next) => updateProfiles({ ...profiles, databases: { ...profiles.databases, [database.databaseId]: next } })}
                     />
                   )}
+                  {isRecipe && (
+                    <RecipeIngredientEditor
+                      columns={csv.columns.filter(column => !known.includes(column))}
+                      products={products}
+                      mappings={selectedIngredients}
+                      onChange={next => {
+                        setIngredientMappings(current => ({ ...current, [database.databaseId]: next }));
+                        setAnalyses(null);
+                      }}
+                    />
+                  )}
                   {mapper && !profile && <p className="item-subtitle">Gebruikt: {csv.columns.filter((column) => known.includes(column)).join(', ') || 'geen'}</p>}
                   <p className="item-subtitle">Zonder mapping (alleen als brontekst bewaard): {unknown.join(', ') || 'geen'}</p>
                 </div>
@@ -296,6 +337,12 @@ export default function NotionImportPage() {
       {analyses && (
         <Card title="4. Overzicht" action={<Button variant="secondary" onClick={download} disabled={busy}>Download overzicht</Button>}>
           <p><StatusPill tone="good">Droogloop</StatusPill> Er zijn geen domeinrecords geïmporteerd.</p>
+          {coverage && <ul aria-label="Totale importdekking">
+            <li>{coverage.databases} databases; {coverage.rows} gelezen bronrijen</li>
+            <li>{coverage.unmapped} zonder mapper; {coverage.failed} met lees- of mappingfouten</li>
+            <li>{coverage.unknownColumns} kolommen zonder mapping; {coverage.attachments} bijlageverwijzingen</li>
+            <li>{coverage.conflicts} conflicten; {coverage.review} rijkoppelingen ter controle</li>
+          </ul>}
           {analyses.map((analysis) => (
             <section key={analysis.databaseId} className="stack" aria-label={`Overzicht ${analysis.databaseName}`}>
               <h3>{analysis.databaseName}</h3>
@@ -324,12 +371,46 @@ export default function NotionImportPage() {
                       ))}
                     </ul>
                   )}
-                  {analysis.rows.some((row) => row.status === 'overgeslagen') && (
+                  {analysis.rows.some(row => row.ingredients?.length) && (
                     <details>
-                      <summary>Overgeslagen rijen ({analysis.statuses.overgeslagen})</summary>
-                      <ul>{analysis.rows.filter((row) => row.status === 'overgeslagen').map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {row.reason}</li>)}</ul>
+                      <summary>Ingrediënten in de droogloop</summary>
+                      <ul>{analysis.rows.filter(row => row.ingredients?.length).map((row, index) => (
+                        <li key={index}>{row.title || '(zonder titel)'} — {row.ingredients!.join(', ')}</li>
+                      ))}</ul>
                     </details>
                   )}
+                  {analysis.rows.some(row => row.strengthExercises) && (
+                    <details>
+                      <summary>Krachttrainingen in de droogloop</summary>
+                      {analysis.rows.filter(row => row.strengthExercises).map((row, index) => (
+                        <section key={index}>
+                          <h4>{row.title || '(zonder titel)'}</h4>
+                          <ul>{row.strengthExercises!.map((exercise, block) => (
+                            <li key={block}>
+                              {exercise.name}
+                              <ol>{exercise.sets.map((set, position) => (
+                                <li key={position}>
+                                  {set.reps === null ? `${set.seconds} s` : `${set.reps} herhalingen`}
+                                  {set.weightKg !== null && ` · ${set.weightKg} kg`}
+                                </li>
+                              ))}</ol>
+                            </li>
+                          ))}</ul>
+                        </section>
+                      ))}
+                    </details>
+                  )}
+                  {(['overgeslagen', 'conflict', 'fout', 'nieuwe_kandidaat'] as const).map(status => {
+                    const rows = analysis.rows.filter(row => row.status === status);
+                    if (!rows.length) return null;
+                    const label = status === 'overgeslagen' ? 'Overgeslagen rijen' : ROW_STATUS_LABELS[status];
+                    return (
+                      <details key={status}>
+                        <summary>{label} ({rows.length})</summary>
+                        <ul>{rows.map((row, index) => <li key={index}>{row.title || '(zonder titel)'}: {row.reason}</li>)}</ul>
+                      </details>
+                    );
+                  })}
                   {analysis.coverage.withoutRow.length > 0 && <p>Pagina’s zonder rij (niet geïmporteerd): {analysis.coverage.withoutRow.length}</p>}
                 </>
               )}
@@ -337,6 +418,8 @@ export default function NotionImportPage() {
           ))}
         </Card>
       )}
+
+      <ManualPreviewCard />
 
       <Card title="5. Importeren">
         <p className="item-subtitle">

@@ -11,6 +11,7 @@ export type RowStatus =
   | 'uitgesloten'
   | 'nieuwe_kandidaat'
   | 'overgeslagen'
+  | 'samengevoegd'
   | 'fout';
 
 export const ROW_STATUS_LABELS: Readonly<Record<RowStatus, string>> = {
@@ -23,6 +24,7 @@ export const ROW_STATUS_LABELS: Readonly<Record<RowStatus, string>> = {
   uitgesloten: 'Uitgesloten',
   nieuwe_kandidaat: 'Nieuwe kandidaat, ter beoordeling',
   overgeslagen: 'Overgeslagen',
+  samengevoegd: 'Opgenomen in een training',
   fout: 'Fout'
 };
 
