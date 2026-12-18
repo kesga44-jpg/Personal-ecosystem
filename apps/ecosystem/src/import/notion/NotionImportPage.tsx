@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { summarizeImportCoverage } from './coverage';
 import { CONFIDENCE_LABELS, normalizeColumnName } from '@ecosystem/core';
 import { openLocalDatabase } from '@ecosystem/storage';
 import { Button, Card, ErrorBanner, Field, PageHeader, StatusPill } from '@ecosystem/ui';
@@ -185,6 +186,8 @@ export default function NotionImportPage() {
     downloadText(reportFileName(now), buildReport(scan, analyses, exportedAt, now));
   }
 
+  const coverage = analyses ? summarizeImportCoverage(analyses) : null;
+
   return (
     <div className="stack">
       <PageHeader
@@ -296,6 +299,12 @@ export default function NotionImportPage() {
       {analyses && (
         <Card title="4. Overzicht" action={<Button variant="secondary" onClick={download} disabled={busy}>Download overzicht</Button>}>
           <p><StatusPill tone="good">Droogloop</StatusPill> Er zijn geen domeinrecords geïmporteerd.</p>
+          {coverage && <ul aria-label="Totale importdekking">
+            <li>{coverage.databases} databases; {coverage.rows} gelezen bronrijen</li>
+            <li>{coverage.unmapped} zonder mapper; {coverage.failed} met lees- of mappingfouten</li>
+            <li>{coverage.unknownColumns} kolommen zonder mapping; {coverage.attachments} bijlageverwijzingen</li>
+            <li>{coverage.conflicts} conflicten; {coverage.review} rijkoppelingen ter controle</li>
+          </ul>}
           {analyses.map((analysis) => (
             <section key={analysis.databaseId} className="stack" aria-label={`Overzicht ${analysis.databaseName}`}>
               <h3>{analysis.databaseName}</h3>
