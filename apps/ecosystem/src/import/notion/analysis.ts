@@ -7,6 +7,7 @@ import { TARGETS, type Lookups, type TargetId } from './targets';
 import { countStatuses, type RowStatus } from './dryRun';
 import { parseRecipeExport, RECIPE_COLUMNS } from '../../modules/voeding/migration/notion';
 import { mapRecipe, previewRecipes, type PreviewItem } from '../../modules/voeding/migration/preview';
+import { previewIngredientColumns, type IngredientColumnMapping } from '../../modules/voeding/migration/ingredientColumns';
 import type { Ingredient, Recipe, RecipeIngredient } from '../../modules/voeding/recipes';
 
 export interface MapperDefinition {
@@ -20,12 +21,14 @@ export interface MapperDefinition {
 }
 
 /** Mappers available in this version. The other sources follow in A15. */
+export const RECIPE_MAPPER = 'notion-voeding-recipes@1';
+
 export const MAPPERS: readonly MapperDefinition[] = [
   ...TARGETS.map((target): MapperDefinition => ({
     id: target.mapper, label: `${target.label} → ${target.module}`, knownColumns: [], suggests: () => false, target: target.id
   })),
   {
-    id: 'notion-voeding-recipes@1',
+    id: RECIPE_MAPPER,
     label: 'Recepten → Voeding',
     knownColumns: RECIPE_COLUMNS,
     suggests: (columns) => (columns.includes('Name') || columns.includes('Naam')) && columns.includes('Porties')
@@ -56,6 +59,7 @@ export interface ReviewRow {
 }
 
 export interface StatusRow {
+  ingredients?: string[];
   title: string;
   status: RowStatus;
   reason: string;
@@ -108,7 +112,8 @@ export async function analyzeDatabase(
   database: ScannedDatabase,
   exportedAt: string,
   mapperId: string | null,
-  context: DryRunContext
+  context: DryRunContext,
+  ingredientMappings: readonly IngredientColumnMapping[] = []
 ): Promise<DatabaseAnalysis> {
   const input = { csv: database.csv, pages: database.pages, databaseId: database.databaseId, databaseName: database.databaseName, exportedAt };
   const mapper = MAPPERS.find((candidate) => candidate.id === mapperId) ?? null;
@@ -123,7 +128,7 @@ export async function analyzeDatabase(
     const parsed = await parseNotionDatabase(input, { mapper: mapper?.id ?? 'geen', titleColumn: 'name-or-first' });
     base.rowCount = parsed.rows.length;
     base.columns = parsed.columns;
-    const known = new Set(mapper?.knownColumns ?? []);
+    const known = new Set([...(mapper?.knownColumns ?? []), ...ingredientMappings.map(mapping => mapping.column)]);
     base.knownColumns = parsed.normalizedColumns.filter((column) => known.has(column));
     base.unknownColumns = parsed.normalizedColumns.filter((column) => !known.has(column));
     for (const row of parsed.rows) {
@@ -138,16 +143,39 @@ export async function analyzeDatabase(
     if (!mapper) {
       base.rows = parsed.rows.map((row) => ({ title: row.title, status: 'overgeslagen', reason: 'Geen mapper gekozen; deze database wordt niet geïmporteerd.' }));
     } else {
-      const sources = await parseRecipeExport(input);
-      const mapped = await Promise.all(sources.map((source, index) => mapRecipe(
-        source, context.products,
-        { recipe: `droogloop-${index}`, lines: source.ingredients.map((_, line) => `droogloop-${index}-${line}`) },
-        new Date().toISOString()
-      )));
+      const sources = await parseRecipeExport(input, ingredientMappings.map(mapping => mapping.column));
+      const products = new Map(context.products.map(product => [product.id, product]));
+      const productIds = new Set(products.keys());
+      const importedAt = new Date().toISOString();
+      const mapped = await Promise.all(sources.map(async (source, index) => {
+        const cells = Object.fromEntries(parsed.normalizedColumns.map((column, i) => [column, parsed.rows[index]!.cells[i] ?? '']));
+        const { lines, problems } = previewIngredientColumns(cells, ingredientMappings, productIds);
+        const mixed = lines.length > 0 && source.ingredients.length > 0;
+        if (mixed) problems.push('Ingrediënten staan zowel in de gekoppelde kolommen als in de receptpagina. Kies één bron.');
+        const ingredients = lines.length && !mixed ? lines.map(line => ({
+          name: products.get(line.productId)!.name, amount: line.amount, unit: line.unit, original: cells[line.column]!
+        })) : source.ingredients;
+        const result = await mapRecipe(
+          { ...source, ingredients },
+          context.products,
+          { recipe: `droogloop-${index}`, lines: ingredients.map((_, line) => `droogloop-${index}-${line}`) },
+          importedAt,
+          mixed ? [] : lines.map(line => line.productId)
+        );
+        if (problems.length) {
+          result.recipe = null;
+          result.report.errors.push(...problems);
+        }
+        return result;
+      }));
       const preview = previewRecipes(mapped, context.recipes, context.recipeLines, {
         excludedKeys: [...context.excludedKeys], tombstoneKeys: [...context.tombstoneKeys]
       });
-      base.rows = preview.map((item) => ({ title: item.mapped.source.name, ...recipeStatus(item) }));
+      base.rows = preview.map((item) => ({
+        title: item.mapped.source.name,
+        ...recipeStatus(item),
+        ingredients: item.mapped.lines.map(line => `${line.amount} ${line.unit} ${products.get(line.productId)!.name}`)
+      }));
     }
   } catch (cause) {
     base.error = cause instanceof Error ? cause.message : 'Deze database kon niet worden gelezen.';
@@ -176,7 +204,8 @@ export async function analyzeExport(
   exportedAt: string,
   mapping: Readonly<Record<string, string>>,
   profiles: ImportProfiles,
-  context: DryRunContext
+  context: DryRunContext,
+  ingredientMappings: Readonly<Record<string, readonly IngredientColumnMapping[]>> = {}
 ): Promise<DatabaseAnalysis[]> {
   const profileInputs = scan.databases.flatMap((database) => {
     const mapper = MAPPERS.find((candidate) => candidate.id === mapping[database.databaseId]);
@@ -191,7 +220,7 @@ export async function analyzeExport(
     const mapperId = mapping[database.databaseId] || null;
     const mapper = MAPPERS.find((candidate) => candidate.id === mapperId);
     if (!mapper?.target) {
-      results.push(await analyzeDatabase(database, exportedAt, mapperId, context));
+      results.push(await analyzeDatabase(database, exportedAt, mapperId, context, mapperId === RECIPE_MAPPER ? ingredientMappings[database.databaseId] : undefined));
       continue;
     }
     const result = profileResults.find((candidate) => candidate.databaseId === database.databaseId);

@@ -49,12 +49,19 @@ export async function mapRecipe(
   source: ImportedRecipe,
   products: readonly Ingredient[],
   ids: { recipe: string; lines: readonly string[] },
-  importedAt: string
+  importedAt: string,
+  mappedProducts: readonly string[] = []
 ): Promise<MappedRecipe> {
   validateImportedRecipe(source);
   const report: RecipeReport = {
     errors: [], warnings: [...source.warnings], missing: [], duplicates: [],
-    matches: source.ingredients.map((item) => ({ source: item, match: matchIngredient(item.name, products) }))
+    matches: source.ingredients.map((item, index) => {
+      const explicitId = mappedProducts[index];
+      const match = explicitId && products.some(product => product.id === explicitId)
+        ? { kind: 'exact' as const, productId: explicitId }
+        : matchIngredient(item.name, products);
+      return { source: item, match };
+    })
   };
   if (!source.name.trim()) report.missing.push('Naam');
   if (source.servings === null) report.missing.push('Aantal porties');

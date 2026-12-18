@@ -146,7 +146,7 @@ function hasUnrecognizedPreamble(markdown: string): boolean {
 }
 
 /** Parse a declared recipe export in memory. No page is used unless the CSV row matches it. */
-export async function parseRecipeExport(input: RecipeExport): Promise<ImportedRecipe[]> {
+export async function parseRecipeExport(input: RecipeExport, ingredientColumns: readonly string[] = []): Promise<ImportedRecipe[]> {
   const database = await parseNotionDatabase(input, { mapper: 'notion-voeding-recipes@1', titleColumn: 'name' });
   const { normalizedColumns, titleIndex } = database;
   return database.rows.map((row) => {
@@ -167,7 +167,7 @@ export async function parseRecipeExport(input: RecipeExport): Promise<ImportedRe
     if (ingredients.some((line) => line.amount === null)) warnings.push('Een hoeveelheid of eenheid is onbekend; brontekst is bewaard.');
     const knownSections = new Set(['ingrediënten', 'bereiding', 'voedingswaarden', 'micronutriënten']);
     if ([...sections.keys()].some((section) => !knownSections.has(section))) warnings.push('Niet-herkende Markdown-secties zijn alleen als brontekst bewaard.');
-    const knownColumns = new Set<string>(RECIPE_COLUMNS);
+    const knownColumns = new Set<string>([...RECIPE_COLUMNS, ...ingredientColumns]);
     if (normalizedColumns.some((column, i) => !knownColumns.has(column) && cells[i]?.trim())) {
       warnings.push('Niet-herkende CSV-kolommen zijn alleen als brontekst bewaard.');
     }

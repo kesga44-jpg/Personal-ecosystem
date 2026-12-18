@@ -1,4 +1,4 @@
-import type { RowMatchConfidence } from '@ecosystem/core';
+import type { ImportOrigin, RowMatchConfidence } from '@ecosystem/core';
 import { canonicalJson, sha256Hex } from '../../backup';
 import { parseCheckbox, parseDate, parseDecimal, parseInteger, parseList, parsePercent, parseRelation, parseUrl, Unreadable, type RelationCell } from './convert';
 import { parseNotionDatabase, type ParsedDatabase, type ParsedRow } from './database';
@@ -99,13 +99,13 @@ function convert(field: FieldDefinition, cell: string, profile: DatabaseProfile,
   }
 }
 
-function notionOrigin(value: unknown): ExistingImport['origin'] | null {
+function notionOrigin(value: unknown): ImportOrigin | null {
   if (!value || typeof value !== 'object') return null;
   const origin = value as Record<string, unknown>;
   const key = origin.key as Record<string, unknown> | undefined;
   if (origin.source !== 'notion' || !key || typeof key.value !== 'string' || typeof origin.databaseId !== 'string' ||
       typeof origin.sourceHash !== 'string' || typeof origin.importedHash !== 'string') return null;
-  return origin as unknown as ExistingImport['origin'];
+  return origin as unknown as ImportOrigin;
 }
 
 interface Working {
@@ -138,7 +138,7 @@ export async function mapProfileDatabases(
 ): Promise<ProfileDatabaseResult[]> {
   const existingChecks = new Set((stores.habitChecks ?? []).map((check) => check.id));
   const seenChecks = new Set<string>();
-  const existing: (ExistingImport & { target: TargetId })[] = [];
+  const existing: (ExistingImport & { target: TargetId; origin: ImportOrigin })[] = [];
   for (const [target, records] of Object.entries(stores) as [TargetId, readonly StoredRecord[]][]) {
     for (const record of records) {
       const origin = notionOrigin(record.origin);
@@ -233,15 +233,44 @@ export async function mapProfileDatabases(
     }
   }
 
-  // Round two: page ID → record, only for rows with a real Notion page ID (§ 5).
-  const pages = new Map<string, { target: TargetId; id: string; unconfirmed: boolean }>();
+  // Scope identities to the relation's destination store and keep ambiguity visible.
+  type Page = { id: string; unconfirmed: boolean };
+  const pageKey = (target: TargetId, pageId: string) => `${target}:${pageId}`;
+  const pages = new Map<string, Page | null>();
+  function addPage(target: TargetId, pageId: string, page: Page) {
+    const key = pageKey(target, pageId);
+    pages.set(key, pages.has(key) ? null : page);
+  }
   for (const record of existing) {
-    if (record.origin.key.kind === 'notion_page_id') pages.set(record.origin.key.value, { target: record.target, id: record.recordId, unconfirmed: false });
+    const keys = [record.origin.key, ...(record.origin.previousKeys ?? [])];
+    for (const key of new Set(keys.filter(key => key.kind === 'notion_page_id').map(key => key.value))) {
+      addPage(record.target, key, {
+        id: record.recordId,
+        unconfirmed: UNCONFIRMED.has(record.origin.rowMatch?.confidence)
+      });
+    }
+  }
+  const occurrences = new Map<string, number>();
+  for (const work of working) {
+    for (const item of work.rows) {
+      const key = pageKey(work.target.id, item.row.origin.key.value);
+      occurrences.set(key, (occurrences.get(key) ?? 0) + 1);
+    }
   }
   for (const work of working) {
     for (const item of work.rows) {
-      if (item.row.origin.key.kind !== 'notion_page_id' || item.errors.length || item.status === 'fout' || item.status === 'uitgesloten' || item.status === 'eerder_verwijderd') continue;
-      pages.set(item.row.origin.key.value, { target: work.target.id, id: item.id, unconfirmed: UNCONFIRMED.has(item.row.origin.rowMatch.confidence) });
+      const origin = item.row.origin;
+      const key = pageKey(work.target.id, origin.key.value);
+      if ((occurrences.get(key) ?? 0) > 1) {
+        item.status = 'fout';
+        item.reason = 'Dezelfde sleutel staat meer dan eens in de export.';
+      }
+      if (options.tombstoneKeys?.has(origin.key.value)) {
+        pages.delete(key);
+        continue;
+      }
+      if (origin.key.kind !== 'notion_page_id' || item.errors.length || item.status !== 'nieuw') continue;
+      addPage(work.target.id, origin.key.value, { id: item.id, unconfirmed: false });
     }
   }
 
@@ -261,8 +290,8 @@ export async function mapProfileDatabases(
         const count = counts.get(key)!;
         const ids: string[] = [];
         for (const pageId of cell.pageIds) {
-          const page = pages.get(pageId);
-          if (!sourceHasPage || !page || page.target !== field.target) {
+          const page = pages.get(pageKey(field.target!, pageId));
+          if (!sourceHasPage || !page) {
             count.missing++;
             item.errors.push(`${field.label}: gekoppeld record ontbreekt of heeft een ander type.`);
             continue;
@@ -324,25 +353,37 @@ export async function mapProfileDatabases(
   }
   // A proposed record may refer to another proposed record that failed validation.
   // Propagate blocked dependencies until no further records need to be skipped.
-  const available = new Set(Object.values(stores).flatMap(records => (records ?? []).map(record => record.id)));
-  const proposed = results.flatMap(result => result.rows.map(row => ({ row, target: result.target })));
-  for (const { row } of proposed) {
-    if (row.record && typeof row.record.id === 'string') available.add(row.record.id);
+  const persisted = new Set(Object.entries(stores).flatMap(([target, records]) =>
+    records.map(record => pageKey(target as TargetId, record.id))));
+  const available = new Set(persisted);
+  const proposed = results.flatMap(result => result.rows.map(row => ({ row, target: result.target, result })));
+  for (const { row, target } of proposed) {
+    if (row.record && typeof row.record.id === 'string') available.add(pageKey(target.id, row.record.id));
   }
   let changed = true;
   while (changed) {
     changed = false;
-    for (const { row, target } of proposed) {
+    for (const { row, target, result } of proposed) {
       if (!row.record) continue;
       const missing = target.fields.filter(field => {
         if (field.kind !== 'relation' && field.kind !== 'relations') return false;
         const value = row.record![field.key];
         const ids = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
-        return ids.some(id => typeof id === 'string' && !available.has(id));
+        return ids.some(id => typeof id === 'string' && !available.has(pageKey(field.target!, id)));
       });
       if (!missing.length) continue;
       const id = row.record.id;
-      if (typeof id === 'string' && !Object.values(stores).some(records => records?.some(record => record.id === id))) available.delete(id);
+      if (typeof id === 'string' && !persisted.has(pageKey(target.id, id))) {
+        available.delete(pageKey(target.id, id));
+      }
+      for (const field of missing) {
+        const count = result.relations.find(relation => relation.field === field.key)!;
+        const value = row.record[field.key];
+        const ids = Array.isArray(value) ? value : [value];
+        const lost = ids.filter(id => typeof id === 'string' && !available.has(pageKey(field.target!, id))).length;
+        count.fromExport -= lost;
+        count.missing += lost;
+      }
       row.record = null;
       row.status = 'overgeslagen';
       row.reason = 'Gekoppeld record niet beschikbaar: ' + missing.map(field => field.label).join(', ');
