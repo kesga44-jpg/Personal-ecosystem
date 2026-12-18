@@ -50,7 +50,7 @@ async function readContext(): Promise<DryRunContext> {
     voeding.close();
   }
   const stores: TargetStores = {
-    ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'highlights', 'insights', 'habitChecks']),
+    ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'learningLog', 'highlights', 'insights', 'habitChecks']),
     ...await readStores(sportConfig, ['activities']),
     ...await readStores(krachtConfig, ['sessions'])
   };
