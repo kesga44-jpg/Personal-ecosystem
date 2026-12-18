@@ -52,7 +52,7 @@ async function readContext(): Promise<DryRunContext> {
   }
   const stores: TargetStores = {
     ...await readStores(groeiConfig, ['goals', 'skills', 'habits', 'actions', 'evaluations', 'sources', 'creators', 'studyPrograms', 'learningLog', 'highlights', 'insights', 'habitChecks']),
-    ...await readStores(financienConfig, ['transactions']),
+    ...await readStores(financienConfig, ['transactions', 'investmentPlans']),
     ...await readStores(sportConfig, ['activities']),
     ...await readStores(krachtConfig, ['sessions'])
   };
